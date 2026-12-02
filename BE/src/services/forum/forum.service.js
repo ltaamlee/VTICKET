@@ -843,6 +843,64 @@ class ForumService {
 
         return { items };
     }
+
+    async getHighlights() {
+        const posts = await this.prisma.post.findMany({
+            where: {
+                status: "VISIBLE",
+                eventId: { not: null },
+                event: {
+                    status: { in: TAGGABLE_EVENT_STATUSES },
+                },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 300,
+            select: {
+                id: true,
+                content: true,
+                createdAt: true,
+                event: {
+                    select: EVENT_TAG_SELECT,
+                },
+            },
+        });
+
+        const eventMap = new Map();
+        for (const post of posts) {
+            if (!post.event) continue;
+            const ev = post.event;
+            if (!eventMap.has(ev.id)) {
+                const plainText = this.stripHtml(post.content || "");
+                const summary =
+                    plainText.length > 90
+                        ? `${plainText.slice(0, 87).trim()}...`
+                        : plainText;
+                eventMap.set(ev.id, {
+                    event: ev,
+                    postCount: 0,
+                    summary,
+                });
+            }
+            eventMap.get(ev.id).postCount += 1;
+        }
+
+        const aggregated = Array.from(eventMap.values());
+
+        const trendingEvents = [...aggregated]
+            .sort((a, b) => b.postCount - a.postCount)
+            .slice(0, 4);
+
+        const now = new Date();
+        const upcomingEvents = [...aggregated]
+            .filter((item) => item.event.startAt && new Date(item.event.startAt) >= now)
+            .sort((a, b) => {
+                if (b.postCount !== a.postCount) return b.postCount - a.postCount;
+                return new Date(a.event.startAt) - new Date(b.event.startAt);
+            })
+            .slice(0, 3);
+
+        return { trendingEvents, upcomingEvents };
+    }
 }
 
 module.exports = new ForumService();
