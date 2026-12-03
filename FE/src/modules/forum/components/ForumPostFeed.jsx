@@ -142,7 +142,7 @@ function ForumPostFeed({
                     </div>
                 </div>
             ) : (
-                <div className="divide-y divide-slate-100">
+                <div className="divide-y divide-slate-300">
                     {posts.map((post) => (
                         <PostCard
                             key={post.id}

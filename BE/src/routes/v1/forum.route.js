@@ -9,6 +9,7 @@ const forumController = require("../../controllers/v1/forum/forum.controller");
 
 // Danh sách sự kiện hợp lệ để gắn thẻ hoặc lọc
 router.get("/events", forumController.getTaggableEvents);
+router.get("/highlights", forumController.getHighlights);
 
 // Bài viết diễn đàn (công khai, có nhận diện user nếu gửi kèm token)
 router.get("/posts", optionalAuthenticate, forumController.getPosts);

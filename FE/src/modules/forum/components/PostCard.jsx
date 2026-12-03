@@ -49,17 +49,19 @@ function PostCard({
             onClick={handleCardClick}
             className="cursor-pointer px-5 py-5 transition-colors hover:bg-slate-50/60 sm:px-6"
         >
-            <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start justify-between gap-3">
                 {/* Header tác giả phong cách Threads: [Avatar] Tên tác giả > Tên sự kiện  Thời gian */}
-                <AuthorBadge
-                    author={post.author}
-                    event={hideEventTag ? null : post.event}
-                    createdAt={post.createdAt}
-                    updatedAt={post.updatedAt}
-                    isEventOrganizer={isEventOrganizer}
-                />
+                <div className="min-w-0 flex-1">
+                    <AuthorBadge
+                        author={post.author}
+                        event={hideEventTag ? null : post.event}
+                        createdAt={post.createdAt}
+                        updatedAt={post.updatedAt}
+                        isEventOrganizer={isEventOrganizer}
+                    />
+                </div>
 
-                <div className="flex flex-wrap items-center gap-2">
+                <div cla ssName="flex shrink-0 items-center gap-2">
                     {isHidden && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
                             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -143,7 +145,7 @@ function PostCard({
                 )}
             </div>
 
-            <div className="mt-5 border-t border-slate-100 pt-3">
+            <div className="mt-3">
                 <PostActionBar
                     postId={post.id}
                     reactions={post.reactions}
