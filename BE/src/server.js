@@ -1,6 +1,7 @@
 const app = require('./app');
 const { expireDueOrders } = require('./services/user/order.service');
 const { expireDueResaleOrders } = require('./services/resale/resaleOrder.cancel');
+const { refundPendingResaleOrders } = require('./services/resale/resaleOrder.refund');
 const ensurePaymentIndexes = require('./services/payment/paymentIndexes');
 const { syncCompletedEvents } = require('./shared/eventStatus');
 const notificationRealtime = require('./services/notification/notification.realtime');
@@ -25,6 +26,8 @@ async function releaseExpiredOrders() {
   try {
     await expireDueOrders();
     await expireDueResaleOrders();
+    // Hoàn tiền các đơn bán lại đã thu tiền nhưng không chuyển được vé.
+    await refundPendingResaleOrders();
     await syncCompletedEvents();
   } catch (error) {
     console.error("Không thể giải phóng đơn hàng hết hạn:", error.code || error.name);

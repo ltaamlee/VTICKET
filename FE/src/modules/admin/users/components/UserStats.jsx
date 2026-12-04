@@ -37,24 +37,24 @@ function UserStats() {
                 label="Tổng tài khoản"
                 value={stats.totalUsers}
                 icon={Users}
-                bg="bg-sky-50"
-                iconBg="bg-sky-500"
+                bg="bg-white"
+                iconBg="bg-navy-600"
                 loading={loading}
             />
             <StatCard
                 label="Khách hàng"
                 value={stats.customerCount}
                 icon={UserCheck}
-                bg="bg-emerald-50"
-                iconBg="bg-emerald-500"
+                bg="bg-white"
+                iconBg="bg-emerald-600"
                 loading={loading}
             />
             <StatCard
                 label="Nhà tổ chức"
                 value={stats.organizerCount}
                 icon={Building2}
-                bg="bg-indigo-50"
-                iconBg="bg-indigo-500"
+                bg="bg-white"
+                iconBg="bg-indigo-600"
                 loading={loading}
             />
         </div>

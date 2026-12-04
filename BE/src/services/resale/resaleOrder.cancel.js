@@ -9,9 +9,12 @@ const {
 /**
  * Hủy / hết hạn đơn mua vé bán lại.
  *
- * Khi hủy đơn:
+ * Khi hủy đơn (đơn CHƯA thanh toán):
  * - vé trả về trạng thái AVAILABLE để người khác có thể mua
- * - nếu đã thanh toán bằng ví thì hoàn tiền vào ví người mua
+ *
+ * Lưu ý: hàm này chỉ áp dụng cho đơn ở trạng thái PENDING_PAYMENT.
+ * Đơn đã thanh toán nhưng không chuyển được vé được xử lý bởi
+ * `resaleOrder.refund.js` (hoàn tiền), KHÔNG huỷ ở đây để tránh mất tiền.
  */
 async function cancelResaleOrder({ userId, orderId, status = "CANCELLED" }) {
     assertId(orderId, "ID đơn hàng");

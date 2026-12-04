@@ -151,8 +151,36 @@ async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amoun
     }
 }
 
-async function processOrderPaid(payload) {
-    if (payload?.notification_type !== "ORDER_PAID") {
+/**
+ * Gửi thông báo realtime cho người mua và người bán sau khi giao dịch bán
+ * lại hoàn tất (đã commit). Lỗi thông báo không được làm fail luồng thanh toán.
+ */
+async function notifyResalePurchaseSuccess(resaleOrderId) {
+    try {
+        const prisma = require("../../config/prisma");
+        const { notifyResaleParticipants } = require("../resale/resaleOrder.pay");
+
+        const order = await prisma.resaleOrder.findUnique({
+            where: { id: resaleOrderId },
+            include: { resale: { include: { ticket: { select: { id: true } } } } },
+        });
+
+        if (!order) return;
+
+        await notifyResaleParticipants({
+            sellerId: order.resale.sellerId,
+            buyerId: order.userId,
+            ticketId: order.resale.ticketId,
+            orderCode: order.orderCode,
+            sellerAmount: order.sellerAmount,
+            totalAmount: order.totalAmount,
+        });
+    } catch (error) {
+        console.error("[Notification] Gửi thông báo bán lại lỗi:", error.code || error.name || error.message);
+    }
+}
+
+async function processOrderPaid(payload) {    if (payload?.notification_type !== "ORDER_PAID") {
         throw new AppException("Loại thông báo SePay chưa được hỗ trợ; cần đối soát thủ công", 503);
     }
     const invoiceNumber = payload?.order?.order_invoice_number;
@@ -170,6 +198,7 @@ async function processOrderPaid(payload) {
     for (let attempt = 0; ; attempt += 1) {
     try {
         let paidContext = null;
+        let notifyContext = null;
         const result = await prisma.$transaction(async (tx) => {
             const existing = await tx.sePayNotification.findUnique({ where: { transactionId } });
             if (existing) {
@@ -192,7 +221,12 @@ async function processOrderPaid(payload) {
             });
             if (resaleOrder) {
                 const { processResaleOrderPaid } = require("../resale/resaleOrder.ipn");
-                return processResaleOrderPaid(tx, { payload, receipt, transactionId, invoiceNumber, resaleOrder });
+                const result = await processResaleOrderPaid(tx, { payload, receipt, transactionId, invoiceNumber, resaleOrder });
+                // Thông báo realtime cho người mua/người bán (sau khi commit).
+                if (result?.outcome === "APPLIED") {
+                    notifyContext = { resaleOrderId: resaleOrder.id };
+                }
+                return result;
             }
             const reservation = await tx.bookingReservation.findUnique({ where: { reference: invoiceNumber } });
             if (reservation) {
@@ -308,6 +342,10 @@ async function processOrderPaid(payload) {
                 eventId: paidContext.eventId,
                 amount: paidContext.amount,
             });
+        }
+        // Giao dịch bán lại: thông báo người mua/người bán (sau khi commit).
+        if (notifyContext?.resaleOrderId) {
+            await notifyResalePurchaseSuccess(notifyContext.resaleOrderId);
         }
         return result;
     } catch (error) {

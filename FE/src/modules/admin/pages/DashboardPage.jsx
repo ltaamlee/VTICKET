@@ -136,7 +136,7 @@ function AdminDashboardPage() {
                     value={stats.totalRevenue ?? 0}
                     detail={`${dateRange.startDate} → ${dateRange.endDate}`}
                     icon={DollarSign}
-                    bg="bg-emerald-50"
+                    bg="bg-white"
                     iconBg="bg-emerald-600"
                     formatValue={currency.format}
                     loading={loading}
@@ -146,8 +146,8 @@ function AdminDashboardPage() {
                     value={stats.totalUsers ?? 0}
                     detail="Tài khoản trên hệ thống"
                     icon={UserRound}
-                    bg="bg-indigo-50"
-                    iconBg="bg-indigo-600"
+                    bg="bg-white"
+                    iconBg="bg-navy-600"
                     loading={loading}
                 />
                 <StatCard
@@ -155,7 +155,7 @@ function AdminDashboardPage() {
                     value={stats.totalEvents ?? 0}
                     detail="Tất cả trạng thái"
                     icon={CalendarDays}
-                    bg="bg-violet-50"
+                    bg="bg-white"
                     iconBg="bg-violet-600"
                     loading={loading}
                 />
@@ -164,7 +164,7 @@ function AdminDashboardPage() {
                     value={stats.totalOrders ?? 0}
                     detail={`${dateRange.startDate} → ${dateRange.endDate}`}
                     icon={ClipboardList}
-                    bg="bg-amber-50"
+                    bg="bg-white"
                     iconBg="bg-amber-600"
                     loading={loading}
                 />

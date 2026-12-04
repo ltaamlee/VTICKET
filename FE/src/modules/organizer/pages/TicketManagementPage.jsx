@@ -309,24 +309,24 @@ function TicketManagementPage() {
                             label="Tổng sức chứa"
                             value={stats?.total ?? 0}
                             icon={Ticket}
-                            bg="bg-sky-50"
-                            iconBg="bg-sky-500"
+                            bg="bg-white"
+                            iconBg="bg-navy-600"
                             loading={loading}
                         />
                         <StatCard
                             label="Còn có thể bán"
                             value={stats?.available ?? 0}
                             icon={Ticket}
-                            bg="bg-blue-50"
-                            iconBg="bg-blue-500"
+                            bg="bg-white"
+                            iconBg="bg-blue-600"
                             loading={loading}
                         />
                         <StatCard
                             label="Đã bán"
                             value={stats?.sold ?? 0}
                             icon={Check}
-                            bg="bg-emerald-50"
-                            iconBg="bg-emerald-500"
+                            bg="bg-white"
+                            iconBg="bg-emerald-600"
                             loading={loading}
                         />
                         <StatCard

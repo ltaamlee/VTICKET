@@ -58,8 +58,30 @@ async function processResaleOrderPaid(tx, { payload, receipt, transactionId, inv
         throw new ConflictException("Đơn hàng vừa được cập nhật, vui lòng thử lại");
     }
 
-    // Chuyển vé + tạo mã vé/QR mới cho người mua
-    await finalizeResalePurchase(tx, { resaleOrderId: resaleOrder.id });
+    // Chuyển vé + tạo mã vé/QR mới cho người mua.
+    //
+    // Nếu vé/tin bán không còn khả dụng (người mua khác đã huỷ đơn trong
+    // lúc IPN đến, hoặc vé đã check-in), ta KHÔNG rollback transaction để
+    // tránh mất tiền: đơn được ghi nhận là đã thanh toán và giao dịch được
+    // chuyển sang trạng thái cần hoàn tiền để đối soát thủ công.
+    try {
+        await finalizeResalePurchase(tx, { resaleOrderId: resaleOrder.id });
+    } catch (error) {
+        const isListingUnavailable =
+            error?.code === "RESALE_LISTING_UNAVAILABLE" ||
+            error?.code === "RESALE_TICKET_UNAVAILABLE";
+
+        if (!isListingUnavailable) throw error;
+
+        await tx.resaleOrder.updateMany({
+            where: { id: resaleOrder.id, status: "PAID" },
+            data: { status: "REFUND_PENDING" },
+        });
+
+        receipt.outcome = "REVIEW_REQUIRED";
+        receipt.reason = "RESALE_UNAVAILABLE_REFUND";
+        return tx.sePayNotification.create({ data: receipt });
+    }
 
     receipt.outcome = "APPLIED";
     receipt.reason = null;
@@ -67,7 +89,7 @@ async function processResaleOrderPaid(tx, { payload, receipt, transactionId, inv
 }
 
 /**
- * Đồng bộ trạng thái đơn mua vé bán lại với SePay (polling fallback).
+    70| * Đồng bộ trạng thái đơn mua vé bán lại với SePay (polling fallback).
  */
 async function syncResaleOrderWithSePay(invoiceNumber) {
     if (typeof invoiceNumber !== "string" || !invoiceNumber) return null;

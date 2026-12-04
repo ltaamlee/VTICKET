@@ -4,7 +4,6 @@ const {
     crypto,
     prisma,
     paymentService,
-    walletService,
     BadRequestException,
     ConflictException,
     NotFoundException,
@@ -52,7 +51,10 @@ async function checkoutResaleOrder({ userId, orderId }) {
             id: order.id,
             orderCode: order.orderCode,
             userId: order.userId,
-            totalAmount: Math.round(order.totalAmount),
+            // totalAmount đã là số nguyên trong DB (đã làm tròn lúc tạo đơn).
+            // Không làm tròn lại ở đây để giá trị gửi cổng thanh toán khớp
+            // chính xác với giá trị dùng để đối soát IPN.
+            totalAmount: order.totalAmount,
         },
         {
             returnPath: `/resales/orders/${encodeURIComponent(order.id)}`,
@@ -62,79 +64,17 @@ async function checkoutResaleOrder({ userId, orderId }) {
 }
 
 /**
- * Thanh toán đơn mua vé bán lại bằng số dư ví điện tử.
- */
-async function payWithWallet({ userId, orderId }) {
-    assertId(userId, "ID người dùng");
-    assertId(orderId, "ID đơn hàng");
-
-    const order = await getResaleOrder({ userId, orderId });
-
-    if (order.status !== "PENDING_PAYMENT") {
-        throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
-    }
-
-    const walletSettings = await walletService.getWalletSettings();
-    if (!walletSettings.enabled || !walletSettings.allowWalletPayment) {
-        throw new BadRequestException(
-            "Thanh toán bằng ví điện tử hiện không khả dụng. Vui lòng chọn cổng thanh toán khác."
-        );
-    }
-
-    if (!order.expiresAt || order.expiresAt <= new Date()) {
-        await cancelResaleOrder({ userId, orderId, status: "EXPIRED" });
-        throw new ConflictException("Đơn hàng đã hết thời gian thanh toán");
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-        const fresh = await tx.resaleOrder.findUnique({ where: { id: orderId } });
-        if (!fresh || fresh.status !== "PENDING_PAYMENT") {
-            throw new ConflictException("Đơn hàng vừa được cập nhật, vui lòng thử lại");
-        }
-
-        const walletResult = await walletService.debitInTransaction(tx, {
-            userId,
-            amount: fresh.totalAmount,
-            resaleOrderId: fresh.id,
-            description: `Thanh toán mua vé bán lại ${fresh.orderCode}`,
-        });
-
-        const paid = await tx.resaleOrder.updateMany({
-            where: { id: orderId, status: "PENDING_PAYMENT" },
-            data: {
-                status: "PAID",
-                method: "WALLET",
-                paidAt: new Date(),
-                transactionRef: walletResult.transaction.id,
-            },
-        });
-
-        if (!paid.count) {
-            throw new ConflictException("Đơn hàng vừa được cập nhật, vui lòng thử lại");
-        }
-
-        await finalizeResalePurchase(tx, { resaleOrderId: orderId });
-
-        return tx.resaleOrder.findUnique({
-            where: { id: orderId },
-            include: {
-                resale: { include: { ticket: require("./resaleOrder.shared").ticketDetails } },
-            },
-        });
-    }).catch((error) => {
-        if (error?.code === "P2034") {
-            throw new ConflictException("Đơn hàng đang được xử lý, vui lòng thử lại");
-        }
-        throw error;
-    });
-
-    return result;
-}
-
-/**
  * Chuyển quyền sở hữu vé cho người mua khi thanh toán thành công.
  *
  * Mã vé và QR được tạo MỚI hoàn toàn cho người mua.
+ *
+ * Lưu ý về race condition:
+ * - Người mua A đang thanh toán thì người mua B huỷ đơn -> tin bán bị kéo về
+ *   AVAILABLE. Khi đó `ReSale` không còn ở trạng thái RESERVED nên không thể
+ *   chuyển vé. Thay vì ném lỗi làm rollback toàn bộ transaction (khiến tiền
+ *   SePay đã thu nhưng giao dịch bị hủy), hàm ném lỗi có mã
+ *   RESALE_LISTING_UNAVAILABLE để tầng trên xử lý hoàn tiền.
+ * - Tương tự, nếu vé đã được check-in thì không thể chuyển.
  */
 async function finalizeResalePurchase(tx, { resaleOrderId }) {
     const order = await tx.resaleOrder.findUnique({
@@ -147,6 +87,22 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
     const listing = order.resale;
     const now = new Date();
 
+    // Kiểm tra trạng thái tin bán TRƯỚC khi claim để có thông báo lỗi rõ ràng.
+    if (!listing || listing.status !== "RESERVED") {
+        throw new ConflictException(
+            "Vé vừa được người khác mua",
+            "RESALE_LISTING_UNAVAILABLE"
+        );
+    }
+
+    // Vé đã check-in thì không thể chuyển quyền sở hữu.
+    if (listing.ticket?.status !== "RESERVED" || listing.ticket?.checkInAt) {
+        throw new ConflictException(
+            "Không thể chuyển quyền sở hữu vé",
+            "RESALE_TICKET_UNAVAILABLE"
+        );
+    }
+
     const newTicketCode = `T${crypto.randomBytes(16).toString("hex").toUpperCase()}`;
     const newQrToken = crypto.randomBytes(32).toString("hex");
 
@@ -156,7 +112,11 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
     });
 
     if (!claimed.count) {
-        throw new ConflictException("Vé vừa được người khác mua");
+        // Có thể vừa bị người khác thao tác -> cùng xử lý như trên.
+        throw new ConflictException(
+            "Vé vừa được người khác mua",
+            "RESALE_LISTING_UNAVAILABLE"
+        );
     }
 
     const transferred = await tx.ticket.updateMany({
@@ -176,46 +136,63 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
     });
 
     if (!transferred.count) {
-        throw new ConflictException("Không thể chuyển quyền sở hữu vé");
+        throw new ConflictException(
+            "Không thể chuyển quyền sở hữu vé",
+            "RESALE_TICKET_UNAVAILABLE"
+        );
     }
 
-    // Cộng tiền cho người bán vào ví
-    await walletService.creditInTransaction(tx, {
-        userId: listing.sellerId,
-        amount: order.sellerAmount,
-        resaleOrderId: order.id,
-        description: `Bán vé bán lại ${order.orderCode}`,
-    });
+    // TODO(ví điện tử đã bị gỡ): tiền bán vé của người bán hiện chưa có nơi lưu.
+    // Cần triển khai luồng chi trả (SellerPayout / chuyển khoản ngân hàng) sau.
 
-    // Thông báo realtime cho người bán và người mua (nếu cấu hình cho phép)
-    await notifyResaleParticipants(order, listing);
-
-    return { ticketCode: newTicketCode, qrToken: newQrToken };
+    return {
+        ticketCode: newTicketCode,
+        qrToken: newQrToken,
+        // Thông tin để tầng trên gửi thông báo SAU KHI transaction đã commit.
+        notify: {
+            sellerId: listing.sellerId,
+            buyerId: order.userId,
+            ticketId: listing.ticketId,
+            orderCode: order.orderCode,
+            sellerAmount: order.sellerAmount,
+            totalAmount: order.totalAmount,
+        },
+    };
 }
 
 /**
  * Gửi thông báo realtime cho cả người bán và người mua sau khi giao dịch
  * bán lại hoàn tất. Lỗi thông báo không được làm fail giao dịch.
+ *
+ * Hàm này được gọi SAU khi transaction đã commit để tránh đọc dữ liệu
+ * chưa ghi nhận (và tránh giữ transaction mở lâu do gọi hệ thống thông báo).
  */
-async function notifyResaleParticipants(order, listing) {
+async function notifyResaleParticipants({
+    sellerId,
+    buyerId,
+    ticketId,
+    orderCode,
+    sellerAmount,
+    totalAmount,
+}) {
     try {
         const { notifyResaleSold, notifyResalePaymentSuccess, getEventName } =
             require("./resaleOrder.notify");
 
-        const eventName = await getEventName(listing.ticketId);
+        const eventName = await getEventName(ticketId);
 
         await notifyResaleSold({
-            sellerId: listing.sellerId,
-            buyerId: order.userId,
-            orderCode: order.orderCode,
-            amount: order.sellerAmount,
+            sellerId,
+            buyerId,
+            orderCode,
+            amount: sellerAmount,
             eventName,
         });
 
         await notifyResalePaymentSuccess({
-            buyerId: order.userId,
-            orderCode: order.orderCode,
-            amount: order.totalAmount,
+            buyerId,
+            orderCode,
+            amount: totalAmount,
             eventName,
         });
     } catch (error) {
@@ -229,7 +206,6 @@ async function notifyResaleParticipants(order, listing) {
 module.exports = {
     getResaleOrder,
     checkoutResaleOrder,
-    payWithWallet,
     finalizeResalePurchase,
     cancelResaleOrder: require("./resaleOrder.cancel").cancelResaleOrder,
 };

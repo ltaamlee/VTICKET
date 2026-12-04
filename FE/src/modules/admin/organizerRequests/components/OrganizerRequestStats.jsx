@@ -8,8 +8,8 @@ export default function OrganizerRequestStats({ stats, loading }) {
         label="Tổng số đơn"
         value={stats.total}
         icon={FileText}
-        bg="bg-sky-50"
-        iconBg="bg-sky-500"
+        bg="bg-white"
+        iconBg="bg-navy-600"
         loading={loading}
         detail="Tất cả yêu cầu gửi lên hệ thống"
       />
@@ -17,7 +17,7 @@ export default function OrganizerRequestStats({ stats, loading }) {
         label="Chờ xét duyệt"
         value={stats.pending}
         icon={Clock}
-        bg="bg-amber-50"
+        bg="bg-white"
         iconBg="bg-amber-500"
         loading={loading}
         detail="Cần ban quản trị xử lý"
@@ -26,8 +26,8 @@ export default function OrganizerRequestStats({ stats, loading }) {
         label="Đã phê duyệt"
         value={stats.approved}
         icon={CheckCircle2}
-        bg="bg-emerald-50"
-        iconBg="bg-emerald-500"
+        bg="bg-white"
+        iconBg="bg-emerald-600"
         loading={loading}
         detail="Đã nâng quyền ORGANIZER"
       />
@@ -35,7 +35,7 @@ export default function OrganizerRequestStats({ stats, loading }) {
         label="Đã từ chối"
         value={stats.rejected}
         icon={XCircle}
-        bg="bg-rose-50"
+        bg="bg-white"
         iconBg="bg-rose-500"
         loading={loading}
         detail="Hồ sơ không đạt yêu cầu"

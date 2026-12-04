@@ -8,7 +8,6 @@ const {
 } = require("../../exceptions");
 const generateOrderCode = require("../../utils/orderCode");
 const paymentService = require("../payment/payment.service");
-const walletService = require("../wallet/wallet.service");
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 const HOLD_MS = 15 * 60 * 1000;
@@ -149,7 +148,6 @@ module.exports = {
     prisma,
     generateOrderCode,
     paymentService,
-    walletService,
     notificationService,
     BadRequestException,
     ConflictException,

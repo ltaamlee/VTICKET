@@ -57,16 +57,6 @@ const DEFAULT_SETTINGS = {
             VNPAY: { enabled: false, displayName: "VNPay", logo: "/images/payment/vnpay.png" },
             PAYOS: { enabled: false, displayName: "PayOS", logo: "/images/payment/payos.png" },
         },
-        wallet: {
-            enabled: true,
-            minTopUp: 10_000,
-            maxTopUp: 100_000_000,
-            allowWalletPayment: true,
-            allowWithdraw: true,
-            minWithdraw: 10_000,
-            maxWithdraw: 100_000_000,
-            allowedRoles: ["USER", "ORGANIZER", "ADMIN"],
-        },
     },
 };
 
@@ -89,10 +79,6 @@ class AdminSystemService {
                         providers: {
                             ...defaultValue.providers,
                             ...(value.providers || {}),
-                        },
-                        wallet: {
-                            ...defaultValue.wallet,
-                            ...(value.wallet || {}),
                         },
                     };
                     continue;
@@ -138,10 +124,6 @@ class AdminSystemService {
                 providers: {
                     ...DEFAULT_SETTINGS.payment.providers,
                     ...(setting.value?.providers || {}),
-                },
-                wallet: {
-                    ...DEFAULT_SETTINGS.payment.wallet,
-                    ...(setting.value?.wallet || {}),
                 },
             };
         }
@@ -207,11 +189,6 @@ class AdminSystemService {
             }
 
             mergedValue.providers = nextProviders;
-
-            mergedValue.wallet = {
-                ...(currentValue.wallet || {}),
-                ...(value.wallet || {}),
-            };
         }
 
         // Merge cấu hình bảo mật
@@ -380,88 +357,6 @@ class AdminSystemService {
                 ) {
                     throw this.validationError(
                         "Trạng thái cổng thanh toán phải là true hoặc false."
-                    );
-                }
-            }
-
-            if (
-                value.wallet !== undefined &&
-                (
-                    !value.wallet ||
-                    typeof value.wallet !== "object" ||
-                    Array.isArray(value.wallet)
-                )
-            ) {
-                throw this.validationError(
-                    "Cấu hình ví điện tử không hợp lệ."
-                );
-            }
-
-            if (value.wallet?.minTopUp !== undefined &&
-                (typeof value.wallet.minTopUp !== "number" || value.wallet.minTopUp < 0)) {
-                throw this.validationError(
-                    "Số tiền nạp tối thiểu không hợp lệ."
-                );
-            }
-
-            if (value.wallet?.maxTopUp !== undefined &&
-                (typeof value.wallet.maxTopUp !== "number" || value.wallet.maxTopUp <= 0)) {
-                throw this.validationError(
-                    "Số tiền nạp tối đa không hợp lệ."
-                );
-            }
-
-            if (value.wallet?.minTopUp !== undefined &&
-                value.wallet?.maxTopUp !== undefined &&
-                value.wallet.minTopUp > value.wallet.maxTopUp) {
-                throw this.validationError(
-                    "Số tiền nạp tối thiểu không được lớn hơn số tiền nạp tối đa."
-                );
-            }
-
-            for (const flag of ["enabled", "allowWalletPayment", "allowWithdraw"]) {
-                if (
-                    value.wallet?.[flag] !== undefined &&
-                    typeof value.wallet[flag] !== "boolean"
-                ) {
-                    throw this.validationError(
-                        "Cấu hình ví điện tử không hợp lệ."
-                    );
-                }
-            }
-
-            if (value.wallet?.minWithdraw !== undefined &&
-                (typeof value.wallet.minWithdraw !== "number" || value.wallet.minWithdraw < 0)) {
-                throw this.validationError(
-                    "Số tiền rút tối thiểu không hợp lệ."
-                );
-            }
-
-            if (value.wallet?.maxWithdraw !== undefined &&
-                (typeof value.wallet.maxWithdraw !== "number" || value.wallet.maxWithdraw <= 0)) {
-                throw this.validationError(
-                    "Số tiền rút tối đa không hợp lệ."
-                );
-            }
-
-            if (value.wallet?.minWithdraw !== undefined &&
-                value.wallet?.maxWithdraw !== undefined &&
-                value.wallet.minWithdraw > value.wallet.maxWithdraw) {
-                throw this.validationError(
-                    "Số tiền rút tối thiểu không được lớn hơn số tiền rút tối đa."
-                );
-            }
-
-            if (value.wallet?.allowedRoles !== undefined) {
-                const roles = value.wallet.allowedRoles;
-                const validRoles = ["USER", "ORGANIZER", "ADMIN"];
-
-                if (
-                    !Array.isArray(roles) ||
-                    roles.some((role) => !validRoles.includes(role))
-                ) {
-                    throw this.validationError(
-                        "Danh sách vai trò được phép dùng ví điện tử không hợp lệ."
                     );
                 }
             }

@@ -30,7 +30,6 @@ import ResaleEventTicketsPage from "../modules/resale/pages/ResaleEventTicketsPa
 import ResaleOrderPage from "../modules/resale/pages/ResaleOrderPage";
 import ResaleDetailPage from "../modules/resale/pages/ResaleDetailPage";
 import MyResalePage from "../modules/resale/pages/MyResalePage";
-import WalletPage from "../modules/wallet/pages/WalletPage";
 import ForumListPage from "../modules/forum/pages/ForumListPage";
 import PostDetailPage from "../modules/forum/pages/PostDetailPage";
 
@@ -78,7 +77,6 @@ function AppRoutes() {
           <Route element={<AccountLayout />}>
             <Route path="/my-tickets" element={<MyTicketsPage />} />
             <Route path="/my-resales" element={<MyResalePage />} />
-            <Route path="/wallet" element={<WalletPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -92,7 +90,6 @@ function AppRoutes() {
             <Route path="system" element={<SystemPage />} />
             <Route path="organizer-requests" element={<OrganizerRequestsPage />} />
             <Route path="events" element={<AdminEventPage />} />
-            <Route path="wallet" element={<WalletPage />} />
             <Route path="forum" element={<ForumManagement />} />
             <Route path="profile" element={<ProfilePage embedded />} />
           </Route>
@@ -105,7 +102,6 @@ function AppRoutes() {
             <Route path="events" element={<OrganizerEventPage />} />
             <Route path="tickets" element={<OrganizerTicketPage />} />
             <Route path="check-in" element={<OrganizerCheckInPage />} />
-            <Route path="wallet" element={<WalletPage />} />
             <Route path="profile" element={<ProfilePage embedded />} />
           </Route>
           <Route path="/organizer/seat-maps/new" element={<SeatMapEditorPage />} />

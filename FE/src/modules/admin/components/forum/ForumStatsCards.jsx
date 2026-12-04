@@ -13,15 +13,15 @@ const statItems = [
         getValue: (stats) => stats?.posts?.total ?? 0,
         label: "Tổng bài viết",
         icon: FileText,
-        bg: "bg-sky-50",
-        iconBg: "bg-sky-500",
+        bg:"bg-white",
+        iconBg: "bg-navy-600",
     },
     {
         key: "hiddenPosts",
         getValue: (stats) => stats?.posts?.hidden ?? 0,
         label: "Bài viết đang ẩn",
         icon: EyeOff,
-        bg: "bg-amber-50",
+        bg: "bg-white",
         iconBg: "bg-amber-500",
     },
     {
@@ -29,15 +29,15 @@ const statItems = [
         getValue: (stats) => stats?.comments?.total ?? 0,
         label: "Tổng bình luận",
         icon: MessageSquare,
-        bg: "bg-indigo-50",
-        iconBg: "bg-indigo-500",
+        bg: "bg-white",
+        iconBg: "bg-indigo-600",
     },
     {
         key: "hiddenComments",
         getValue: (stats) => stats?.comments?.hidden ?? 0,
         label: "Bình luận đang ẩn",
         icon: ShieldAlert,
-        bg: "bg-orange-50",
+        bg: "bg-white",
         iconBg: "bg-orange-500",
     },
     {
@@ -45,14 +45,14 @@ const statItems = [
         getValue: (stats) => stats?.totalReactions ?? 0,
         label: "Lượt cảm xúc",
         icon: Heart,
-        bg: "bg-rose-50",
+        bg: "bg-white",
         iconBg: "bg-rose-500",
     },
 ];
 
 export default function ForumStatsCards({ stats = null, loading = false }) {
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
             {statItems.map((item) => (
                 <StatCard
                     key={item.key}

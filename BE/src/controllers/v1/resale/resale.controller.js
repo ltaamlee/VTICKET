@@ -143,7 +143,6 @@ class ResaleController {
         const result = await this.resaleService.purchaseListing({
             userId: req.user.id,
             resaleId: req.params.id,
-            method: req.body?.method,
         });
 
         return sendResponse(
@@ -180,21 +179,6 @@ class ResaleController {
             res,
             200,
             "Khởi tạo thanh toán thành công",
-            result
-        );
-    });
-
-    // Thanh toán đơn mua vé bán lại bằng ví điện tử
-    payPurchaseOrderWithWallet = asyncHandler(async (req, res) => {
-        const result = await this.resaleService.payPurchaseOrderWithWallet({
-            userId: req.user.id,
-            orderId: req.params.orderId,
-        });
-
-        return sendResponse(
-            res,
-            200,
-            "Thanh toán bằng ví điện tử thành công",
             result
         );
     });

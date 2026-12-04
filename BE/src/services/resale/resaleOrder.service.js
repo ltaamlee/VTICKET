@@ -6,7 +6,6 @@ const {
     prisma,
     generateOrderCode,
     paymentService,
-    walletService,
     BadRequestException,
     ConflictException,
     NotFoundException,
@@ -19,29 +18,9 @@ const {
  * - listing.status -> RESERVED
  * - tạo ResaleOrder với status PENDING_PAYMENT
  */
-async function createResaleOrder({ userId, resaleId, method }) {
+async function createResaleOrder({ userId, resaleId }) {
     assertId(userId, "ID người dùng");
     assertId(resaleId, "ID tin đăng");
-
-    const paymentMethod = method === "WALLET" ? "WALLET" : "SEPAY";
-
-    // Kiểm tra ví nếu chọn thanh toán bằng ví
-    if (paymentMethod === "WALLET") {
-        const walletSettings = await walletService.getWalletSettings();
-
-        if (!walletSettings.enabled || !walletSettings.allowWalletPayment) {
-            throw new BadRequestException(
-                "Thanh toán bằng ví điện tử hiện không khả dụng. Vui lòng chọn cổng thanh toán khác."
-            );
-        }
-
-        const wallet = await prisma.wallet.findUnique({ where: { userId } });
-        if (!wallet) {
-            throw new BadRequestException(
-                "Bạn chưa có ví điện tử. Vui lòng nạp tiền hoặc chọn cổng thanh toán khác."
-            );
-        }
-    }
 
     const listing = await prisma.reSale.findUnique({
         where: { id: resaleId },
@@ -69,7 +48,10 @@ async function createResaleOrder({ userId, resaleId, method }) {
     }
 
     const feeRate = await getPlatformFeeRate();
-    const totalAmount = Number(listing.price);
+    // Làm tròn DUY NHẤT một lần tại đây. Giá trị ghi vào DB là số nguyên và
+    // được dùng lại nguyên vẹn cho cả checkout lẫn đối soát IPN, nên cổng
+    // thanh toán và IPN luôn khớp (không có sai số làm tròn lặp lại).
+    const totalAmount = Math.round(Number(listing.price));
     const platformFee = Math.round(totalAmount * (feeRate / 100));
     const sellerAmount = Math.max(0, totalAmount - platformFee);
     const expiresAt = new Date(now.getTime() + HOLD_MS);
@@ -93,7 +75,7 @@ async function createResaleOrder({ userId, resaleId, method }) {
                 totalAmount,
                 platformFee,
                 sellerAmount,
-                method: paymentMethod,
+                method: "SEPAY",
                 status: "PENDING_PAYMENT",
                 expiresAt,
             },

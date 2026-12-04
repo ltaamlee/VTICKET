@@ -70,11 +70,6 @@ function CategoryFormPanel({
         <FormPanel
             icon={Tag}
             title={isEdit ? "Chỉnh sửa danh mục" : "Tạo danh mục"}
-            subtitle={
-                isEdit
-                    ? "Cập nhật thông tin danh mục"
-                    : "Điền thông tin để tạo danh mục mới"
-            }
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={loading}

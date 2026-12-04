@@ -545,6 +545,14 @@ class ResaleService extends BaseService{
             );
         }
 
+        // Giá bán luôn là số nguyên (VND không có phần thập phân).
+        // Cổng thanh toán yêu cầu order_amount là số nguyên, nên làm tròn
+        // ngay khi đăng tin để giá trị nhất quán xuyên suốt vòng đời đơn.
+        const normalizedPrice = Math.round(price);
+        if (!Number.isSafeInteger(normalizedPrice)) {
+            throw new BadRequestException("Giá bán không hợp lệ");
+        }
+
         try {
             return await this.prisma.$transaction(async (tx) => {
                 const ticket = await tx.ticket.findFirst({
@@ -602,7 +610,7 @@ class ResaleService extends BaseService{
                     data: {
                         ticketId,
                         sellerId: userId,
-                        price,
+                        price: normalizedPrice,
                     },
                     include: {
                         ticket: this.ticketDetails,
@@ -704,13 +712,12 @@ class ResaleService extends BaseService{
      * Mua lại vé - tạo đơn hàng thanh toán.
      *
      * Vé KHÔNG được chuyển ngay. Vé được giữ (RESERVED) cho người mua trong
-     * thời gian thanh toán. Chỉ khi thanh toán thành công (qua cổng SePay
-     * hoặc ví điện tử) thì vé mới được chuyển sang người mua kèm mã vé
-     * và QR MỚI.
+     * thời gian thanh toán. Chỉ khi thanh toán thành công (qua cổng SePay)
+     * thì vé mới được chuyển sang người mua kèm mã vé và QR MỚI.
      */
-    async purchaseListing({ userId, resaleId, method }) {
+    async purchaseListing({ userId, resaleId }) {
         const { createResaleOrder } = require("./resaleOrder.service");
-        return createResaleOrder({ userId, resaleId, method });
+        return createResaleOrder({ userId, resaleId });
     }
 
     /**
@@ -727,14 +734,6 @@ class ResaleService extends BaseService{
     async checkoutPurchaseOrder({ userId, orderId }) {
         const { checkoutResaleOrder } = require("./resaleOrder.pay");
         return checkoutResaleOrder({ userId, orderId });
-    }
-
-    /**
-     * Thanh toán đơn mua vé bán lại bằng số dư ví điện tử.
-     */
-    async payPurchaseOrderWithWallet({ userId, orderId }) {
-        const { payWithWallet } = require("./resaleOrder.pay");
-        return payWithWallet({ userId, orderId });
     }
 
     /**

@@ -52,11 +52,6 @@ const NOTIFICATION_CATALOG = {
     RESALE_PAYMENT_SUCCESS: { target: "USER" },
     RESALE_CANCELLED: { target: "USER" },
 
-    // ----- Ví điện tử -----
-    WALLET_TOPUP: { target: "USER" },
-    WALLET_WITHDRAW: { target: "USER" },
-    WALLET_PAYMENT: { target: "USER" },
-
     // ----- Ban tổ chức -----
     ORGANIZER_REQUEST_SUBMITTED: { target: "ADMIN" },
     ORGANIZER_REQUEST_APPROVED: { target: "USER" },
