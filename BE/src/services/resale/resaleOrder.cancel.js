@@ -11,7 +11,6 @@ const {
  *
  * Khi hủy đơn:
  * - vé trả về trạng thái AVAILABLE để người khác có thể mua
- * - nếu đã thanh toán bằng ví thì hoàn tiền vào ví người mua
  */
 async function cancelResaleOrder({ userId, orderId, status = "CANCELLED" }) {
     assertId(orderId, "ID đơn hàng");

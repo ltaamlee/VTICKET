@@ -15,6 +15,7 @@
  */
 
 const prisma = require("../../config/prisma");
+const { ObjectId } = require("mongodb");
 
 const NOTIFICATION_SETTING_KEY = "notification";
 
@@ -34,6 +35,7 @@ const NOTIFICATION_CATALOG = {
 
     // ----- Sự kiện -----
     EVENT_UPDATE: { target: "ALL" },
+    EVENT_SUBMITTED: { target: "ADMIN" },
     EVENT_APPROVED: { target: "ORGANIZER" },
     EVENT_REJECTED: { target: "ORGANIZER" },
 
@@ -51,11 +53,6 @@ const NOTIFICATION_CATALOG = {
     RESALE_SOLD: { target: "USER" },
     RESALE_PAYMENT_SUCCESS: { target: "USER" },
     RESALE_CANCELLED: { target: "USER" },
-
-    // ----- Ví điện tử -----
-    WALLET_TOPUP: { target: "USER" },
-    WALLET_WITHDRAW: { target: "USER" },
-    WALLET_PAYMENT: { target: "USER" },
 
     // ----- Ban tổ chức -----
     ORGANIZER_REQUEST_SUBMITTED: { target: "ADMIN" },
@@ -261,51 +258,34 @@ async function notify({
     // Lưu ý: MongoDB giới hạn số thao tác ghi trong 1 transaction. Với nhóm
     // nhận lớn (target=ALL có thể hàng nghìn user) thì transaction sẽ bị abort
     // -> dùng createMany theo lô thay vì transaction từng bản ghi.
-    const created = [];
-    const createdAtStart = new Date(Date.now() - 1000);
+    //
+    // Mỗi bản ghi được sinh sẵn `id` (ObjectId) + `createdAt` ngay trước khi
+    // insert. Nhờ vậy:
+    //  1. Không phải query lại DB để lấy id/createdAt sau khi insert (query
+    //     lại rất dễ sai khi có thông báo trùng nội dung hoặc nhiều request
+    //     chạy đồng thời -> đẩy realtime nhầm bản ghi).
+    //  2. Đẩy realtime ngay với đúng dữ liệu vừa ghi.
+    const now = new Date();
+    const createdRows = [];
     const BATCH_SIZE = 200;
     for (let i = 0; i < recipientIds.length; i += BATCH_SIZE) {
         const batch = recipientIds.slice(i, i + BATCH_SIZE);
-        const result = await prisma.notification.createMany({
-            data: batch.map((id) => ({
-                userId: id,
-                type: type || "SYSTEM",
-                channel: "IN_APP",
-                title,
-                body,
-                link,
-                ...(metadata ? { metadata } : {}),
-                status: "UNREAD",
-            })),
-        });
-        created.push({ userId: batch, count: result.count });
-    }
+        const data = batch.map((recipientId) => ({
+            id: new ObjectId().toHexString(),
+            userId: recipientId,
+            type: type || "SYSTEM",
+            channel: "IN_APP",
+            title,
+            body,
+            link,
+            ...(metadata ? { metadata } : {}),
+            status: "UNREAD",
+            createdAt: now,
+        }));
 
-    // Lấy lại id + createdAt để đẩy realtime (chỉ khi cần).
-    const createdRows = created.length
-        ? await prisma.notification.findMany({
-              where: {
-                  userId: { in: recipientIds },
-                  type: type || "SYSTEM",
-                  title,
-                  body,
-                  createdAt: { gte: createdAtStart },
-              },
-              orderBy: { createdAt: "desc" },
-              take: recipientIds.length,
-              select: {
-                  id: true,
-                  userId: true,
-                  type: true,
-                  title: true,
-                  body: true,
-                  link: true,
-                  metadata: true,
-                  status: true,
-                  createdAt: true,
-              },
-          })
-        : [];
+        await prisma.notification.createMany({ data });
+        createdRows.push(...data);
+    }
 
     // Kênh email: gửi bản email cho từng người nhận (nếu bật).
     // Không await để không làm chậm luồng chính (gửi chạy nền, lỗi đã catch).

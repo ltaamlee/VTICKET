@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { UserRound, Wallet } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { useSystemSettings } from "../../contexts/SystemSettingsContext";
 
 const menuItems = [
@@ -190,11 +190,6 @@ const menuItems = [
                 />
             </svg>
         ),
-    },
-    {
-        label: "Ví điện tử",
-        path: "/admin/wallet",
-        icon: <Wallet className="h-5 w-5" aria-hidden="true" />,
     },
     {
         label: "Hồ sơ cá nhân",

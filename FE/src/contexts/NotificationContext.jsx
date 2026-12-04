@@ -51,6 +51,13 @@ export function NotificationProvider({ children }) {
     const [connected, setConnected] = useState(false);
 
     const socketRef = useRef(null);
+    // Giữ bản sao mới nhất của danh sách thông báo để kiểm tra trùng lặp
+    // trong callback Socket.IO (tránh stale closure).
+    const notificationsRef = useRef([]);
+
+    useEffect(() => {
+        notificationsRef.current = notifications;
+    }, [notifications]);
 
     /**
      * Lấy danh sách thông báo + số chưa đọc.
@@ -227,10 +234,20 @@ export function NotificationProvider({ children }) {
         socket.on("notification:new", (payload) => {
             if (!payload) return;
 
-            setNotifications((prev) => {
-                if (prev.some((item) => item.id === payload.id)) return prev;
-                return [payload, ...prev].slice(0, 50);
-            });
+            // Tránh tăng badge hai lần khi thông báo đã có trong danh sách
+            // (ví dụ vừa fetch từ REST rồi mới nhận được push realtime).
+            const isDuplicate = notificationsRef.current.some(
+                (item) => item.id === payload.id
+            );
+
+            if (isDuplicate) return;
+
+            setNotifications((prev) =>
+                [payload, ...prev.filter((item) => item.id !== payload.id)].slice(
+                    0,
+                    50
+                )
+            );
 
             setUnreadCount((prev) => prev + 1);
         });

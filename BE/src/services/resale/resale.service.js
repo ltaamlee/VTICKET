@@ -708,9 +708,9 @@ class ResaleService extends BaseService{
      * hoặc ví điện tử) thì vé mới được chuyển sang người mua kèm mã vé
      * và QR MỚI.
      */
-    async purchaseListing({ userId, resaleId, method }) {
+    async purchaseListing({ userId, resaleId }) {
         const { createResaleOrder } = require("./resaleOrder.service");
-        return createResaleOrder({ userId, resaleId, method });
+        return createResaleOrder({ userId, resaleId });
     }
 
     /**
@@ -727,14 +727,6 @@ class ResaleService extends BaseService{
     async checkoutPurchaseOrder({ userId, orderId }) {
         const { checkoutResaleOrder } = require("./resaleOrder.pay");
         return checkoutResaleOrder({ userId, orderId });
-    }
-
-    /**
-     * Thanh toán đơn mua vé bán lại bằng số dư ví điện tử.
-     */
-    async payPurchaseOrderWithWallet({ userId, orderId }) {
-        const { payWithWallet } = require("./resaleOrder.pay");
-        return payWithWallet({ userId, orderId });
     }
 
     /**

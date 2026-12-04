@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Camera, LogOut, Repeat2, Ticket, UserRound, Wallet } from "lucide-react";
+import { Camera, LogOut, Repeat2, Ticket, UserRound } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
 import Header from "./Header";
@@ -69,12 +69,6 @@ export default function AccountLayout({ children, embedded = false }) {
             icon: Repeat2,
         },
         {
-            id: "wallet",
-            label: "Ví điện tử",
-            path: "/wallet",
-            icon: Wallet,
-        },
-        {
             id: "info",
             label: "Thông tin tài khoản",
             path: "/profile",
@@ -86,7 +80,6 @@ export default function AccountLayout({ children, embedded = false }) {
     const getActiveItem = () => {
         if (location.pathname === "/my-tickets") return "tickets";
         if (location.pathname === "/my-resales") return "resales";
-        if (location.pathname === "/wallet") return "wallet";
         if (location.pathname.endsWith("/profile")) return "info";
         return "";
     };

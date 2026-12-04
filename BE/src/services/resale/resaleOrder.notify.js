@@ -34,7 +34,7 @@ async function notifyResaleSold({ sellerId, buyerId, orderCode, amount, eventNam
         type: "RESALE_SOLD",
         userId: sellerId,
         title: "Vé của bạn đã được bán thành công",
-        body: `Vé ${eventName ? `cho sự kiện "${eventName}" ` : ""}đã được bán với giá ${formatted} đ. Số tiền đã được cộng vào ví điện tử của bạn.`,
+        body: `Vé ${eventName ? `cho sự kiện "${eventName}" ` : ""}đã được bán với giá ${formatted} đ. Số tiền sau phí sàn đã được ghi nhận vào đơn bán lại của bạn.`,
         link: "/my-resales",
         metadata: { orderCode, amount, buyerId },
     });

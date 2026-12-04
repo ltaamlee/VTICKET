@@ -6,7 +6,6 @@ const {
     prisma,
     generateOrderCode,
     paymentService,
-    walletService,
     BadRequestException,
     ConflictException,
     NotFoundException,
@@ -19,29 +18,11 @@ const {
  * - listing.status -> RESERVED
  * - tạo ResaleOrder với status PENDING_PAYMENT
  */
-async function createResaleOrder({ userId, resaleId, method }) {
+async function createResaleOrder({ userId, resaleId }) {
     assertId(userId, "ID người dùng");
     assertId(resaleId, "ID tin đăng");
 
-    const paymentMethod = method === "WALLET" ? "WALLET" : "SEPAY";
-
-    // Kiểm tra ví nếu chọn thanh toán bằng ví
-    if (paymentMethod === "WALLET") {
-        const walletSettings = await walletService.getWalletSettings();
-
-        if (!walletSettings.enabled || !walletSettings.allowWalletPayment) {
-            throw new BadRequestException(
-                "Thanh toán bằng ví điện tử hiện không khả dụng. Vui lòng chọn cổng thanh toán khác."
-            );
-        }
-
-        const wallet = await prisma.wallet.findUnique({ where: { userId } });
-        if (!wallet) {
-            throw new BadRequestException(
-                "Bạn chưa có ví điện tử. Vui lòng nạp tiền hoặc chọn cổng thanh toán khác."
-            );
-        }
-    }
+    const paymentMethod = "SEPAY";
 
     const listing = await prisma.reSale.findUnique({
         where: { id: resaleId },

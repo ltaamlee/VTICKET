@@ -40,15 +40,6 @@ const menuItems = [
         ),
     },
     {
-        label: "Ví điện tử",
-        path: "/organizer/wallet",
-        icon: (
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Zm0 4h18m-6 3h3" />
-            </svg>
-        ),
-    },
-    {
         label: "Hồ sơ cá nhân",
         path: "/organizer/profile",
         icon: (

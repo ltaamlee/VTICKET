@@ -26,7 +26,7 @@ const tabs = [
     { id: "general", label: "Tổng quan", icon: Settings, content: General },
     { id: "security", label: "Bảo mật", icon: ShieldCheck, content: Security },
     { id: "notification", label: "Thông báo", icon: Bell, content: Notification },
-    { id: "payment", label: "Thanh toán & Ví", icon: CreditCard, content: PaymentSetting },
+    { id: "payment", label: "Thanh toán", icon: CreditCard, content: PaymentSetting },
 ];
 
 function SystemPage() {

@@ -6,22 +6,17 @@ import {
     Clock,
     ShieldCheck,
     Ticket,
-    Wallet,
     Landmark,
 } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
-import ConfirmModal from "../../../components/common/ConfirmModal";
 import {
     cancelResalePurchaseOrder,
     checkoutResalePurchaseOrder,
     getResalePurchaseOrder,
-    payResalePurchaseOrderWithWallet,
 } from "../services/resaleService";
-import { getWalletOverview } from "../../wallet/services/walletService";
 import { formatResalePrice } from "../constants/resaleConstants";
-import { useAuth } from "../../../contexts/AuthContext";
 
 function money(amount) {
     return `${Number(amount || 0).toLocaleString("vi-VN")} đ`;
@@ -30,10 +25,7 @@ function money(amount) {
 /**
  * ResaleOrderPage - Trang thanh toán đơn mua vé bán lại.
  *
- * Người mua chọn:
- * - Thanh toán qua cổng ngân hàng (SePay)
- * - Thanh toán bằng số dư ví điện tử nội bộ
- *
+ * Thanh toán qua cổng ngân hàng (SePay).
  * Chỉ khi thanh toán thành công, vé mới được chuyển sang tài khoản
  * người mua kèm mã vé và QR MỚI.
  */
@@ -41,20 +33,14 @@ export default function ResaleOrderPage() {
     const { orderId } = useParams();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
-    const { isAuthenticated } = useAuth();
 
     const [order, setOrder] = useState(null);
-    const [wallet, setWallet] = useState(null);
-    const [walletSettings, setWalletSettings] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [paying, setPaying] = useState(false);
-    const [payMethod, setPayMethod] = useState("SEPAY");
-    const [confirmOpen, setConfirmOpen] = useState(false);
     const [paidTicket, setPaidTicket] = useState(null);
 
     const isReturnFromGateway = searchParams.get("payment") === "success";
-
     // Đếm ngược thời gian giữ vé (đơn hết hạn sau 15 phút)
     const [remainingSeconds, setRemainingSeconds] = useState(null);
 
@@ -80,17 +66,6 @@ export default function ResaleOrderPage() {
         return () => clearInterval(timer);
     }, [order?.expiresAt, order?.status]);
 
-    // Nếu admin tắt thanh toán bằng ví -> ép dùng cổng ngân hàng
-    useEffect(() => {
-        if (
-            walletSettings &&
-            walletSettings.allowWalletPayment === false &&
-            payMethod === "WALLET"
-        ) {
-            setPayMethod("SEPAY");
-        }
-    }, [walletSettings, payMethod]);
-
     // Tải đơn hàng
     useEffect(() => {
         let cancelled = false;
@@ -101,7 +76,12 @@ export default function ResaleOrderPage() {
                 setError("");
 
                 const response = await getResalePurchaseOrder(orderId);
-                if (!cancelled) setOrder(response.data);
+                if (!cancelled) {
+                    setOrder(response.data);
+                    // Sau khi quay lại từ cổng thanh toán: hiển thị mã vé + QR mới
+                    // ngay trên trang này.
+                    setPaidTicket(response.data?.resale?.ticket ?? null);
+                }
             } catch (err) {
                 if (!cancelled) {
                     setError(err.message || "Không thể tải thông tin đơn hàng");
@@ -117,28 +97,6 @@ export default function ResaleOrderPage() {
             cancelled = true;
         };
     }, [orderId, isReturnFromGateway]);
-
-    // Tải ví điện tử
-    useEffect(() => {
-        if (!isAuthenticated) return;
-
-        let cancelled = false;
-
-        getWalletOverview({ page: 1, pageSize: 5 })
-            .then((response) => {
-                if (cancelled) return;
-
-                setWallet(response.data?.wallet ?? null);
-                setWalletSettings(response.data?.settings ?? null);
-            })
-            .catch(() => {
-                // Không có ví cũng dùng được cổng SePay
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [isAuthenticated]);
 
     const handlePayWithGateway = async () => {
         try {
@@ -173,25 +131,6 @@ export default function ResaleOrderPage() {
             form.remove();
         } catch (err) {
             setError(err.message || "Không thể chuyển đến cổng thanh toán");
-            setPaying(false);
-        }
-    };
-
-    const handlePayWithWallet = async () => {
-        try {
-            setPaying(true);
-            setError("");
-            setConfirmOpen(false);
-
-            const response = await payResalePurchaseOrderWithWallet(orderId);
-
-            setOrder(response.data);
-
-            const ticket = response.data?.resale?.ticket;
-            if (ticket) setPaidTicket(ticket);
-        } catch (err) {
-            setError(err.message || "Không thể thanh toán bằng ví điện tử");
-        } finally {
             setPaying(false);
         }
     };
@@ -244,11 +183,6 @@ export default function ResaleOrderPage() {
     const event = ticket.event || {};
     const ticketType = ticket.ticketType || {};
     const isPaid = order.status === "PAID";
-    const walletBalance = Number(wallet?.availableBalance ?? 0);
-    const enoughBalance = walletBalance >= Number(order.totalAmount);
-    const walletPaymentAllowed =
-        walletSettings?.allowWalletPayment !== false &&
-        walletSettings?.enabled !== false;
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-50">
@@ -401,92 +335,25 @@ export default function ResaleOrderPage() {
                                     Phương thức thanh toán
                                 </h2>
 
-                                <div className="space-y-3">
-                                    {/* Cổng ngân hàng */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setPayMethod("SEPAY")}
-                                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition ${
-                                            payMethod === "SEPAY"
-                                                ? "border-blue-500 bg-blue-50/60"
-                                                : "border-gray-200 hover:border-gray-300"
-                                        }`}
-                                    >
+                                <div className="rounded-xl border border-blue-500 bg-blue-50/60 p-4">
+                                    <div className="flex items-start gap-3">
                                         <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
                                             <Landmark className="h-4.5 w-4.5" />
                                         </span>
 
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-sm font-semibold text-gray-900">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="block text-sm font-semibold text-gray-900">
                                                 Cổng thanh toán ngân hàng (SePay)
-                                            </span>
-                                            <span className="mt-0.5 block text-xs text-gray-500">
+                                            </p>
+                                            <p className="mt-0.5 block text-xs text-gray-500">
                                                 Chuyển khoản qua ngân hàng / ví MoMo,
                                                 VNPay, PayOS
-                                            </span>
-                                        </span>
+                                            </p>
+                                        </div>
 
-                                        <span
-                                            className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${
-                                                payMethod === "SEPAY"
-                                                    ? "border-blue-600 bg-blue-600"
-                                                    : "border-gray-300"
-                                            }`}
-                                        />
-                                    </button>
-
-                                    {/* Ví điện tử nội bộ */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setPayMethod("WALLET")}
-                                        disabled={!wallet || !walletPaymentAllowed}
-                                        className={`flex w-full items-start gap-3 rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
-                                            payMethod === "WALLET"
-                                                ? "border-blue-500 bg-blue-50/60"
-                                                : "border-gray-200 hover:border-gray-300"
-                                        }`}
-                                    >
-                                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-600 text-white">
-                                            <Wallet className="h-4.5 w-4.5" />
-                                        </span>
-
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block text-sm font-semibold text-gray-900">
-                                                Ví điện tử VTicket
-                                            </span>
-                                            <span className="mt-0.5 block text-xs text-gray-500">
-                                                {!walletPaymentAllowed
-                                                    ? "Thanh toán bằng ví hiện đang tạm ngưng"
-                                                    : wallet
-                                                    ? `Số dư khả dụng: ${money(
-                                                          walletBalance
-                                                      )}`
-                                                    : "Bạn chưa có ví điện tử"}
-                                            </span>
-                                        </span>
-
-                                        <span
-                                            className={`mt-1 h-4 w-4 shrink-0 rounded-full border-2 ${
-                                                payMethod === "WALLET"
-                                                    ? "border-blue-600 bg-blue-600"
-                                                    : "border-gray-300"
-                                            }`}
-                                        />
-                                    </button>
+                                        <span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-blue-600 bg-blue-600" />
+                                    </div>
                                 </div>
-
-                                {payMethod === "WALLET" && wallet && !enoughBalance && (
-                                    <p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-700">
-                                        Số dư ví chưa đủ. Vui lòng nạp thêm{" "}
-                                        <Link
-                                            to="/wallet"
-                                            className="font-semibold underline"
-                                        >
-                                            tại ví điện tử
-                                        </Link>{" "}
-                                        hoặc chọn cổng thanh toán ngân hàng.
-                                    </p>
-                                )}
                             </section>
                         )}
                     </div>
@@ -532,31 +399,16 @@ export default function ResaleOrderPage() {
 
                             {!isPaid && (
                                 <div className="space-y-3 pt-2">
-                                    {payMethod === "WALLET" ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => setConfirmOpen(true)}
-                                            disabled={
-                                                paying || !wallet || !enoughBalance
-                                            }
-                                            className="w-full rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                            {paying
-                                                ? "Đang thanh toán..."
-                                                : "Thanh toán bằng ví"}
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={handlePayWithGateway}
-                                            disabled={paying}
-                                            className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                        >
-                                            {paying
-                                                ? "Đang chuyển đến cổng thanh toán..."
-                                                : "Thanh toán qua cổng ngân hàng"}
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={handlePayWithGateway}
+                                        disabled={paying}
+                                        className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {paying
+                                            ? "Đang chuyển đến cổng thanh toán..."
+                                            : "Thanh toán qua cổng ngân hàng"}
+                                    </button>
 
                                     <button
                                         type="button"
@@ -588,30 +440,6 @@ export default function ResaleOrderPage() {
                     </aside>
                 </div>
             </main>
-
-            <ConfirmModal
-                isOpen={confirmOpen}
-                onClose={() => setConfirmOpen(false)}
-                onConfirm={handlePayWithWallet}
-                title="Xác nhận thanh toán bằng ví"
-                message={`Thanh toán ${money(order.totalAmount)} từ ví điện tử?`}
-                description={
-                    <div className="space-y-2">
-                        <p>
-                            Số dư khả dụng hiện tại:{" "}
-                            <span className="font-semibold">
-                                {money(walletBalance)}
-                            </span>
-                        </p>
-                        <p>
-                            Sau khi thanh toán, vé sẽ được chuyển sang tài
-                            khoản của bạn kèm mã vé và QR mới.
-                        </p>
-                    </div>
-                }
-                variant="primary"
-                loading={paying}
-            />
 
             <Footer />
         </div>

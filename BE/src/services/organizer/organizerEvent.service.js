@@ -701,7 +701,7 @@ class OrganizerEventService extends BaseService {
             });
         }
 
-        return prisma.event.update({
+        const updated = await prisma.event.update({
             where: {
                 id: event.id,
             },
@@ -715,6 +715,40 @@ class OrganizerEventService extends BaseService {
                 seatMap: { select: { id: true, name: true, status: true } },
             },
         });
+
+        // Thông báo cho quản trị viên có sự kiện mới chờ duyệt.
+        // Lỗi thông báo không được làm fail luồng gửi duyệt.
+        await this._notifyAdminsEventSubmitted({
+            eventId: updated.id,
+            eventName: updated.name,
+            organizerId,
+        });
+
+        return updated;
+    }
+
+    /**
+     * Thông báo cho quản trị viên về sự kiện mới được gửi duyệt.
+     * @private
+     */
+    async _notifyAdminsEventSubmitted({ eventId, eventName, organizerId }) {
+        try {
+            const notificationService = require("../notification/notification.service");
+
+            await notificationService.notify({
+                type: "EVENT_SUBMITTED",
+                target: "ADMIN",
+                title: "Có sự kiện mới chờ duyệt",
+                body: `Sự kiện "${eventName}" vừa được gửi duyệt và đang chờ quản trị viên phê duyệt.`,
+                link: "/admin/events",
+                metadata: { eventId, eventName, organizerId },
+            });
+        } catch (error) {
+            console.error(
+                "[Notification] Gửi thông báo sự kiện mới lỗi:",
+                error.code || error.name || error.message
+            );
+        }
     }
 
     async deleteEvent({ eventId, organizerId }) {

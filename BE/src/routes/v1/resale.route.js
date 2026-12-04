@@ -27,10 +27,9 @@ router.post("/", ...customerOnly, controller.create);
 router.post("/:id/purchase", ...customerOnly, controller.purchase);
 router.post("/:id/cancel", ...customerOnly, controller.cancel);
 
-// Đơn mua vé bán lại (thanh toán qua cổng SePay hoặc ví điện tử)
+// Đơn mua vé bán lại (thanh toán qua cổng SePay)
 router.get("/orders/:orderId", ...customerOnly, controller.purchaseOrder);
 router.post("/orders/:orderId/checkout", ...customerOnly, controller.checkoutPurchaseOrder);
-router.post("/orders/:orderId/pay-wallet", ...customerOnly, controller.payPurchaseOrderWithWallet);
 router.post("/orders/:orderId/cancel", ...customerOnly, controller.cancelPurchaseOrder);
 
 // Public routes

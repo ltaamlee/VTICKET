@@ -151,12 +151,10 @@ export function cancelResaleListing(id) {
 /**
  * Tạo đơn mua vé bán lại (chưa thanh toán)
  * @param {string} id - ID tin bán
- * @param {Object} options - { method: "SEPAY" | "WALLET" }
  */
-export function purchaseResaleListing(id, options = {}) {
+export function purchaseResaleListing(id) {
     return apiRequest(`/resales/${encodeURIComponent(id)}/purchase`, {
         method: "POST",
-        body: JSON.stringify(options),
     });
 }
 
@@ -176,16 +174,6 @@ export function getResalePurchaseOrder(orderId) {
  */
 export function checkoutResalePurchaseOrder(orderId) {
     return apiRequest(`/resales/orders/${encodeURIComponent(orderId)}/checkout`, {
-        method: "POST",
-    });
-}
-
-/**
- * Thanh toán đơn mua vé bán lại bằng số dư ví điện tử
- * @param {string} orderId
- */
-export function payResalePurchaseOrderWithWallet(orderId) {
-    return apiRequest(`/resales/orders/${encodeURIComponent(orderId)}/pay-wallet`, {
         method: "POST",
     });
 }

@@ -12,7 +12,6 @@ import {
     Building2,
     Search,
     Repeat2,
-    Wallet,
 } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -73,12 +72,6 @@ const MENU_ITEMS = {
             path: "/my-tickets",
             icon: Ticket,
             color: "text-emerald-500",
-        },
-        {
-            label: "Ví điện tử",
-            path: "/wallet",
-            icon: Wallet,
-            color: "text-indigo-500",
         },
     ],
 };

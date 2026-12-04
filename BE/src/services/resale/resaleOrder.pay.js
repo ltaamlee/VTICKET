@@ -4,11 +4,11 @@ const {
     crypto,
     prisma,
     paymentService,
-    walletService,
     BadRequestException,
     ConflictException,
     NotFoundException,
 } = require("./resaleOrder.shared");
+const { cancelResaleOrder } = require("./resaleOrder.cancel");
 
 /**
  * Lấy chi tiết đơn mua vé bán lại của người dùng.
@@ -62,76 +62,6 @@ async function checkoutResaleOrder({ userId, orderId }) {
 }
 
 /**
- * Thanh toán đơn mua vé bán lại bằng số dư ví điện tử.
- */
-async function payWithWallet({ userId, orderId }) {
-    assertId(userId, "ID người dùng");
-    assertId(orderId, "ID đơn hàng");
-
-    const order = await getResaleOrder({ userId, orderId });
-
-    if (order.status !== "PENDING_PAYMENT") {
-        throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
-    }
-
-    const walletSettings = await walletService.getWalletSettings();
-    if (!walletSettings.enabled || !walletSettings.allowWalletPayment) {
-        throw new BadRequestException(
-            "Thanh toán bằng ví điện tử hiện không khả dụng. Vui lòng chọn cổng thanh toán khác."
-        );
-    }
-
-    if (!order.expiresAt || order.expiresAt <= new Date()) {
-        await cancelResaleOrder({ userId, orderId, status: "EXPIRED" });
-        throw new ConflictException("Đơn hàng đã hết thời gian thanh toán");
-    }
-
-    const result = await prisma.$transaction(async (tx) => {
-        const fresh = await tx.resaleOrder.findUnique({ where: { id: orderId } });
-        if (!fresh || fresh.status !== "PENDING_PAYMENT") {
-            throw new ConflictException("Đơn hàng vừa được cập nhật, vui lòng thử lại");
-        }
-
-        const walletResult = await walletService.debitInTransaction(tx, {
-            userId,
-            amount: fresh.totalAmount,
-            resaleOrderId: fresh.id,
-            description: `Thanh toán mua vé bán lại ${fresh.orderCode}`,
-        });
-
-        const paid = await tx.resaleOrder.updateMany({
-            where: { id: orderId, status: "PENDING_PAYMENT" },
-            data: {
-                status: "PAID",
-                method: "WALLET",
-                paidAt: new Date(),
-                transactionRef: walletResult.transaction.id,
-            },
-        });
-
-        if (!paid.count) {
-            throw new ConflictException("Đơn hàng vừa được cập nhật, vui lòng thử lại");
-        }
-
-        await finalizeResalePurchase(tx, { resaleOrderId: orderId });
-
-        return tx.resaleOrder.findUnique({
-            where: { id: orderId },
-            include: {
-                resale: { include: { ticket: require("./resaleOrder.shared").ticketDetails } },
-            },
-        });
-    }).catch((error) => {
-        if (error?.code === "P2034") {
-            throw new ConflictException("Đơn hàng đang được xử lý, vui lòng thử lại");
-        }
-        throw error;
-    });
-
-    return result;
-}
-
-/**
  * Chuyển quyền sở hữu vé cho người mua khi thanh toán thành công.
  *
  * Mã vé và QR được tạo MỚI hoàn toàn cho người mua.
@@ -179,13 +109,8 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
         throw new ConflictException("Không thể chuyển quyền sở hữu vé");
     }
 
-    // Cộng tiền cho người bán vào ví
-    await walletService.creditInTransaction(tx, {
-        userId: listing.sellerId,
-        amount: order.sellerAmount,
-        resaleOrderId: order.id,
-        description: `Bán vé bán lại ${order.orderCode}`,
-    });
+    // Doanh thu của người bán (sau phí sàn) đã được ghi vào ResaleOrder.sellerAmount.
+    // Việc chi trả cho người bán do quản trị viên xử lý, không tự động qua ví.
 
     // Thông báo realtime cho người bán và người mua (nếu cấu hình cho phép)
     await notifyResaleParticipants(order, listing);
@@ -229,7 +154,6 @@ async function notifyResaleParticipants(order, listing) {
 module.exports = {
     getResaleOrder,
     checkoutResaleOrder,
-    payWithWallet,
     finalizeResalePurchase,
-    cancelResaleOrder: require("./resaleOrder.cancel").cancelResaleOrder,
+    cancelResaleOrder,
 };
