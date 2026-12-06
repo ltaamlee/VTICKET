@@ -22,6 +22,20 @@ class ForumController {
     });
 
     /**
+     * Lấy sự kiện đang thịnh hành & sắp diễn ra có thảo luận cao
+     * GET /api/v1/forum/highlights
+     */
+    getHighlights = asyncHandler(async (req, res) => {
+        const result = await this.forumService.getHighlights();
+        return sendResponse(
+            res,
+            200,
+            "Lấy thông tin nổi bật diễn đàn thành công",
+            result
+        );
+    });
+
+    /**
      * Lấy danh sách bài viết trên diễn đàn
      * GET /api/v1/forum/posts
      */

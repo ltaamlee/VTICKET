@@ -23,6 +23,12 @@ export function getTaggableEvents({ keyword = "", limit = 30 } = {}) {
     });
 }
 
+export function getForumHighlights() {
+    return apiRequest("/forum/highlights", {
+        method: "GET",
+    });
+}
+
 export function getMyActivity({ limit = 30 } = {}) {
     const query = buildQuery({ limit });
     return apiRequest(`/forum/activity${query}`, {

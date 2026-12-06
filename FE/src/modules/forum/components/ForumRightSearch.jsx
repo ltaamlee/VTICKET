@@ -1,14 +1,33 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, User, X } from "lucide-react";
-import { getPosts } from "../services/forumService";
+import { Calendar, Search, User, X } from "lucide-react";
+import { getForumHighlights, getPosts } from "../services/forumService";
+import { formatShortEventDate } from "../utils/forumHelpers";
 
 function ForumRightSearch() {
     const [keyword, setKeyword] = useState("");
     const [results, setResults] = useState([]);
     const [loading, setLoading] = useState(false);
+    const [highlights, setHighlights] = useState({ trendingEvents: [], upcomingEvents: [] });
 
     const trimmed = keyword.trim();
+
+    useEffect(() => {
+        let active = true;
+        getForumHighlights()
+            .then((res) => {
+                if (active && res?.data) {
+                    setHighlights({
+                        trendingEvents: res.data.trendingEvents || [],
+                        upcomingEvents: res.data.upcomingEvents || [],
+                    });
+                }
+            })
+            .catch(() => {});
+        return () => {
+            active = false;
+        };
+    }, []);
 
     useEffect(() => {
         if (!trimmed) {
@@ -43,8 +62,9 @@ function ForumRightSearch() {
             aria-label="Tìm kiếm trên diễn đàn"
             className="hidden xl:block w-80 shrink-0 pr-6 py-6"
         >
-            <div className="sticky top-20 space-y-4">
-                <div className="relative">
+            <div className="sticky top-20 max-h-[calc(100vh-5.5rem)] space-y-5 overflow-y-hidden overscroll-contain pr-1 hover:overflow-y-auto">
+                <div className="sticky top-0 z-10 pb-1">
+                    <div className="relative">
                     <Search
                         className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
                         aria-hidden="true"
@@ -67,6 +87,7 @@ function ForumRightSearch() {
                             <X className="h-3.5 w-3.5" />
                         </button>
                     )}
+                    </div>
                 </div>
 
                 {trimmed && (
@@ -126,6 +147,90 @@ function ForumRightSearch() {
                                 ))}
                             </div>
                         )}
+                    </div>
+                )}
+
+                {!trimmed && highlights.trendingEvents.length > 0 && (
+                    <div className="px-1">
+                        <h2 className="text-sm font-bold text-slate-900">
+                            Đang thịnh hành
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                            Những sự kiện đang được bàn luận nhiều nhất
+                        </p>
+
+                        <div className="mt-3.5 space-y-4">
+                            {highlights.trendingEvents.map((item) => (
+                                <Link
+                                    key={item.event.id}
+                                    to={`/forum?eventId=${item.event.id}`}
+                                    className="block group"
+                                >
+                                    <p className="text-sm font-semibold text-slate-900 transition-colors group-hover:text-blue-600 line-clamp-2">
+                                        {item.event.name}
+                                    </p>
+                                    {item.summary && (
+                                        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-500">
+                                            {item.summary}
+                                        </p>
+                                    )}
+                                    <span className="mt-1.5 inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                                        {item.postCount} bài viết
+                                    </span>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
+                {!trimmed && highlights.upcomingEvents.length > 0 && (
+                    <div className="px-1 pt-1">
+                        <h2 className="text-sm font-bold text-slate-900">
+                            Sự kiện sắp diễn ra
+                        </h2>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                            Được quan tâm &amp; thảo luận nhiều
+                        </p>
+
+                        <div className="mt-3.5 space-y-3">
+                            {highlights.upcomingEvents.map((item) => (
+                                <div
+                                    key={item.event.id}
+                                    className="flex items-center gap-3 rounded-xl border border-slate-100 p-2.5 transition-colors hover:bg-slate-50"
+                                >
+                                    {item.event.thumbnailUrl ? (
+                                        <img
+                                            src={item.event.thumbnailUrl}
+                                            alt={item.event.name}
+                                            className="h-12 w-12 shrink-0 rounded-lg object-cover"
+                                        />
+                                    ) : (
+                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                                            <Calendar className="h-5 w-5" />
+                                        </div>
+                                    )}
+
+                                    <div className="min-w-0 flex-1">
+                                        <Link
+                                            to={`/forum?eventId=${item.event.id}`}
+                                            className="block truncate text-xs font-semibold text-slate-900 hover:text-blue-600"
+                                        >
+                                            {item.event.name}
+                                        </Link>
+                                        <p className="mt-0.5 text-[11px] text-slate-500">
+                                            {formatShortEventDate(item.event.startAt)} · {item.postCount} bài viết
+                                        </p>
+                                    </div>
+
+                                    <Link
+                                        to={`/events/${item.event.slug || item.event.id}`}
+                                        className="shrink-0 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-800 transition-colors hover:bg-slate-900 hover:text-white"
+                                    >
+                                        Xem vé
+                                    </Link>
+                                </div>
+                            ))}
+                        </div>
                     </div>
                 )}
             </div>
