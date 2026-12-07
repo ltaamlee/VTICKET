@@ -8,6 +8,7 @@ const {
     ConflictException,
     NotFoundException,
 } = require("./resaleOrder.shared");
+const { cancelResaleOrder } = require("./resaleOrder.cancel");
 
 /**
  * Lấy chi tiết đơn mua vé bán lại của người dùng.
@@ -63,19 +64,7 @@ async function checkoutResaleOrder({ userId, orderId }) {
     );
 }
 
-/**
- * Chuyển quyền sở hữu vé cho người mua khi thanh toán thành công.
- *
- * Mã vé và QR được tạo MỚI hoàn toàn cho người mua.
- *
- * Lưu ý về race condition:
- * - Người mua A đang thanh toán thì người mua B huỷ đơn -> tin bán bị kéo về
- *   AVAILABLE. Khi đó `ReSale` không còn ở trạng thái RESERVED nên không thể
- *   chuyển vé. Thay vì ném lỗi làm rollback toàn bộ transaction (khiến tiền
- *   SePay đã thu nhưng giao dịch bị hủy), hàm ném lỗi có mã
- *   RESALE_LISTING_UNAVAILABLE để tầng trên xử lý hoàn tiền.
- * - Tương tự, nếu vé đã được check-in thì không thể chuyển.
- */
+
 async function finalizeResalePurchase(tx, { resaleOrderId }) {
     const order = await tx.resaleOrder.findUnique({
         where: { id: resaleOrderId },
@@ -142,31 +131,15 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
         );
     }
 
-    // TODO(ví điện tử đã bị gỡ): tiền bán vé của người bán hiện chưa có nơi lưu.
-    // Cần triển khai luồng chi trả (SellerPayout / chuyển khoản ngân hàng) sau.
+    // Doanh thu của người bán (sau phí sàn) đã được ghi vào ResaleOrder.sellerAmount.
+    // Việc chi trả cho người bán do quản trị viên xử lý, không tự động qua ví.
 
-    return {
-        ticketCode: newTicketCode,
-        qrToken: newQrToken,
-        // Thông tin để tầng trên gửi thông báo SAU KHI transaction đã commit.
-        notify: {
-            sellerId: listing.sellerId,
-            buyerId: order.userId,
-            ticketId: listing.ticketId,
-            orderCode: order.orderCode,
-            sellerAmount: order.sellerAmount,
-            totalAmount: order.totalAmount,
-        },
-    };
+    // Thông báo realtime cho người bán và người mua (nếu cấu hình cho phép)
+    await notifyResaleParticipants(order, listing);
+
+    return { ticketCode: newTicketCode, qrToken: newQrToken };
 }
 
-/**
- * Gửi thông báo realtime cho cả người bán và người mua sau khi giao dịch
- * bán lại hoàn tất. Lỗi thông báo không được làm fail giao dịch.
- *
- * Hàm này được gọi SAU khi transaction đã commit để tránh đọc dữ liệu
- * chưa ghi nhận (và tránh giữ transaction mở lâu do gọi hệ thống thông báo).
- */
 async function notifyResaleParticipants({
     sellerId,
     buyerId,
@@ -207,5 +180,5 @@ module.exports = {
     getResaleOrder,
     checkoutResaleOrder,
     finalizeResalePurchase,
-    cancelResaleOrder: require("./resaleOrder.cancel").cancelResaleOrder,
+    cancelResaleOrder,
 };

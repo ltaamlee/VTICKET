@@ -330,6 +330,8 @@ class OrganizerTicketService extends BaseService {
             },
             select: {
                 id: true, eventId: true, ticketTypeId: true, status: true,
+                userId: true,
+                event: { select: { name: true } },
                 ticketType: { select: { eventId: true, sessionId: true, session: { select: { eventId: true } } } },
             },
         });
@@ -374,6 +376,14 @@ class OrganizerTicketService extends BaseService {
             );
         }
 
+        // Thông báo chủ vé biết vé đã được check-in.
+        // Lỗi thông báo không được làm fail luồng check-in.
+        await this._notifyTicketCheckedIn({
+            userId: ticket.userId,
+            eventId: ticket.eventId,
+            eventName: ticket.event?.name,
+        });
+
         return prisma.ticket.findUnique({
             where: { id: ticket.id },
             select: {
@@ -386,6 +396,32 @@ class OrganizerTicketService extends BaseService {
                 },
             },
         });
+    }
+
+    /**
+     * Thông báo chủ vé biết vé đã được check-in tại sự kiện.
+     * @private
+     */
+    async _notifyTicketCheckedIn({ userId, eventId, eventName }) {
+        if (!userId) return;
+
+        try {
+            const notificationService = require("../notification/notification.service");
+
+            await notificationService.notify({
+                type: "CHECK_IN",
+                userId,
+                title: "Vé của bạn đã được check-in",
+                body: `Vé của bạn${eventName ? ` cho sự kiện "${eventName}"` : ""} đã được check-in thành công.`,
+                link: "/my-tickets",
+                metadata: { eventId, eventName },
+            });
+        } catch (error) {
+            console.error(
+                "[Notification] Gửi thông báo check-in lỗi:",
+                error.code || error.name || error.message
+            );
+        }
     }
 }
 

@@ -22,6 +22,8 @@ async function createResaleOrder({ userId, resaleId }) {
     assertId(userId, "ID người dùng");
     assertId(resaleId, "ID tin đăng");
 
+    const paymentMethod = "SEPAY";
+
     const listing = await prisma.reSale.findUnique({
         where: { id: resaleId },
         include: { ticket: { include: { event: true } } },

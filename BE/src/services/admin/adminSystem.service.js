@@ -189,6 +189,9 @@ class AdminSystemService {
             }
 
             mergedValue.providers = nextProviders;
+
+            // Xoa cau hinh vi dien tu (khong con dung dau).
+            delete mergedValue.wallet;
         }
 
         // Merge cấu hình bảo mật

@@ -152,10 +152,9 @@ export function cancelResaleListing(id) {
  * Tạo đơn mua vé bán lại (chưa thanh toán)
  * @param {string} id - ID tin bán
  */
-export function purchaseResaleListing(id, options = {}) {
+export function purchaseResaleListing(id) {
     return apiRequest(`/resales/${encodeURIComponent(id)}/purchase`, {
         method: "POST",
-        body: JSON.stringify(options),
     });
 }
 

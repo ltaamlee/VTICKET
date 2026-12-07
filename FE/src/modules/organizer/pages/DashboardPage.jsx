@@ -5,7 +5,7 @@ import {
     CalendarDays,
     CircleAlert,
     Ticket,
-    Wallet,
+    TrendingUp,
 } from "lucide-react";
 import {
     Area,
@@ -131,8 +131,8 @@ function OrganizerDashboardPage() {
                     label="Doanh thu theo kỳ"
                     value={stats.revenue ?? stats.revenue7Days ?? 0}
                     detail={`${dateRange.startDate} → ${dateRange.endDate}`}
-                    icon={Wallet}
-                    bg="bg-white"
+                    icon={TrendingUp}
+                    bg="bg-emerald-50"
                     iconBg="bg-emerald-600"
                     formatValue={currency.format}
                     loading={loading}

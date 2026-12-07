@@ -13,7 +13,7 @@ const statItems = [
         getValue: (stats) => stats?.posts?.total ?? 0,
         label: "Tổng bài viết",
         icon: FileText,
-        bg:"bg-white",
+        bg: "bg-white",
         iconBg: "bg-navy-600",
     },
     {
@@ -52,7 +52,7 @@ const statItems = [
 
 export default function ForumStatsCards({ stats = null, loading = false }) {
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
             {statItems.map((item) => (
                 <StatCard
                     key={item.key}

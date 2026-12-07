@@ -3,7 +3,6 @@ import {
     CreditCard,
     RefreshCw,
     Save,
-    ShieldCheck,
     LoaderCircle,
     CheckCircle,
     Percent,
@@ -139,7 +138,7 @@ function PaymentSetting({ onAlert }) {
             onAlert?.({
                 variant: "success",
                 title: "Thành công",
-                message: "Cập nhật cấu hình thanh toán và ví điện tử thành công.",
+                message: "Cập nhật cấu hình thanh toán thành công.",
                 icon: CheckCircle,
             });
         } catch (err) {
@@ -176,7 +175,7 @@ function PaymentSetting({ onAlert }) {
                         </h3>
                         <p className="mt-1 text-sm text-gray-500">
                             Phí sàn được trừ khi người mua thanh toán thành công,
-                            phần còn lại sẽ cộng vào ví của người bán.
+                            phần còn lại được ghi nhận cho người bán.
                         </p>
                     </div>
 
@@ -326,6 +325,7 @@ function PaymentSetting({ onAlert }) {
                         })}
                     </div>
                 </section>
+
 
                 <div className="flex justify-end gap-3">
                     <button

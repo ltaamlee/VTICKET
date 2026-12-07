@@ -361,7 +361,7 @@ class AdminEventService extends BaseService {
      * Lỗi thông báo không được làm fail luồng quản lý sự kiện.
      * @private
      */
-    async _notifyEventStatus({ type, event, title, body, link }) {
+    async _notifyEventStatus({ type, event, title, body, link, status }) {
         try {
             if (!event?.organizerId) return;
 
@@ -374,7 +374,8 @@ class AdminEventService extends BaseService {
                 metadata: {
                     eventId: event.id,
                     eventName: event.name,
-                    status: event.status,
+                    // `status` là trạng thái MỚI sau khi cập nhật.
+                    status: status || event.status,
                 },
             });
         } catch (error) {
@@ -442,6 +443,7 @@ class AdminEventService extends BaseService {
         await this._notifyEventStatus({
             type: "EVENT_APPROVED",
             event,
+            status: updated.status,
             title: "Sự kiện của bạn đã được duyệt",
             body: `Sự kiện "${event.name}" đã được quản trị viên phê duyệt. Khách hàng đã có thể đặt vé.`,
             link: "/organizer/events",
@@ -482,6 +484,7 @@ class AdminEventService extends BaseService {
         await this._notifyEventStatus({
             type: "EVENT_REJECTED",
             event,
+            status: updated.status,
             title: "Sự kiện của bạn đã bị từ chối",
             body: `Sự kiện "${event.name}" đã bị từ chối. Lý do: ${reason.trim()}`,
             link: "/organizer/events",
@@ -517,6 +520,7 @@ class AdminEventService extends BaseService {
         await this._notifyEventStatus({
             type: "EVENT_UPDATE",
             event,
+            status: updated.status,
             title: "Sự kiện của bạn đã bị khóa",
             body: `Sự kiện "${event.name}" đã bị tạm khóa và không còn nhận bán vé.`,
             link: "/organizer/events",
@@ -549,6 +553,15 @@ class AdminEventService extends BaseService {
             status: "APPROVED",
         });
 
+        await this._notifyEventStatus({
+            type: "EVENT_UPDATE",
+            event,
+            status: updated.status,
+            title: "Sự kiện của bạn đã được mở khóa",
+            body: `Sự kiện "${event.name}" đã được mở khóa và có thể nhận bán vé trở lại.`,
+            link: "/organizer/events",
+        });
+
         return updated;
     }
 
@@ -577,6 +590,15 @@ class AdminEventService extends BaseService {
         await this.syncSeatMapStatus({
             seatMapId: event.seatMapId,
             status: "CANCELLED",
+        });
+
+        await this._notifyEventStatus({
+            type: "EVENT_UPDATE",
+            event,
+            status: updated.status,
+            title: "Sự kiện của bạn đã bị huỷ",
+            body: `Sự kiện "${event.name}" đã bị huỷ.`,
+            link: "/organizer/events",
         });
 
         return updated;

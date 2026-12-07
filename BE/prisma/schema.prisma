@@ -131,7 +131,6 @@ enum PaymentMethod {
   ZALOPAY
   CASH
   SEPAY
-  WALLET
 }
 
 enum PaymentStatus {
@@ -621,7 +620,7 @@ model ReSale {
   @@map("resales")
 }
 
-// Đơn mua vé bán lại (thanh toán qua cổng thanh toán / ví điện tử)
+// Đơn mua vé bán lại (thanh toán qua cổng ngân hàng)
 model ResaleOrder {
   id             String      @id @default(auto()) @map("_id") @db.ObjectId
   orderCode      String      @unique
@@ -629,10 +628,17 @@ model ResaleOrder {
   user           User        @relation(fields: [userId], references: [id])
   resaleId       String      @unique @db.ObjectId
   resale         ReSale      @relation(fields: [resaleId], references: [id])
+<<<<<<< HEAD
   totalAmount    Int
   platformFee    Int       @default(0)
   sellerAmount   Int       @default(0)
   // Phương thức thanh toán: SEPAY (cổng ngân hàng) hoặc WALLET (ví nội bộ)
+=======
+  totalAmount    Float
+  platformFee    Float       @default(0)
+  sellerAmount   Float       @default(0)
+  // Phương thức thanh toán: SEPAY (cổng ngân hàng)
+>>>>>>> feat/notification-v2
   method         String      @default("SEPAY")
   // Mã giao dịch của cổng thanh toán
   transactionRef String?

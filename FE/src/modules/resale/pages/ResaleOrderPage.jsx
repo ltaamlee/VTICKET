@@ -25,8 +25,7 @@ function money(amount) {
 /**
  * ResaleOrderPage - Trang thanh toán đơn mua vé bán lại.
  *
- * Người mua thanh toán qua cổng ngân hàng (SePay).
- *
+ * Thanh toán qua cổng ngân hàng (SePay).
  * Chỉ khi thanh toán thành công, vé mới được chuyển sang tài khoản
  * người mua kèm mã vé và QR MỚI.
  */
@@ -42,7 +41,6 @@ export default function ResaleOrderPage() {
     const [paidTicket, setPaidTicket] = useState(null);
 
     const isReturnFromGateway = searchParams.get("payment") === "success";
-
     // Đếm ngược thời gian giữ vé (đơn hết hạn sau 15 phút)
     const [remainingSeconds, setRemainingSeconds] = useState(null);
 
@@ -68,7 +66,6 @@ export default function ResaleOrderPage() {
         return () => clearInterval(timer);
     }, [order?.expiresAt, order?.status]);
 
-    // Nếu admin tắt thanh toán bằng ví -> ép dùng cổng ngân hàng
     // Tải đơn hàng
     useEffect(() => {
         let cancelled = false;
@@ -79,7 +76,12 @@ export default function ResaleOrderPage() {
                 setError("");
 
                 const response = await getResalePurchaseOrder(orderId);
-                if (!cancelled) setOrder(response.data);
+                if (!cancelled) {
+                    setOrder(response.data);
+                    // Sau khi quay lại từ cổng thanh toán: hiển thị mã vé + QR mới
+                    // ngay trên trang này.
+                    setPaidTicket(response.data?.resale?.ticket ?? null);
+                }
             } catch (err) {
                 if (!cancelled) {
                     setError(err.message || "Không thể tải thông tin đơn hàng");
@@ -181,9 +183,6 @@ export default function ResaleOrderPage() {
     const event = ticket.event || {};
     const ticketType = ticket.ticketType || {};
     const isPaid = order.status === "PAID";
-    // Đơn đã thu tiền nhưng không chuyển được vé -> đang chờ hoàn tiền.
-    const isRefundPending = order.status === "REFUND_PENDING";
-    const isRefunded = order.status === "REFUNDED";
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-50">
@@ -357,23 +356,24 @@ export default function ResaleOrderPage() {
                                     Phương thức thanh toán
                                 </h2>
 
-                                {/* Cổng ngân hàng */}
-                                <div className="flex w-full items-start gap-3 rounded-xl border border-blue-500 bg-blue-50/60 p-4">
-                                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
-                                        <Landmark className="h-4.5 w-4.5" />
-                                    </span>
-
-                                    <span className="min-w-0 flex-1">
-                                        <span className="block text-sm font-semibold text-gray-900">
-                                            Cổng thanh toán ngân hàng (SePay)
+                                <div className="rounded-xl border border-blue-500 bg-blue-50/60 p-4">
+                                    <div className="flex items-start gap-3">
+                                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
+                                            <Landmark className="h-4.5 w-4.5" />
                                         </span>
-                                        <span className="mt-0.5 block text-xs text-gray-500">
-                                            Chuyển khoản qua ngân hàng / ví MoMo,
-                                            VNPay, PayOS
-                                        </span>
-                                    </span>
 
-                                    <span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-blue-600 bg-blue-600" />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="block text-sm font-semibold text-gray-900">
+                                                Cổng thanh toán ngân hàng (SePay)
+                                            </p>
+                                            <p className="mt-0.5 block text-xs text-gray-500">
+                                                Chuyển khoản qua ngân hàng / ví MoMo,
+                                                VNPay, PayOS
+                                            </p>
+                                        </div>
+
+                                        <span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-blue-600 bg-blue-600" />
+                                    </div>
                                 </div>
                             </section>
                         )}

@@ -18,29 +18,35 @@ export default function StatCard({
 
     return (
         <div
-            className={`relative flex h-[177px] w-full flex-col justify-between overflow-hidden rounded-[20px] p-4 shadow-[4px_4px_2px_rgba(0,0,0,0.25)] lg:p-5 ${bg} ${className}`}
+            className={`relative flex min-h-[108px] w-full flex-col justify-between overflow-hidden rounded-xl p-3 shadow-[0_2px_5px_rgba(0,0,0,0.10)] ${bg} ${className}`}
         >
-            <div className="flex items-start justify-between gap-2">
-                <p className="min-w-0 font-nav text-sm font-semibold leading-tight text-navy-600 line-clamp-2 lg:text-base">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 line-clamp-2 font-nav text-[13px] font-semibold leading-tight text-navy-600">
                     {label}
                 </p>
 
                 {Icon && (
                     <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor} shadow-sm lg:h-11 lg:w-11`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor}`}
                     >
-                        <Icon size={20} strokeWidth={2} aria-hidden="true" />
+                        <Icon
+                            size={16}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                        />
                     </div>
                 )}
             </div>
 
+            {/* Value */}
             <div className="mt-2">
-                <p className="font-sans text-3xl font-semibold leading-none tracking-tight text-black lg:text-4xl">
+                <p className="font-sans text-2xl font-semibold leading-none tracking-tight text-black">
                     {displayValue}
                 </p>
 
                 {detail && (
-                    <p className="mt-1.5 truncate text-xs text-slate-500">
+                    <p className="mt-1 truncate text-[11px] text-slate-500">
                         {detail}
                     </p>
                 )}
