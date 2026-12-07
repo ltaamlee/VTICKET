@@ -235,7 +235,7 @@ function ForumListPage() {
                         {isActivityTab ? (
                             <section
                                 aria-label="Hoạt động trên bài viết của bạn"
-                                className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+                                className="rounded-2xl border border-slate-200 bg-white shadow-2xs"
                             >
                                 <div className="border-b border-slate-100 px-5 py-4">
                                     <h1 className="text-lg font-bold text-slate-900">
@@ -301,11 +301,10 @@ function ForumListPage() {
                                                         </div>
                                                     )}
                                                     <span
-                                                        className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white ring-2 ring-white ${
-                                                            item.activityType === "REACTION"
+                                                        className={`absolute -bottom-0.5 -right-0.5 flex h-5 w-5 items-center justify-center rounded-full text-white ring-2 ring-white ${item.activityType === "REACTION"
                                                                 ? "bg-pink-500"
                                                                 : "bg-blue-500"
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {item.activityType === "REACTION" ? (
                                                             <Heart className="h-2.5 w-2.5 fill-current" />
@@ -341,100 +340,100 @@ function ForumListPage() {
                                 )}
                             </section>
                         ) : (
-                        <section
-                            aria-label="Danh sách bài viết"
-                            className="rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-                        >
-                            {isSearchTab && (
-                                <div className="border-b border-slate-100 p-4">
-                                    <div className="relative">
-                                        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                        <input
-                                            type="text"
-                                            value={searchInput}
-                                            onChange={(e) => {
-                                                const val = e.target.value;
-                                                setSearchInput(val);
-                                                updateFilters({ keyword: val.trim(), tab: "search" });
-                                            }}
-                                            placeholder="Tìm kiếm tên người dùng, bài viết hoặc từ khóa..."
-                                            className="w-full rounded-full border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-9 text-sm text-slate-800 outline-none focus:border-slate-300 focus:bg-white"
-                                        />
-                                        {searchInput && (
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setSearchInput("");
-                                                    updateFilters({ keyword: "", tab: "search" });
+                            <section
+                                aria-label="Danh sách bài viết"
+                                className="rounded-2xl border border-slate-200 bg-white shadow-2xs"
+                            >
+                                {isSearchTab && (
+                                    <div className="border-b border-slate-100 p-4">
+                                        <div className="relative">
+                                            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                                            <input
+                                                type="text"
+                                                value={searchInput}
+                                                onChange={(e) => {
+                                                    const val = e.target.value;
+                                                    setSearchInput(val);
+                                                    updateFilters({ keyword: val.trim(), tab: "search" });
                                                 }}
-                                                aria-label="Xóa từ khóa"
-                                                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
-                                            >
-                                                <X className="h-3.5 w-3.5" />
-                                            </button>
-                                        )}
+                                                placeholder="Tìm kiếm tên người dùng, bài viết hoặc từ khóa..."
+                                                className="w-full rounded-full border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-9 text-sm text-slate-800 outline-none focus:border-slate-300 focus:bg-white"
+                                            />
+                                            {searchInput && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        setSearchInput("");
+                                                        updateFilters({ keyword: "", tab: "search" });
+                                                    }}
+                                                    aria-label="Xóa từ khóa"
+                                                    className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
+                                                >
+                                                    <X className="h-3.5 w-3.5" />
+                                                </button>
+                                            )}
+                                        </div>
+                                        <p className="mt-3 text-sm font-bold text-slate-900">
+                                            {keyword ? `Kết quả cho "${keyword}"` : "Đang thịnh hành"}
+                                        </p>
                                     </div>
-                                    <p className="mt-3 text-sm font-bold text-slate-900">
-                                        {keyword ? `Kết quả cho "${keyword}"` : "Đang thịnh hành"}
-                                    </p>
-                                </div>
-                            )}
-                            {!mine && !liked && !isSearchTab && (
-                                <div className="border-b border-slate-100 px-5 py-4">
-                                    <h1 className="text-lg font-bold text-slate-900">
-                                        Dành cho bạn
-                                    </h1>
-                                </div>
-                            )}
-                            <ForumPostFeed
-                                ref={feedRef}
-                                filters={{
-                                    page,
-                                    limit: 10,
-                                    keyword,
-                                    eventId,
-                                    mine,
-                                    liked,
-                                    sortBy,
-                                }}
-                                onPageChange={(nextPage) =>
-                                    updateFilters(
-                                        { page: nextPage > 1 ? nextPage : "" },
-                                        { resetPage: false }
-                                    )
-                                }
-                                onResetToFirstPage={() => updateFilters({}, { resetPage: true })}
-                                preloadedEvents={taggableEvents}
-                                hasActiveFilters={hasActiveFilters}
-                                onResetFilters={handleClearFilters}
-                                emptyTitle={
-                                    liked
-                                        ? "Chưa có bài viết đã thích"
-                                        : mine
-                                            ? "Bạn chưa đăng bài viết nào"
-                                            : "Chưa tìm thấy bài viết nào"
-                                }
-                                emptyDescription={
-                                    liked
-                                        ? "Khám phá thêm các bài đăng khác và thả tim những bài viết bạn yêu thích nhé."
-                                        : mine
-                                            ? "Hãy chia sẻ cảm nghĩ hoặc đặt câu hỏi đầu tiên cùng cộng đồng nhé."
-                                            : hasActiveFilters
-                                                ? "Thử thay đổi từ khóa hoặc bộ lọc chủ đề để xem thêm bài viết."
-                                                : "Hãy mở đầu cuộc trò chuyện bằng bài viết đầu tiên của bạn!"
-                                }
-                                emptyAction={
-                                    liked ? (
-                                        <Link
-                                            to="/forum"
-                                            className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-                                        >
-                                            Khám phá bài viết
-                                        </Link>
-                                    ) : null
-                                }
-                            />
-                        </section>
+                                )}
+                                {!mine && !liked && !isSearchTab && (
+                                    <div className="border-b border-slate-200 px-5 py-4">
+                                        <h1 className="text-lg font-bold text-slate-900">
+                                            Dành cho bạn
+                                        </h1>
+                                    </div>
+                                )}
+                                <ForumPostFeed
+                                    ref={feedRef}
+                                    filters={{
+                                        page,
+                                        limit: 10,
+                                        keyword,
+                                        eventId,
+                                        mine,
+                                        liked,
+                                        sortBy,
+                                    }}
+                                    onPageChange={(nextPage) =>
+                                        updateFilters(
+                                            { page: nextPage > 1 ? nextPage : "" },
+                                            { resetPage: false }
+                                        )
+                                    }
+                                    onResetToFirstPage={() => updateFilters({}, { resetPage: true })}
+                                    preloadedEvents={taggableEvents}
+                                    hasActiveFilters={hasActiveFilters}
+                                    onResetFilters={handleClearFilters}
+                                    emptyTitle={
+                                        liked
+                                            ? "Chưa có bài viết đã thích"
+                                            : mine
+                                                ? "Bạn chưa đăng bài viết nào"
+                                                : "Chưa tìm thấy bài viết nào"
+                                    }
+                                    emptyDescription={
+                                        liked
+                                            ? "Khám phá thêm các bài đăng khác và thả tim những bài viết bạn yêu thích nhé."
+                                            : mine
+                                                ? "Hãy chia sẻ cảm nghĩ hoặc đặt câu hỏi đầu tiên cùng cộng đồng nhé."
+                                                : hasActiveFilters
+                                                    ? "Thử thay đổi từ khóa hoặc bộ lọc chủ đề để xem thêm bài viết."
+                                                    : "Hãy mở đầu cuộc trò chuyện bằng bài viết đầu tiên của bạn!"
+                                    }
+                                    emptyAction={
+                                        liked ? (
+                                            <Link
+                                                to="/forum"
+                                                className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+                                            >
+                                                Khám phá bài viết
+                                            </Link>
+                                        ) : null
+                                    }
+                                />
+                            </section>
                         )}
                     </div>
                 </main>
@@ -456,11 +455,10 @@ function ForumListPage() {
                                                 tab: "search",
                                             })
                                         }
-                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                                            eventId === ev.id
+                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${eventId === ev.id
                                                 ? "border-blue-600 bg-blue-50 text-blue-700"
                                                 : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                        }`}
+                                            }`}
                                     >
                                         {ev.name}
                                     </button>

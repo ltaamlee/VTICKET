@@ -97,7 +97,7 @@ function ForumSidebar({
         <>
             {/* Desktop Sidebar sát mép trái toàn màn hình */}
             <aside
-                className={`sticky top-16 hidden md:flex h-[calc(100vh-4rem)] shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white/95 px-3 py-4 backdrop-blur-md transition-all duration-300 z-20 ${isOpen ? "w-60" : "w-0 p-0 overflow-hidden border-none"
+                className={`sticky top-16 hidden md:flex h-[calc(100vh-4rem)] shrink-0 flex-col justify-between bg-white/95 px-3 py-4 backdrop-blur-md transition-all duration-300 z-20 ${isOpen ? "w-60" : "w-0 p-0 overflow-hidden border-none"
                     }`}
             >
                 {isOpen && (
