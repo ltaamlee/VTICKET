@@ -147,14 +147,8 @@ const ResalePage = () => {
                     <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-12">
                         <div className="max-w-2xl">
                             <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-                                Vé đã bán lại
+                                SÀN RESALE
                             </h1>
-
-                            <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                                Chọn một sự kiện để xem các vé đang được rao bán lại.
-                                Mọi giao dịch đều có mã vé và mã QR mới được tạo
-                                riêng cho người mua.
-                            </p>
                         </div>
                     </div>
                 </section>

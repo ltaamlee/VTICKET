@@ -722,10 +722,13 @@ class ResaleService extends BaseService{
 
     /**
      * Lấy chi tiết đơn mua vé bán lại.
+     *
+     * @param {boolean} sync - đối soát chủ động với SePay (dùng khi vừa quay
+     *   lại từ cổng thanh toán, phòng khi IPN đến trễ).
      */
-    async getPurchaseOrder({ userId, orderId }) {
+    async getPurchaseOrder({ userId, orderId, sync = false }) {
         const { getResaleOrder } = require("./resaleOrder.pay");
-        return getResaleOrder({ userId, orderId });
+        return getResaleOrder({ userId, orderId, sync });
     }
 
     /**

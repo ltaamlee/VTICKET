@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, CheckCircle, XCircle, Armchair, CalendarDays } from "lucide-react";
+import { Plus, Armchair, CalendarDays } from "lucide-react";
 
 import { getEvents, getEventStats } from "../services/eventService";
 import { getCategories } from "../services/categoryService";
@@ -14,7 +14,7 @@ import EventFormModal from "../events/modals/EventFormModal";
 import SeatMapTable from "../seatmaps/editor/components/SeatMapTable";
 
 import Pagination from "../../../components/common/Pagination";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Button from "../../../components/common/button/Button";
 import Tabs from "../../../components/common/Tabs";
@@ -36,8 +36,8 @@ function OrganizerEventPage() {
     const [error, setError] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
 
-    const [alert, setAlert] = useState(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const { showAlert } = useAlert();
 
     const [categories, setCategories] = useState([]);
     const [activeTab, setActiveTab] = useState(
@@ -50,14 +50,12 @@ function OrganizerEventPage() {
 
     const [seatMapRefreshKey, setSeatMapRefreshKey] = useState(0);
 
-    const handleAlert = useCallback((type, message) => {
-        setAlert({
-            variant: type === "success" ? "success" : "error",
-            title: type === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: type === "success" ? CheckCircle : XCircle,
-        });
-    }, []);
+    const handleAlert = useCallback(
+        (type, message) => {
+            showAlert(type, message);
+        },
+        [showAlert]
+    );
 
     // ===== Danh mục =====
     useEffect(() => {
@@ -253,21 +251,6 @@ function OrganizerEventPage() {
 
     return (
         <div className="space-y-6">
-            {alert && (
-                <div className="fixed right-5 top-5 z-[60] w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             {/* HEADER */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>

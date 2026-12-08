@@ -14,7 +14,6 @@ function ForumSidebar({
     isOpen = true,
     onToggle,
     onOpenCreate,
-    onNotify,
 }) {
     const location = useLocation();
     const searchParams = new URLSearchParams(location.search);

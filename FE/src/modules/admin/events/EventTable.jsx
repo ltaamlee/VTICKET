@@ -1,6 +1,7 @@
 import { useState } from "react";
 import IconButton from "../../../components/common/button/IconButton";
 import EventDetailModal from "../../organizer/events/modals/EventDetailModal";
+import { useAlert } from "../../../contexts/AlertContext";
 
 function EventTable({
     events = [],
@@ -15,6 +16,7 @@ function EventTable({
 }) {
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [modalType, setModalType] = useState(null);
+    const { showAlert } = useAlert();
 
     const eventList = Array.isArray(events)
         ? events
@@ -257,9 +259,7 @@ function EventTable({
                     event={selectedEvent}
                     onClose={handleCloseModal}
                     onAlert={(type, message) =>
-                        console[type === "error" ? "error" : "log"](
-                            message
-                        )
+                        showAlert(type === "error" ? "error" : "info", message)
                     }
                     onApprove={() => {
                         handleCloseModal();

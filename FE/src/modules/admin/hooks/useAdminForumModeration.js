@@ -10,7 +10,7 @@ import {
 } from "../services/forumService";
 
 export function useAdminForumModeration() {
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const { notify } = useForumNotice();
 
     const [activeTab, setActiveTab] = useState("posts");
     const [page, setPage] = useState(1);
@@ -300,8 +300,6 @@ export function useAdminForumModeration() {
         loading,
         error,
         refreshList,
-        notice,
-        dismissNotice,
         detailPostId,
         detailPost,
         detailLoading,

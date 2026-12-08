@@ -30,7 +30,7 @@ export function useForumPosts({
     });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const { notify } = useForumNotice();
     const [reactingPostId, setReactingPostId] = useState(null);
     const [deletingPost, setDeletingPost] = useState(null);
     const [deletingLoading, setDeletingLoading] = useState(false);
@@ -155,9 +155,7 @@ export function useForumPosts({
         pagination,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reactingPostId,
         deletingPost,
         setDeletingPost,

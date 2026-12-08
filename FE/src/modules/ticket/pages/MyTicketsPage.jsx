@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket, CheckCircle, XCircle } from "lucide-react";
+import { Ticket } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import MyTicketCard from "../../resale/components/MyTicketCard";
 import ResaleForm from "../../resale/components/ResaleForm";
 import { listMyOwnedTickets } from "../../resale/services/resaleService";
@@ -24,7 +25,7 @@ export default function MyTicketsPage() {
     const [reloadKey, setReloadKey] = useState(0);
 
     const [selectedTicket, setSelectedTicket] = useState(null);
-    const [alert, setAlert] = useState(null);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         let cancelled = false;
@@ -72,12 +73,7 @@ export default function MyTicketsPage() {
     const handleResellSuccess = (message) => {
         const ticketId = selectedTicket?.id;
         setSelectedTicket(null);
-        setAlert({
-            variant: "success",
-            title: "Thành công",
-            message,
-            icon: CheckCircle,
-        });
+        showAlert("success", message);
 
         // Cập nhật tại chỗ để vé chuyển sang trạng thái "đang bán lại"
         setData((prev) =>
@@ -107,21 +103,6 @@ export default function MyTicketsPage() {
 
     return (
         <div className="space-y-6">
-            {alert && (
-                <div className="fixed right-5 top-5 z-50 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={3000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">
@@ -150,14 +131,11 @@ export default function MyTicketsPage() {
                 ))}
             </div>
 
-            {error && (
-                <div
-                    role="alert"
-                    className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-                >
-                    {error}
-                </div>
-            )}
+                {error && (
+                    <Alert variant="error" className="mb-4">
+                        {error}
+                    </Alert>
+                )}
 
             {/* Nội dung */}
             {loading && !data ? (
@@ -226,14 +204,7 @@ export default function MyTicketsPage() {
                     ticket={selectedTicket}
                     onClose={() => setSelectedTicket(null)}
                     onSuccess={handleResellSuccess}
-                    onError={(message) =>
-                        setAlert({
-                            variant: "error",
-                            title: "Thất bại",
-                            message,
-                            icon: XCircle,
-                        })
-                    }
+                    onError={(message) => showAlert("error", message)}
                 />
             )}
         </div>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
+import { Alert } from "../../../components/common/Arlet";
 import { cancelOrder, createCheckout, getOrder } from "../services/orderService";
 import { getProfile, updateProfile } from "../../profile/services/profileService";
 import BookingCountdown from "../components/BookingCountdown";
@@ -204,14 +205,14 @@ export default function OrderPage() {
                     </div>
                 )}
                 {error && (
-                    <div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                    <Alert variant="error" className="mt-4">
                         {error}
-                    </div>
+                    </Alert>
                 )}
                 {location.state?.storageError && (
-                    <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                    <Alert variant="warning" className="mt-4">
                         {location.state.storageError}
-                    </div>
+                    </Alert>
                 )}
 
                 {order && (

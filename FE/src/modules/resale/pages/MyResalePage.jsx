@@ -1,15 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-    Ticket,
-    Plus,
-    CheckCircle,
-    XCircle,
-} from "lucide-react";
+import { Ticket, Plus } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import ResaleList from "../components/ResaleList";
 import ResaleForm from "../components/ResaleForm";
 import {
@@ -41,16 +37,11 @@ export default function MyResalePage() {
     const [cancelTarget, setCancelTarget] = useState(null);
     const [cancelling, setCancelling] = useState(false);
     const [busyId, setBusyId] = useState(null);
-    const [alert, setAlert] = useState(null);
     const [statusFilter, setStatusFilter] = useState("all");
+    const { showAlert } = useAlert();
 
     const handleAlert = (variant, message) => {
-        setAlert({
-            variant,
-            title: variant === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: variant === "success" ? CheckCircle : XCircle,
-        });
+        showAlert(variant, message);
     };
 
     // Load tin bán
@@ -176,21 +167,6 @@ export default function MyResalePage() {
 
     return (
         <div className="space-y-6">
-            {alert && (
-                <div className="fixed right-5 top-5 z-50 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             {/* Header */}
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">
@@ -277,12 +253,7 @@ export default function MyResalePage() {
             ) : (
                 <>
                     {ticketError ? (
-                        <div
-                            role="alert"
-                            className="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm font-semibold text-rose-700"
-                        >
-                            {ticketError}
-                        </div>
+                        <Alert variant="error">{ticketError}</Alert>
                     ) : ticketLoading ? (
                         <div className="space-y-3">
                             {[0, 1, 2].map((index) => (

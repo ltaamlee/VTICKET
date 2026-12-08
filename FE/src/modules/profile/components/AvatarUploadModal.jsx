@@ -1,5 +1,6 @@
-import { Camera, CheckCircle2, UploadCloud, Loader2 } from "lucide-react";
+import { Camera, UploadCloud, Loader2 } from "lucide-react";
 
+import { Alert } from "../../../components/common/Arlet";
 import FormPanel from "../../../components/common/form/FormPanel";
 
 export default function AvatarUploadModal({
@@ -32,10 +33,9 @@ export default function AvatarUploadModal({
             showFooter={false}
         >
             {avatarSuccess && (
-                <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{avatarSuccess}</span>
-                </p>
+                <Alert variant="success">
+                    {avatarSuccess}
+                </Alert>
             )}
 
             {/* Hidden File Input */}
