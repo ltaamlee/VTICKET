@@ -45,6 +45,8 @@ export default function ChatbotWidget() {
 
   const [input, setInput] = useState("");
   const messagesEndRef = useRef(null);
+  const quickRepliesRef = useRef(null);
+  const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, moved: false });
 
   useEffect(() => {
     if (isOpen) {
@@ -62,11 +64,47 @@ export default function ChatbotWidget() {
   };
 
   const handleQuickReply = (text) => {
+    if (dragState.current.moved) return;
     if (text === "Liên hệ CSKH") {
       setShowSupportForm(true);
       return;
     }
     sendMessage(text);
+  };
+
+  const handleQuickMouseDown = (e) => {
+    const el = quickRepliesRef.current;
+    if (!el) return;
+    dragState.current = {
+      isDown: true,
+      startX: e.pageX - el.offsetLeft,
+      scrollLeft: el.scrollLeft,
+      moved: false,
+    };
+  };
+
+  const handleQuickMouseMove = (e) => {
+    if (!dragState.current.isDown) return;
+    const el = quickRepliesRef.current;
+    if (!el) return;
+    const x = e.pageX - el.offsetLeft;
+    const walk = x - dragState.current.startX;
+    if (Math.abs(walk) > 4) {
+      dragState.current.moved = true;
+    }
+    el.scrollLeft = dragState.current.scrollLeft - walk;
+  };
+
+  const handleQuickMouseUpOrLeave = () => {
+    dragState.current.isDown = false;
+  };
+
+  const handleQuickWheel = (e) => {
+    const el = quickRepliesRef.current;
+    if (!el) return;
+    if (e.deltaY !== 0) {
+      el.scrollLeft += e.deltaY;
+    }
   };
 
   return (
@@ -157,7 +195,15 @@ export default function ChatbotWidget() {
           </div>
 
           {/* Quick Replies */}
-          <div className="px-3 py-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto shrink-0">
+          <div
+            ref={quickRepliesRef}
+            onMouseDown={handleQuickMouseDown}
+            onMouseMove={handleQuickMouseMove}
+            onMouseUp={handleQuickMouseUpOrLeave}
+            onMouseLeave={handleQuickMouseUpOrLeave}
+            onWheel={handleQuickWheel}
+            className="px-3 py-2 bg-white border-t border-slate-100 flex gap-1.5 overflow-x-auto shrink-0 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             {QUICK_REPLIES.map((qr) => (
               <button
                 key={qr}

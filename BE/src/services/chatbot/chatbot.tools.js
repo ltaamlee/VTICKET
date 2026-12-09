@@ -1,7 +1,7 @@
 const prisma = require('../../config/prisma');
-const nodemailer = require('nodemailer');
+const emailService = require('../../shared/email.service');
 
-const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'support@vticket.vn';
+const SUPPORT_EMAIL = process.env.SUPPORT_EMAIL || 'hinatasann832024@gmail.com';
 const SUPPORT_HOTLINE = process.env.SUPPORT_HOTLINE || '1900 1234';
 
 /**
@@ -9,25 +9,16 @@ const SUPPORT_HOTLINE = process.env.SUPPORT_HOTLINE || '1900 1234';
  * Fail-safe: logs warning if SMTP is not configured so ticket creation still succeeds.
  */
 async function sendSupportNotificationEmail(ticket) {
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.warn('[Chatbot] SMTP not configured; skipping support notification email.');
+  if (!emailService.transporter) {
+    console.warn('[Chatbot] EmailService transporter not configured; skipping support notification email.');
     return false;
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === 'true',
-      auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
-      },
-    });
-
-    await transporter.sendMail({
-      from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    await emailService.transporter.sendMail({
+      from: `"VTicket CSKH" <${process.env.EMAIL_USER}>`,
       to: SUPPORT_EMAIL,
+      replyTo: ticket.email,
       subject: `[VTICKET CSKH] Phiếu hỗ trợ mới: ${ticket.subject}`,
       html: `
         <h3>Phiếu hỗ trợ khách hàng mới (#${ticket.id})</h3>

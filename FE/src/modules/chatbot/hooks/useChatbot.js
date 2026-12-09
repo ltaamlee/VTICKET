@@ -18,7 +18,7 @@ export function useChatbot() {
   const [isLoading, setIsLoading] = useState(false);
   const [showSupportForm, setShowSupportForm] = useState(false);
   const [supportInfo, setSupportInfo] = useState({
-    email: "support@vticket.vn",
+    email: "hinatasann832024@gmail.com",
     hotline: "1900 1234",
   });
 
@@ -123,9 +123,9 @@ export function useChatbot() {
       try {
         const historyPayload = !isLoggedIn
           ? messages
-              .filter((m) => m.id !== "welcome")
-              .slice(-10)
-              .map((m) => ({ role: m.role, content: m.content }))
+            .filter((m) => m.id !== "welcome")
+            .slice(-10)
+            .map((m) => ({ role: m.role, content: m.content }))
           : undefined;
 
         const res = await chatbotService.sendMessage({

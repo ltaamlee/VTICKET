@@ -2,10 +2,20 @@ import { useState } from "react";
 import { Send, X, CheckCircle2 } from "lucide-react";
 import { chatbotService } from "../services/chatbot.service";
 
+function getStoredUser() {
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function SupportTicketForm({ supportInfo, onClose, onSuccess }) {
+  const storedUser = getStoredUser();
   const [form, setForm] = useState({
-    name: "",
-    email: "",
+    name: storedUser?.fullName || storedUser?.username || "",
+    email: storedUser?.email || "",
     subject: "",
     message: "",
   });

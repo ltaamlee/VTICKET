@@ -9,7 +9,24 @@ const {
   SUPPORT_HOTLINE,
 } = require('./chatbot.tools');
 
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.6-flash'];
+
+async function generateWithFallback(ai, { contents, config }) {
+  const modelsToTry = [GEMINI_MODEL, ...FALLBACK_MODELS.filter((m) => m !== GEMINI_MODEL)];
+  let lastError;
+  for (const model of modelsToTry) {
+    try {
+      return await ai.models.generateContent({ model, contents, config });
+    } catch (err) {
+      lastError = err;
+      const msg = String(err?.message || '');
+      const isTransient = err?.status === 503 || err?.status === 429 || msg.includes('503') || msg.includes('UNAVAILABLE');
+      if (!isTransient) throw err;
+    }
+  }
+  throw lastError;
+}
 
 function getSystemInstruction(user) {
   const authNote = user
@@ -68,7 +85,7 @@ class ChatbotService {
           include: {
             messages: {
               orderBy: { createdAt: 'asc' },
-              take: 20,
+              take: 8,
             },
           },
         });
@@ -89,7 +106,7 @@ class ChatbotService {
         activeSessionId = newSession.id;
       }
     } else if (Array.isArray(history) && history.length > 0) {
-      conversationHistory = history.slice(-12).map((m) => ({
+      conversationHistory = history.slice(-8).map((m) => ({
         role: m.role === 'model' ? 'model' : 'user',
         parts: [{ text: String(m.content || '') }],
       }));
@@ -107,8 +124,7 @@ class ChatbotService {
 
     // Multi-turn function calling loop (max 5 rounds)
     for (let round = 0; round < 5; round++) {
-      const response = await ai.models.generateContent({
-        model: GEMINI_MODEL,
+      const response = await generateWithFallback(ai, {
         contents,
         config: {
           systemInstruction: getSystemInstruction(user),
