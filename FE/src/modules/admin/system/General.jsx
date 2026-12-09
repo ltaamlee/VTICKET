@@ -15,7 +15,6 @@ import {
 
 import Button from "../../../components/common/button/Button";
 import { Alert } from "../../../components/common/Arlet";
-import ColorPicker from "./components/ColorPicker";
 import { getSettings, updateSettings } from "../services/systemService";
 import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
 import { apiRequest } from "../../../services/api";
@@ -640,27 +639,42 @@ function General({ onAlert }) {
                             Màu chủ đạo
                         </label>
 
-                        <ColorPicker
-                            value={form.primaryColor}
-                            onChange={(nextColor) => {
-                                setForm((prev) => ({
-                                    ...prev,
-                                    primaryColor: nextColor,
-                                }));
+                        <div className="flex flex-wrap items-center gap-3">
+                            <input
+                                type="color"
+                                value={form.primaryColor}
+                                onChange={(e) => {
+                                    const nextColor = e.target.value;
 
-                                // Ap dung ngay vao tai lieu de nguoi dung
-                                // thay mau xem truoc duoc ngay, khong phai
-                                // chay "Luu thay doi" moi thay.
-                                updateLocalSettings({ primaryColor: nextColor });
-                            }}
-                        />
+                                    setForm((prev) => ({
+                                        ...prev,
+                                        primaryColor: nextColor,
+                                    }));
+
+                                    // Ap dung ngay vao tai lieu de nguoi dung
+                                    // thay mau xem truoc duoc ngay.
+                                    updateLocalSettings({
+                                        primaryColor: nextColor,
+                                    });
+                                }}
+                                className="h-10 w-16 cursor-pointer rounded-lg border border-gray-300 bg-white p-1"
+                                aria-label="Chọn màu chủ đạo"
+                            />
+
+                            <input
+                                type="text"
+                                name="primaryColor"
+                                value={form.primaryColor}
+                                onChange={handleChange}
+                                placeholder="#2563EB"
+                                maxLength={7}
+                                className={`${inputClass} max-w-[160px] font-mono`}
+                            />
+                        </div>
                     </div>
 
                     {/* Xem truoc sang / toi */}
                     <div>
-                        <label className="mb-3 block text-sm font-medium text-gray-700">
-                            Xem trước chế độ sáng và tối
-                        </label>
 
                         <div className="grid gap-5 md:grid-cols-2">
                             <div>

@@ -7,6 +7,7 @@ const {
     NotFoundException,
 } = require("../../exceptions");
 const BaseService = require("../public/base.service");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 const MAX_PRICE = 1_000_000_000;
@@ -23,9 +24,9 @@ class ResaleService extends BaseService{
         }
     }
 
-    pagination(page, pageSize) {
+    async pagination(page, pageSize) {
         const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-        const size = Math.min(100, Math.max(1, Math.floor(Number(pageSize) || 20)));
+        const size = await resolvePageSize(pageSize);
 
         return {
             currentPage,
@@ -158,7 +159,7 @@ class ResaleService extends BaseService{
      * - `resaleMaxPrice`: giá bán lại cao nhất
      */
     async listResaleEvents({ page, pageSize, keyword, categoryId, sortBy, sortOrder }) {
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
         const search = typeof keyword === "string" ? keyword.trim() : "";
 
         const where = {
@@ -276,7 +277,7 @@ class ResaleService extends BaseService{
 
     // Lấy danh sách vé đang được bán lại
     async listListings({ page, pageSize, eventId, keyword }) {
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         if (eventId) {
             this.assertId(eventId, "ID sự kiện");
@@ -366,7 +367,7 @@ class ResaleService extends BaseService{
     async listMyTickets({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = {
             userId,
@@ -403,7 +404,7 @@ class ResaleService extends BaseService{
     async listMyOwnedTickets({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = {
             userId,
@@ -507,7 +508,7 @@ class ResaleService extends BaseService{
     async listMine({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = { sellerId: userId };
 
@@ -751,7 +752,7 @@ class ResaleService extends BaseService{
     async listPurchases({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = {
             buyerId: userId,

@@ -25,7 +25,7 @@ import {
     getEventTicketStats,
 } from "../services/ticketService";
 
-const PAGE_SIZE = 20;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const CHECKIN_FILTERS = [
     { value: "", label: "Tất cả vé" },
@@ -43,6 +43,7 @@ function formatDateTime(value) {
 }
 
 function CheckInManagementPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [events, setEvents] = useState([]);
     const [eventId, setEventId] = useState("");
     const [eventsLoading, setEventsLoading] = useState(true);
@@ -169,7 +170,7 @@ function CheckInManagementPage() {
             totalPages: ticketResponse.data?.pagination?.totalPages || 1,
             stats: statsResponse.data,
         };
-    }, [eventId, page, keyword, status, sessionId, sessions.length]);
+    }, [eventId, page, keyword, status, sessionId, sessions.length, PAGE_SIZE]);
 
     useEffect(() => {
         if (!eventId || sessionsLoading) return;

@@ -10,7 +10,10 @@ import Pagination from "../../../components/common/Pagination";
 import EventSkeleton from "../components/common/EventSkeleton";
 import { getEvents, getCategories } from "../services/eventService";
 
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+
 export default function EventListPage() {
+    const pageSize = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
 
     // Dữ liệu từ API
@@ -85,7 +88,7 @@ export default function EventListPage() {
             try {
                 const res = await getEvents({
                     page: currentPage,
-                    limit: 9,
+                    limit: pageSize,
                     keyword,
                     categoryId,
                     location,
@@ -121,6 +124,7 @@ export default function EventListPage() {
             isMounted = false;
         };
     }, [
+        pageSize,
         currentPage,
         keyword,
         categoryId,

@@ -18,11 +18,13 @@ import { useAlert } from "../../../contexts/AlertContext";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Button from "../../../components/common/button/Button";
 import Tabs from "../../../components/common/Tabs";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const TAB_EVENTS = "events";
 const TAB_SEAT_MAPS = "seat-maps";
 
 function OrganizerEventPage() {
+    const pageSize = useDefaultPageSize();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [keyword, setKeyword] = useState("");
@@ -143,7 +145,7 @@ function OrganizerEventPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, status, refreshKey]);
+    }, [page, keyword, status, refreshKey, pageSize]);
 
     const handleSeatMapsChange = useCallback(() => {
         setSeatMapRefreshKey((v) => v + 1);
@@ -318,7 +320,7 @@ function OrganizerEventPage() {
                             categories={categories}
                             loading={loading}
                             currentPage={page}
-                            pageSize={10}
+                            pageSize={pageSize}
                             onRefresh={handleRefresh}
                             onAlert={handleAlert}
                             onManageSeatMaps={handleManageSeatMaps}

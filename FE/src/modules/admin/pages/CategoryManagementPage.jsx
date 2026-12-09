@@ -10,8 +10,10 @@ import CategoryFormPanel from "../categories/modals/CategoryFormPanel";
 import Pagination from "../../../components/common/Pagination";
 import { useAlert } from "../../../contexts/AlertContext";
 import Button from "../../../components/common/button/Button";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function CategoryPage() {
+    const pageSize = useDefaultPageSize();
     const [keyword, setKeyword] = useState("");
     const [categories, setCategories] = useState([]);
 
@@ -93,7 +95,7 @@ function CategoryPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, refreshKey]);
+    }, [page, keyword, refreshKey, pageSize]);
 
     const handleCreateSuccess = (message) => {
         setShowCreateModal(false);
@@ -138,7 +140,7 @@ function CategoryPage() {
                     categories={categories}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onRefresh={handleRefresh}
                     onAlert={handleAlert}
                 />

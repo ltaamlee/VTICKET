@@ -7,8 +7,7 @@ import Footer from "../../../layout/Footer";
 import Pagination from "../../../components/common/Pagination";
 import ResaleList from "../components/ResaleList";
 import { listResaleListings } from "../services/resaleService";
-
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 /**
  * ResaleEventTicketsPage - Danh sách các vé bán lại của MỘT sự kiện.
@@ -16,6 +15,7 @@ const PAGE_SIZE = 10;
  * Được mở khi người dùng bấm vào card sự kiện ở trang sàn vé bán lại (/resales).
  */
 export default function ResaleEventTicketsPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const { eventId } = useParams();
     const [searchParams, setSearchParams] = useSearchParams();
 
@@ -103,7 +103,7 @@ export default function ResaleEventTicketsPage() {
         return () => {
             isMounted = false;
         };
-    }, [page, eventId]);
+    }, [page, eventId, PAGE_SIZE]);
 
     // Thông tin sự kiện được suy ra từ tin bán đầu tiên
     const eventInfo = listings[0]?.ticket?.event ?? null;

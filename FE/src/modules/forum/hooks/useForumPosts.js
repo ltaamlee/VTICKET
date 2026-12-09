@@ -8,9 +8,11 @@ import {
 import { useAuthRedirect } from "./useAuthRedirect";
 import { useForumNotice } from "./useForumNotice";
 
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+
 export function useForumPosts({
     page = 1,
-    limit = 10,
+    limit: requestedLimit,
     keyword = "",
     eventId = "",
     mine = false,
@@ -19,6 +21,8 @@ export function useForumPosts({
     enabled = true,
     onTotalChange,
 } = {}) {
+    const defaultPageSize = useDefaultPageSize();
+    const limit = requestedLimit ?? defaultPageSize;
     const { isAuthenticated } = useAuth();
     const redirectToLogin = useAuthRedirect();
 

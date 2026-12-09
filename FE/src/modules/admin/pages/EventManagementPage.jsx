@@ -22,6 +22,7 @@ import FormPanel, {
     FORM_PANEL_LABEL_CLASS,
 } from "../../../components/common/form/FormPanel";
 import Pagination from "../../../components/common/Pagination";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const confirmConfig = {
     approve: {
@@ -56,6 +57,7 @@ const confirmConfig = {
 };
 
 function AdminEventPage() {
+    const pageSize = useDefaultPageSize();
     const [stats, setStats] = useState({});
     const [events, setEvents] = useState([]);
 
@@ -240,7 +242,7 @@ function AdminEventPage() {
                     events={events}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onApprove={(event) => openModal("approve", event)}
                     onReject={(event) => openModal("reject", event)}
                     onSuspend={(event) => openModal("suspend", event)}

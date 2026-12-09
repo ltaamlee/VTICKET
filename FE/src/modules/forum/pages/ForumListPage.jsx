@@ -375,7 +375,6 @@ function ForumListPage() {
                                     ref={feedRef}
                                     filters={{
                                         page,
-                                        limit: 10,
                                         keyword,
                                         eventId,
                                         mine,

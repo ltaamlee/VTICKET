@@ -7,8 +7,10 @@ import UserTable from "../users/components/UserTable";
 import Pagination from "../../../components/common/Pagination";
 
 import { useAlert } from "../../../contexts/AlertContext";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function UserPage() {
+    const pageSize = useDefaultPageSize();
     const [keyword, setKeyword] = useState("");
     const [role, setRole] = useState("");
     const [users, setUsers] = useState([]);
@@ -98,7 +100,7 @@ function UserPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, role, refreshKey]);
+    }, [page, keyword, role, refreshKey, pageSize]);
 
     return (
         <div className="space-y-6">
@@ -130,7 +132,7 @@ function UserPage() {
                     users={users}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onRefresh={handleRefresh}
                     onAlert={handleAlert}
                 />

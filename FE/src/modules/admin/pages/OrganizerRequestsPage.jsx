@@ -16,6 +16,7 @@ import Pagination from "../../../components/common/Pagination";
 import { useAlert } from "../../../contexts/AlertContext";
 import ImagePreviewModal from "../../../components/common/ImagePreviewModal";
 import { Building2 } from "lucide-react";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 export default function OrganizerRequestsPage() {
     // Data states
@@ -31,7 +32,7 @@ export default function OrganizerRequestsPage() {
     // Filter & Pagination states
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
-    const [limit] = useState(10);
+    const limit = useDefaultPageSize();
     const [statusFilter, setStatusFilter] = useState("");
     const [keyword, setKeyword] = useState("");
     const [searchInput, setSearchInput] = useState("");
