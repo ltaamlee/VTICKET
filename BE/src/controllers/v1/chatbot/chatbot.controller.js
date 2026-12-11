@@ -24,12 +24,13 @@ exports.getSessionDetail = asyncHandler(async (req, res) => {
 });
 
 exports.createSupportTicket = asyncHandler(async (req, res) => {
-  const { name, email, subject, message } = req.body;
+  const { name, email, subject, message, eventId } = req.body;
   const result = await chatbotService.createSupportTicket({
     name,
     email,
     subject,
     message,
+    eventId: eventId || null,
     userId: req.user?.id || null,
   });
   return sendResponse(res, 201, 'Gửi yêu cầu hỗ trợ thành công', result);

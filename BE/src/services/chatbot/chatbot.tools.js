@@ -8,20 +8,23 @@ const SUPPORT_HOTLINE = process.env.SUPPORT_HOTLINE || '1900 1234';
  * Send notification email to CSKH/Admin when a support ticket is created.
  * Fail-safe: logs warning if SMTP is not configured so ticket creation still succeeds.
  */
-async function sendSupportNotificationEmail(ticket) {
+async function sendSupportNotificationEmail(ticket, recipientEmail = SUPPORT_EMAIL, eventName = null) {
   if (!emailService.transporter) {
     console.warn('[Chatbot] EmailService transporter not configured; skipping support notification email.');
     return false;
   }
 
   try {
+    const targetEmail = recipientEmail || SUPPORT_EMAIL;
+    const eventRow = eventName ? `<p><strong>Sự kiện:</strong> ${eventName}</p>` : '';
     await emailService.transporter.sendMail({
       from: `"VTicket CSKH" <${process.env.EMAIL_USER}>`,
-      to: SUPPORT_EMAIL,
+      to: targetEmail,
       replyTo: ticket.email,
-      subject: `[VTICKET CSKH] Phiếu hỗ trợ mới: ${ticket.subject}`,
+      subject: `[VTICKET CSKH] ${eventName ? `[${eventName}] ` : ''}${ticket.subject}`,
       html: `
         <h3>Phiếu hỗ trợ khách hàng mới (#${ticket.id})</h3>
+        ${eventRow}
         <p><strong>Người gửi:</strong> ${ticket.name} (${ticket.email})</p>
         <p><strong>Chủ đề:</strong> ${ticket.subject}</p>
         <p><strong>Nội dung:</strong></p>
@@ -33,6 +36,42 @@ async function sendSupportNotificationEmail(ticket) {
     console.error('[Chatbot] Failed to send support notification email:', err.message);
     return false;
   }
+}
+
+async function resolveSupportRecipient(eventId) {
+  if (!eventId) {
+    return { organizerId: null, recipientEmail: SUPPORT_EMAIL, eventName: null };
+  }
+
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    select: {
+      id: true,
+      name: true,
+      organizerId: true,
+      organizer: {
+        select: {
+          email: true,
+          organizerProfile: {
+            select: { contactEmail: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!event) {
+    return { organizerId: null, recipientEmail: SUPPORT_EMAIL, eventName: null };
+  }
+
+  const organizerEmail =
+    event.organizer?.organizerProfile?.contactEmail || event.organizer?.email || SUPPORT_EMAIL;
+
+  return {
+    organizerId: event.organizerId || null,
+    recipientEmail: organizerEmail,
+    eventName: event.name,
+  };
 }
 
 const publicToolDeclarations = [
@@ -76,7 +115,7 @@ const publicToolDeclarations = [
   {
     name: 'createSupportTicket',
     description:
-      'Tạo phiếu hỗ trợ gửi tới bộ phận Chăm sóc khách hàng (CSKH) khi người dùng yêu cầu liên hệ hoặc bot không thể giải quyết.',
+      'Tạo phiếu hỗ trợ gửi tới Ban Tổ Chức (nếu có eventId của sự kiện cần hỗ trợ) hoặc bộ phận CSKH hệ thống.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -84,6 +123,7 @@ const publicToolDeclarations = [
         email: { type: 'STRING', description: 'Email người liên hệ' },
         subject: { type: 'STRING', description: 'Tiêu đề vấn đề cần hỗ trợ' },
         message: { type: 'STRING', description: 'Nội dung chi tiết vấn đề' },
+        eventId: { type: 'STRING', description: 'ID sự kiện cần hỗ trợ (nếu liên quan tới sự kiện cụ thể để gửi tới BTC)' },
       },
       required: ['name', 'email', 'subject', 'message'],
     },
@@ -260,24 +300,28 @@ async function executeTool(name, args = {}, user = null) {
     }
 
     case 'createSupportTicket': {
-      const { name: senderName, email, subject, message } = args;
+      const { name: senderName, email, subject, message, eventId } = args;
       if (!senderName || !email || !subject || !message) {
         return { error: 'Vui lòng cung cấp đầy đủ tên, email, tiêu đề và nội dung.' };
       }
+      const { organizerId, recipientEmail, eventName } = await resolveSupportRecipient(eventId);
       const ticket = await prisma.supportTicket.create({
         data: {
           userId: user?.id || null,
+          eventId: eventId || null,
+          organizerId,
           name: senderName,
           email,
           subject,
           message,
         },
       });
-      await sendSupportNotificationEmail(ticket);
+      await sendSupportNotificationEmail(ticket, recipientEmail, eventName);
       return {
         success: true,
         ticketId: ticket.id,
-        supportEmail: SUPPORT_EMAIL,
+        routedTo: eventId && organizerId ? 'ORGANIZER' : 'ADMIN',
+        supportEmail: recipientEmail,
         supportHotline: SUPPORT_HOTLINE,
       };
     }
@@ -291,6 +335,7 @@ module.exports = {
   getToolDeclarations,
   executeTool,
   sendSupportNotificationEmail,
+  resolveSupportRecipient,
   SUPPORT_EMAIL,
   SUPPORT_HOTLINE,
 };

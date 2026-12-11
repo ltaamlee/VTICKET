@@ -5,6 +5,7 @@ const {
   getToolDeclarations,
   executeTool,
   sendSupportNotificationEmail,
+  resolveSupportRecipient,
   SUPPORT_EMAIL,
   SUPPORT_HOTLINE,
 } = require('./chatbot.tools');
@@ -231,24 +232,28 @@ class ChatbotService {
     return session;
   }
 
-  async createSupportTicket({ name, email, subject, message, userId = null }) {
+  async createSupportTicket({ name, email, subject, message, userId = null, eventId = null }) {
     if (!name || !email || !subject || !message) {
       throw new BadRequestException('Vui lòng điền đầy đủ họ tên, email, tiêu đề và nội dung');
     }
+    const { organizerId, recipientEmail, eventName } = await resolveSupportRecipient(eventId);
     const ticket = await prisma.supportTicket.create({
       data: {
         userId,
+        eventId: eventId || null,
+        organizerId,
         name: name.trim(),
         email: email.trim(),
         subject: subject.trim(),
         message: message.trim(),
       },
     });
-    await sendSupportNotificationEmail(ticket);
+    await sendSupportNotificationEmail(ticket, recipientEmail, eventName);
     return {
       ticket,
+      routedTo: eventId && organizerId ? 'ORGANIZER' : 'ADMIN',
       supportInfo: {
-        email: SUPPORT_EMAIL,
+        email: recipientEmail,
         hotline: SUPPORT_HOTLINE,
       },
     };
