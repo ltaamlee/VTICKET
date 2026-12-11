@@ -1,14 +1,12 @@
-
 import { useEffect, useState } from "react";
 import {
     CreditCard,
     RefreshCw,
     Save,
-    ShieldCheck,
-    Wallet,
     LoaderCircle,
     CheckCircle,
     Percent,
+    Landmark,
 } from "lucide-react";
 
 import Button from "../../../components/common/button/Button";
@@ -22,32 +20,47 @@ const initialForm = {
     platformFeeRate: 2,
     environment: "SANDBOX",
     providers: {
-        momo: { enabled: true },
-        vnpay: { enabled: true },
-        payos: { enabled: false },
+        SEPAY: { enabled: true, displayName: "SePay" },
+        PAYOS: { enabled: false, displayName: "PayOS" },
     },
 };
 
 const providers = [
     {
-        key: "momo",
-        name: "MoMo",
-        description: "Thanh toán qua ví điện tử MoMo.",
-        logo: "/images/payment/momo.png",
+        key: "SEPAY",
+        name: "SePay",
+        description: "Cổng ngân hàng dùng để thanh toán đơn mua vé bán lại.",
+        logo: null,
     },
     {
-        key: "vnpay",
-        name: "VNPay",
-        description: "Thanh toán qua cổng VNPay và ngân hàng.",
-        logo: "/images/payment/vnpay.png",
-    },
-    {
-        key: "payos",
+        key: "PAYOS",
         name: "PayOS",
-        description: "Thanh toán qua mã QR ngân hàng.",
+        description: "Thanh toán bằng mã QR ngân hàng.",
         logo: "/images/payment/payos.png",
     },
 ];
+
+const inputClass =
+    "w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-50";
+
+function Toggle({ enabled, onToggle, label }) {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={enabled}
+            aria-label={label}
+            onClick={onToggle}
+            className={`relative h-6 w-11 shrink-0 rounded-full transition ${enabled ? "bg-blue-600" : "bg-gray-300"
+                }`}
+        >
+            <span
+                className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${enabled ? "left-6" : "left-1"
+                    }`}
+            />
+        </button>
+    );
+}
 
 function PaymentSetting({ onAlert }) {
     const [form, setForm] = useState(initialForm);
@@ -55,7 +68,6 @@ function PaymentSetting({ onAlert }) {
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
-    // Tải cấu hình thanh toán
     const loadSettings = async () => {
         try {
             setLoading(true);
@@ -70,13 +82,11 @@ function PaymentSetting({ onAlert }) {
                 ...payment,
                 providers: {
                     ...initialForm.providers,
-                    ...payment.providers,
+                    ...(payment.providers || {}),
                 },
             });
         } catch (err) {
-            setError(
-                err.message || "Không thể tải cấu hình thanh toán."
-            );
+            setError(err.message || "Không thể tải cấu hình thanh toán.");
         } finally {
             setLoading(false);
         }
@@ -86,19 +96,6 @@ function PaymentSetting({ onAlert }) {
         loadSettings();
     }, []);
 
-    // Thay đổi tỷ lệ phí sàn
-    const handleFeeChange = (e) => {
-        const value = e.target.value;
-
-        setForm((prev) => ({
-            ...prev,
-            platformFeeRate: value,
-        }));
-
-        setError("");
-    };
-
-    // Bật hoặc tắt phương thức thanh toán
     const handleProviderChange = (key) => {
         setForm((prev) => ({
             ...prev,
@@ -110,29 +107,22 @@ function PaymentSetting({ onAlert }) {
                 },
             },
         }));
-
         setError("");
     };
 
-    // Lưu cấu hình thanh toán
     const handleSave = async (e) => {
         e.preventDefault();
         setError("");
 
         const feeRate = Number(form.platformFeeRate);
 
-        if (
-            form.platformFeeRate === "" ||
-            !Number.isFinite(feeRate) ||
-            feeRate < 0 ||
-            feeRate > 100
-        ) {
+        if (!Number.isFinite(feeRate) || feeRate < 0 || feeRate > 100) {
             setError("Tỷ lệ phí sàn phải nằm trong khoảng 0–100%.");
             return;
         }
 
         if (!Object.values(form.providers).some((item) => item.enabled)) {
-            setError("Vui lòng bật ít nhất một phương thức thanh toán.");
+            setError("Vui lòng bật ít nhất một cổng thanh toán.");
             return;
         }
 
@@ -152,9 +142,7 @@ function PaymentSetting({ onAlert }) {
                 icon: CheckCircle,
             });
         } catch (err) {
-            setError(
-                err.message || "Không thể lưu cấu hình thanh toán."
-            );
+            setError(err.message || "Không thể lưu cấu hình thanh toán.");
         } finally {
             setSaving(false);
         }
@@ -178,123 +166,113 @@ function PaymentSetting({ onAlert }) {
             )}
 
             <form onSubmit={handleSave} className="space-y-6">
-
-                {/* Tỷ lệ phí sàn */}
+                {/* Phí sàn + môi trường */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
                             <Percent size={20} />
-                            Phí giao dịch
+                            Phí sàn & môi trường thanh toán
                         </h3>
-
                         <p className="mt-1 text-sm text-gray-500">
-                            Thiết lập tỷ lệ phí mà nền tảng thu trên mỗi giao dịch.
+                            Phí sàn được trừ khi người mua thanh toán thành công,
+                            phần còn lại được ghi nhận cho người bán.
                         </p>
                     </div>
 
-                    <div className="max-w-md">
-                        <label
-                            htmlFor="platformFeeRate"
-                            className="mb-2 block text-sm font-medium text-gray-700"
-                        >
-                            Tỷ lệ phí sàn (%)
-                        </label>
-
-                        <div className="relative">
-                            <input
-                                id="platformFeeRate"
-                                type="number"
-                                min="0"
-                                max="100"
-                                step="0.1"
-                                value={form.platformFeeRate}
-                                onChange={handleFeeChange}
-                                placeholder="Nhập tỷ lệ phí sàn"
-                                className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-12 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-                            />
-
-                            <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-500">
-                                %
-                            </span>
-                        </div>
-
-                        <p className="mt-2 text-xs text-gray-500">
-                            Giá trị cho phép từ 0% đến 100%. Mặc định là 2%.
-                        </p>
-                    </div>
-                </section>
-
-                {/* Môi trường thanh toán */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <div className="mb-6 border-b border-gray-100 pb-4">
-                        <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
-                            <ShieldCheck size={20} />
-                            Môi trường thanh toán
-                        </h3>
-
-                        <p className="mt-1 text-sm text-gray-500">
-                            Chọn môi trường sử dụng cho các cổng thanh toán.
-                        </p>
-                    </div>
-
-                    <div className="grid gap-4 md:grid-cols-2">
-                        {[
-                            {
-                                value: "SANDBOX",
-                                title: "Sandbox",
-                                description:
-                                    "Môi trường thử nghiệm, không giao dịch thật.",
-                            },
-                            {
-                                value: "PRODUCTION",
-                                title: "Production",
-                                description:
-                                    "Môi trường hoạt động và thanh toán thực tế.",
-                            },
-                        ].map((item) => (
+                    <div className="grid gap-5 md:grid-cols-2">
+                        <div>
                             <label
-                                key={item.value}
-                                className={`flex cursor-pointer gap-3 rounded-lg border p-4 transition ${form.environment === item.value
-                                        ? "border-blue-500 bg-blue-50"
-                                        : "border-gray-200 hover:border-gray-300"
-                                    }`}
+                                htmlFor="platformFeeRate"
+                                className="mb-2 block text-sm font-medium text-gray-700"
                             >
+                                Tỷ lệ phí sàn (%)
+                            </label>
+                            <div className="relative">
                                 <input
-                                    type="radio"
-                                    name="environment"
-                                    value={item.value}
-                                    checked={form.environment === item.value}
+                                    id="platformFeeRate"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.1"
+                                    value={form.platformFeeRate}
                                     onChange={(e) =>
                                         setForm((prev) => ({
                                             ...prev,
-                                            environment: e.target.value,
+                                            platformFeeRate: e.target.value,
                                         }))
                                     }
-                                    className="mt-1 accent-blue-600"
+                                    className={`${inputClass} pr-12`}
                                 />
+                                <span className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-gray-500">
+                                    %
+                                </span>
+                            </div>
+                            <p className="mt-2 text-xs text-gray-500">
+                                Cho phép từ 0% đến 100%. Mặc định 2%.
+                            </p>
+                        </div>
 
-                                <div>
-                                    <p className="font-medium text-gray-800">
-                                        {item.title}
-                                    </p>
-
-                                    <p className="mt-1 text-sm text-gray-500">
-                                        {item.description}
-                                    </p>
-                                </div>
-                            </label>
-                        ))}
+                        <div>
+                            <span className="mb-2 block text-sm font-medium text-gray-700">
+                                Môi trường thanh toán
+                            </span>
+                            <div className="grid gap-3">
+                                {[
+                                    {
+                                        value: "SANDBOX",
+                                        title: "Sandbox",
+                                        description:
+                                            "Môi trường thử nghiệm, không giao dịch thật.",
+                                    },
+                                    {
+                                        value: "PRODUCTION",
+                                        title: "Production",
+                                        description:
+                                            "Môi trường hoạt động, thanh toán thực tế.",
+                                    },
+                                ].map((item) => (
+                                    <label
+                                        key={item.value}
+                                        className={`flex cursor-pointer gap-3 rounded-lg border p-3 transition ${form.environment === item.value
+                                            ? "border-blue-500 bg-blue-50"
+                                            : "border-gray-200 hover:border-gray-300"
+                                            }`}
+                                    >
+                                        <input
+                                            type="radio"
+                                            name="environment"
+                                            value={item.value}
+                                            checked={form.environment === item.value}
+                                            onChange={(e) =>
+                                                setForm((prev) => ({
+                                                    ...prev,
+                                                    environment: e.target.value,
+                                                }))
+                                            }
+                                            className="mt-1 accent-blue-600"
+                                        />
+                                        <div>
+                                            <p className="text-sm font-medium text-gray-800">
+                                                {item.title}
+                                            </p>
+                                            <p className="mt-0.5 text-xs text-gray-500">
+                                                {item.description}
+                                            </p>
+                                        </div>
+                                    </label>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 </section>
 
-                {/* Phương thức thanh toán */}
+                {/* Cổng thanh toán */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
-                            <Wallet size={20} />
-                            Phương thức thanh toán
+                            <CreditCard size={20} />
+                            Cổng thanh toán
                         </h3>
-
                         <p className="mt-1 text-sm text-gray-500">
                             Bật hoặc tắt các cổng thanh toán được hỗ trợ.
                         </p>
@@ -308,77 +286,64 @@ function PaymentSetting({ onAlert }) {
                             return (
                                 <div
                                     key={provider.key}
-                                    className="flex items-center justify-between gap-4 py-5 first:pt-0 last:pb-0"
+                                    className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0"
                                 >
-                                    <div className="flex items-center gap-3">
-                                        <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-white p-1">
-                                            <img
-                                                src={provider.logo}
-                                                alt={provider.name}
-                                                className="h-full w-full object-contain"
-                                            />
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-white p-1">
+                                            {provider.logo ? (
+                                                <img
+                                                    src={provider.logo}
+                                                    alt={provider.name}
+                                                    className="h-full w-full object-contain"
+                                                />
+                                            ) : (
+                                                <Landmark
+                                                    size={20}
+                                                    className="text-teal-600"
+                                                />
+                                            )}
                                         </div>
-
-                                        <div>
+                                        <div className="min-w-0">
                                             <p className="font-semibold text-gray-800">
                                                 {provider.name}
                                             </p>
-
                                             <p className="mt-1 text-sm text-gray-500">
                                                 {provider.description}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        aria-checked={enabled}
-                                        onClick={() =>
+                                    <Toggle
+                                        enabled={enabled}
+                                        label={provider.name}
+                                        onToggle={() =>
                                             handleProviderChange(provider.key)
                                         }
-                                        className={`relative h-6 w-11 shrink-0 rounded-full transition ${enabled
-                                                ? "bg-blue-600"
-                                                : "bg-gray-300"
-                                            }`}
-                                    >
-                                        <span
-                                            className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${enabled ? "left-6" : "left-1"
-                                                }`}
-                                        />
-                                    </button>
+                                    />
                                 </div>
                             );
                         })}
                     </div>
                 </section>
 
-                {/* Nút thao tác */}
+
                 <div className="flex justify-end gap-3">
                     <button
                         type="button"
                         onClick={loadSettings}
-                        disabled={saving || loading}
+                        disabled={saving}
                         className="inline-flex items-center gap-2 rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
                     >
                         <RefreshCw size={16} />
                         Tải lại
                     </button>
 
-                    <Button
-                        type="submit"
-                        variant="primary"
-                        disabled={saving}
-                    >
+                    <Button type="submit" variant="primary" disabled={saving}>
                         {saving ? (
-                            <LoaderCircle
-                                size={16}
-                                className="animate-spin"
-                            />
+                            <LoaderCircle size={16} className="animate-spin" />
                         ) : (
                             <Save size={16} />
                         )}
-
                         {saving ? "Đang lưu..." : "Lưu thay đổi"}
                     </Button>
                 </div>

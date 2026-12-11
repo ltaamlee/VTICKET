@@ -45,6 +45,20 @@ enum ZoneType {
   STAGE
 }
 
+// ==================== THÔNG BÁO (NOTIFICATION) ====================
+
+// Kênh nhận thông báo
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+// Trạng thái đọc
+enum NotificationStatus {
+  UNREAD
+  READ
+}
+
 // Hình dạng khu vực khi vẽ trên canvas.
 enum ZoneShape {
   RECTANGLE
@@ -204,9 +218,11 @@ model User {
   posts             Post[]
   comments          Comment[]
   reactions         Reaction[]
-  soldResales       ReSale[] @relation("SellerResales")
-  boughtResales     ReSale[] @relation("BuyerResales")
-  seatMaps          SeatMap[] @relation("OrganizerSeatMaps")
+  soldResales        ReSale[] @relation("SellerResales")
+  boughtResales      ReSale[] @relation("BuyerResales")
+  seatMaps           SeatMap[] @relation("OrganizerSeatMaps")
+  resaleOrders       ResaleOrder[]
+  notifications     Notification[]
 
   @@map("users")
 }
@@ -590,9 +606,11 @@ model ReSale {
   seller    User         @relation("SellerResales", fields: [sellerId], references: [id])
   buyerId   String?      @db.ObjectId
   buyer     User?        @relation("BuyerResales", fields: [buyerId], references: [id])
-  price     Float
+  // Giá bán (VND) - luôn là số nguyên để khớp với yêu cầu của cổng thanh toán.
+  price     Int
   status    ResaleStatus @default(AVAILABLE)
   qrCode    String?
+  order     ResaleOrder?
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt
 
@@ -600,6 +618,32 @@ model ReSale {
   @@index([buyerId])
   @@index([status])
   @@map("resales")
+}
+
+// Đơn mua vé bán lại (thanh toán qua cổng ngân hàng)
+model ResaleOrder {
+  id             String      @id @default(auto()) @map("_id") @db.ObjectId
+  orderCode      String      @unique
+  userId         String      @db.ObjectId
+  user           User        @relation(fields: [userId], references: [id])
+  resaleId       String      @unique @db.ObjectId
+  resale         ReSale      @relation(fields: [resaleId], references: [id])
+  totalAmount    Float
+  platformFee    Float       @default(0)
+  sellerAmount   Float       @default(0)
+  // Phương thức thanh toán: SEPAY (cổng ngân hàng)
+  method         String      @default("SEPAY")
+  // Mã giao dịch của cổng thanh toán
+  transactionRef String?
+  status         String      @default("PENDING_PAYMENT")
+  expiresAt      DateTime?
+  paidAt         DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("resaleOrders")
 }
 
 model Post {
@@ -725,4 +769,35 @@ model OrganizerRequest {
   @@index([status])
   @@index([createdAt])
   @@map("organizerRequests")
+}
+
+// ==================== THÔNG BÁO (NOTIFICATION) ====================
+
+// Thông báo trong hệ thống (in-app realtime) và email
+model Notification {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String   @db.ObjectId
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Loai thong bao - luu dong (string) de co the mo rong ma khong can migration enum.
+  // Xem danh muc cac loai thong bao trong BE/src/services/notification/notification.service.js
+  type      String   @default("SYSTEM")
+  channel   NotificationChannel @default(IN_APP)
+  title     String
+  body      String
+  // Link điều hướng khi bấm vào thông báo (frontend route)
+  link      String?
+  // Payload bổ sung (mã đơn hàng, id sự kiện, số tiền...)
+  metadata  Json?
+  status    NotificationStatus @default(UNREAD)
+  readAt    DateTime?
+  // Email đã gửi hay chưa (chỉ dùng cho channel EMAIL)
+  emailedAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, status])
+  @@index([userId, createdAt])
+  @@index([type])
+  @@index([channel, emailedAt])
+  @@map("notifications")
 }

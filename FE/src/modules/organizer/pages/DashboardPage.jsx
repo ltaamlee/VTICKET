@@ -5,7 +5,7 @@ import {
     CalendarDays,
     CircleAlert,
     Ticket,
-    Wallet,
+    TrendingUp,
 } from "lucide-react";
 import {
     Area,
@@ -123,15 +123,15 @@ function OrganizerDashboardPage() {
                     value={stats.totalEvents ?? 0}
                     detail={`${stats.upcomingEvents ?? 0} sự kiện sắp diễn ra`}
                     icon={CalendarDays}
-                    bg="bg-indigo-50"
-                    iconBg="bg-indigo-600"
+                    bg="bg-white"
+                    iconBg="bg-navy-600"
                     loading={loading}
                 />
                 <StatCard
                     label="Doanh thu theo kỳ"
                     value={stats.revenue ?? stats.revenue7Days ?? 0}
                     detail={`${dateRange.startDate} → ${dateRange.endDate}`}
-                    icon={Wallet}
+                    icon={TrendingUp}
                     bg="bg-emerald-50"
                     iconBg="bg-emerald-600"
                     formatValue={currency.format}
@@ -142,7 +142,7 @@ function OrganizerDashboardPage() {
                     value={stats.issuedTickets ?? 0}
                     detail="Bao gồm vé đã check-in"
                     icon={Ticket}
-                    bg="bg-violet-50"
+                    bg="bg-white"
                     iconBg="bg-violet-600"
                     loading={loading}
                 />
@@ -151,7 +151,7 @@ function OrganizerDashboardPage() {
                     value={stats.checkedInTickets ?? 0}
                     detail="Tổng trên các sự kiện"
                     icon={Armchair}
-                    bg="bg-amber-50"
+                    bg="bg-white"
                     iconBg="bg-amber-600"
                     loading={loading}
                 />
@@ -270,7 +270,7 @@ function OrganizerDashboardPage() {
                                             <p className="mt-1 text-xs text-slate-500">
                                                 {event.category?.name || "Chưa phân loại"}
                                                 {" · "}
-                                                {event._count?.tickets ?? 0} vé
+                                                {event.soldTickets ?? 0} vé
                                             </p>
                                             <p className="mt-1 text-xs text-slate-500">
                                                 {event.startAt
