@@ -25,7 +25,7 @@ class OrganizerTicketController {
     });
 
     getEventTickets = asyncHandler(async (req, res) => {
-        const { page = 1, pageSize = 20, keyword = "", status = "", sessionId = "" } =
+        const { page = 1, pageSize, keyword = "", status = "", sessionId = "" } =
             req.query;
 
         const result = await organizerTicketService.getEventTickets({

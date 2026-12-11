@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle, XCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import Button from "../../../components/common/button/Button";
 import useSeatMaps from "../seatmaps/editor/hooks/useSeatMaps";
 import SeatMapEditor from "../seatmaps/editor/SeatMapEditor";
@@ -11,16 +11,14 @@ import { notifySeatMapsChanged } from "../seatmaps/seatMapSync";
 function SeatMapEditorPage() {
     const navigate = useNavigate();
     const { seatMapId } = useParams();
-    const [alert, setAlert] = useState(null);
+    const { showAlert } = useAlert();
 
-    const handleAlert = useCallback((type, message) => {
-        setAlert({
-            variant: type === "success" ? "success" : "error",
-            title: type === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: type === "success" ? CheckCircle : XCircle,
-        });
-    }, []);
+    const handleAlert = useCallback(
+        (type, message) => {
+            showAlert(type, message);
+        },
+        [showAlert]
+    );
 
     const seatMaps = useSeatMaps({ onAlert: handleAlert });
     const {
@@ -71,21 +69,6 @@ function SeatMapEditorPage() {
 
     return (
         <div className="space-y-4">
-            {alert && (
-                <div className="fixed right-5 top-5 z-[60] w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             <div className="flex items-center gap-3">
                 <Button
                     variant="secondary"

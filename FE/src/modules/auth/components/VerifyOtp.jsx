@@ -1,6 +1,7 @@
 import { Link , useLocation, useNavigate} from "react-router-dom";
 import { useState } from "react";
 import { verifyOtp, resendOtp } from "../services/authService";
+import { Alert } from "../../../components/common/Arlet";
 
 function VerifyOtp() {
   const location = useLocation();
@@ -87,16 +88,16 @@ function VerifyOtp() {
 
         {/* Error */}
         {error && (
-          <p className="mb-4 text-sm text-red-500">
+          <Alert variant="error" className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
         {/* Success */}
         {success && (
-          <p className="mb-4 text-sm text-green-600">
+          <Alert variant="success" className="mb-4">
             {success}
-          </p>
+          </Alert>
         )}
 
         <button

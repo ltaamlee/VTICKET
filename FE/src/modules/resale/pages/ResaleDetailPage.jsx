@@ -11,6 +11,7 @@ import {
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import ConfirmModal from "../../../components/common/ConfirmModal";
+import { Alert } from "../../../components/common/Arlet";
 import {
     getResaleListing,
     purchaseResaleListing,
@@ -318,12 +319,9 @@ export default function ResaleDetailPage() {
                             </div>
 
                             {purchaseError && (
-                                <p
-                                    role="alert"
-                                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
-                                >
+                                <Alert variant="error" className="px-3 py-2 text-xs">
                                     {purchaseError}
-                                </p>
+                                </Alert>
                             )}
 
                             {isOwnListing ? (

@@ -12,10 +12,10 @@ const icons = {
 };
 
 const variants = {
-    view: "bg-blue-50 text-blue-600 hover:bg-blue-600",
+    view: "bg-[#eff6ff] text-[#2563eb] hover:bg-[#2563eb]",
     edit: "bg-emerald-50 text-emerald-600 hover:bg-emerald-600",
     delete: "bg-red-50 text-red-600 hover:bg-red-600",
-    copy: "bg-blue-50 text-blue-600 hover:bg-blue-600",
+    copy: "bg-[#eff6ff] text-[#2563eb] hover:bg-[#2563eb]",
     lock: "bg-amber-50 text-amber-600 hover:bg-amber-600",
     unlock: "bg-emerald-50 text-emerald-600 hover:bg-emerald-600",
     approve: "bg-emerald-50 text-emerald-600 hover:bg-emerald-600",

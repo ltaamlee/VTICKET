@@ -53,6 +53,12 @@ class AdminSystemController {
             value
         );
 
+        // Xóa cache phân trang khi cấu hình chung được cập nhật.
+        if (key === 'general') {
+            const { invalidatePageSizeCache } = require('../../../shared/pageSize');
+            invalidatePageSizeCache();
+        }
+
         // Cấu hình thông báo vừa thay đổi -> xóa cache để áp dụng ngay
         if (key === 'notification') {
             const { invalidateConfigCache } = require('../../../services/notification/notification.service');

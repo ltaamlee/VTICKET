@@ -9,6 +9,7 @@ import {
     changePassword,
 } from "../services/profileService";
 import Tabs from "../../../components/common/Tabs";
+import { Alert } from "../../../components/common/Arlet";
 import PersonalInfoTab from "../components/PersonalInfoTab";
 import SecurityTab from "../components/SecurityTab";
 import ChangePasswordModal from "../components/ChangePasswordModal";
@@ -269,15 +270,13 @@ function ProfilePage() {
 
             {/* Thông báo trạng thái */}
             {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
 
             {success && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
+                <Alert variant="success">
                     {success}
-                </div>
+                </Alert>
             )}
 
             {/* TAB 1: THÔNG TIN CÁ NHÂN */}

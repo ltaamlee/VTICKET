@@ -13,9 +13,10 @@ import OrganizerRequestDetailModal from "../organizerRequests/modals/OrganizerRe
 import OrganizerRequestApproveModal from "../organizerRequests/modals/OrganizerRequestApproveModal";
 import OrganizerRequestRejectModal from "../organizerRequests/modals/OrganizerRequestRejectModal";
 import Pagination from "../../../components/common/Pagination";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import ImagePreviewModal from "../../../components/common/ImagePreviewModal";
-import { Building2, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { Building2 } from "lucide-react";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 export default function OrganizerRequestsPage() {
     // Data states
@@ -31,7 +32,7 @@ export default function OrganizerRequestsPage() {
     // Filter & Pagination states
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
-    const [limit] = useState(10);
+    const limit = useDefaultPageSize();
     const [statusFilter, setStatusFilter] = useState("");
     const [keyword, setKeyword] = useState("");
     const [searchInput, setSearchInput] = useState("");
@@ -39,7 +40,7 @@ export default function OrganizerRequestsPage() {
     // Loading & Alert states
     const [loading, setLoading] = useState(true);
     const [statsLoading, setStatsLoading] = useState(true);
-    const [alert, setAlert] = useState(null);
+    const { showAlert } = useAlert();
 
     // Modal states
     const [selectedRequest, setSelectedRequest] = useState(null);
@@ -61,13 +62,8 @@ export default function OrganizerRequestsPage() {
     // Zoom image modal state
     const [zoomedImage, setZoomedImage] = useState(null);
 
-    const showAlert = (variant, title, message) => {
-        setAlert({
-            variant,
-            title,
-            message,
-            icon: variant === "success" ? CheckCircle2 : AlertCircle,
-        });
+    const showAlertLocal = (variant, title, message) => {
+        showAlert(variant, message, { title });
     };
 
     // Fetch stats
@@ -105,7 +101,7 @@ export default function OrganizerRequestsPage() {
             }
         } catch (err) {
             console.error("Fetch requests error:", err);
-            showAlert("error", "Lỗi tải dữ liệu", err.message || "Không thể tải danh sách đơn đăng ký");
+            showAlertLocal("error", "Lỗi tải dữ liệu", err.message || "Không thể tải danh sách đơn đăng ký");
         } finally {
             setLoading(false);
         }
@@ -141,7 +137,7 @@ export default function OrganizerRequestsPage() {
             const res = await getOrganizerRequestById(reqId);
             setSelectedRequest(res.data);
         } catch (err) {
-            showAlert("error", "Lỗi", err.message || "Không thể tải chi tiết đơn đăng ký");
+            showAlertLocal("error", "Lỗi", err.message || "Không thể tải chi tiết đơn đăng ký");
             setShowDetailModal(false);
         } finally {
             setDetailLoading(false);
@@ -160,7 +156,7 @@ export default function OrganizerRequestsPage() {
         setApproving(true);
         try {
             await approveOrganizerRequest(targetApproveReq.id);
-            showAlert(
+            showAlertLocal(
                 "success",
                 "Thành công",
                 `Đã phê duyệt đơn đăng ký của "${targetApproveReq.organizationName}". Tài khoản đã được nâng cấp lên Ban Tổ Chức!`
@@ -171,7 +167,7 @@ export default function OrganizerRequestsPage() {
             fetchStats();
             fetchRequests();
         } catch (err) {
-            showAlert("error", "Phê duyệt thất bại", err.message || "Đã xảy ra lỗi khi duyệt đơn");
+            showAlertLocal("error", "Phê duyệt thất bại", err.message || "Đã xảy ra lỗi khi duyệt đơn");
         } finally {
             setApproving(false);
         }
@@ -201,7 +197,7 @@ export default function OrganizerRequestsPage() {
         setRejectError("");
         try {
             await rejectOrganizerRequest(targetRejectReq.id, rejectReason.trim());
-            showAlert(
+            showAlertLocal(
                 "success",
                 "Đã từ chối đơn",
                 `Đã từ chối đơn đăng ký của "${targetRejectReq.organizationName}". Hệ thống đã gửi email giải thích lý do tới người nộp.`
@@ -230,18 +226,6 @@ export default function OrganizerRequestsPage() {
                     Kiểm tra thông tin pháp lý, hồ sơ định danh và phê duyệt tài khoản người dùng thành Ban Tổ Chức sự kiện
                 </p>
             </div>
-
-            {/* THÔNG BÁO ALERT */}
-            {alert && (
-                <Alert
-                    variant={alert.variant}
-                    title={alert.title}
-                    icon={alert.icon}
-                    onClose={() => setAlert(null)}
-                >
-                    {alert.message}
-                </Alert>
-            )}
 
             {/* 1. THẺ THỐNG KÊ */}
             <OrganizerRequestStats stats={stats} loading={statsLoading} />

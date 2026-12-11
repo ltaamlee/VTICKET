@@ -20,8 +20,7 @@ import StatCard from "../../../components/common/stats/StatCard";
 import Pagination from "../../../components/common/Pagination";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
 import { getDashboardData } from "../services/dashboardService";
-
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const currency = new Intl.NumberFormat("vi-VN", {
     style: "currency",
@@ -49,6 +48,7 @@ const eventStatusLabels = {
 };
 
 function AdminDashboardPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [dateRange, setDateRange] = useState(() => getDefaultDateRange(7));
     const [dashboard, setDashboard] = useState(null);
     const [page, setPage] = useState(1);
@@ -80,7 +80,7 @@ function AdminDashboardPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, dateRange]);
+    }, [page, dateRange, PAGE_SIZE]);
 
     if (loading && !dashboard) {
         return (
@@ -115,11 +115,8 @@ function AdminDashboardPage() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900">
-                        Dashboard quản trị
+                        Tổng quan
                     </h1>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Tổng quan hoạt động và tình hình giao dịch của VTICKET.
-                    </p>
                 </div>
                 <DateRangeFilter
                     value={dateRange}

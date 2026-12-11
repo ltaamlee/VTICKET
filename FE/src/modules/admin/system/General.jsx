@@ -1,5 +1,4 @@
-
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
     RotateCcw,
     Image,
@@ -8,8 +7,6 @@ import {
     LoaderCircle,
     List,
     Upload,
-    UserRound,
-    CheckCircle,
     Sun,
     Moon,
     Monitor,
@@ -17,20 +14,21 @@ import {
 } from "lucide-react";
 
 import Button from "../../../components/common/button/Button";
-
-import {
-    getSettings,
-    updateSettings,
-} from "../services/systemService";
+import { Alert } from "../../../components/common/Arlet";
+import { getSettings, updateSettings } from "../services/systemService";
 import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
 import { apiRequest } from "../../../services/api";
+import {
+    buildBrandPalette,
+    DEFAULT_BRAND_COLOR,
+} from "../../../utils/brandColor";
 
 const initialForm = {
     title: "VTicket",
     logoUrl: "",
     supportEmail: "",
     theme: "light",
-    primaryColor: "#2563EB",
+    primaryColor: DEFAULT_BRAND_COLOR,
     defaultPageSize: 10,
 };
 
@@ -41,13 +39,13 @@ const themes = [
     {
         value: "light",
         label: "Sáng",
-        description: "Giao diện nền sáng.",
+        description: "Nền sáng, chữ tối rõ ràng.",
         icon: Sun,
     },
     {
         value: "dark",
         label: "Tối",
-        description: "Giao diện nền tối.",
+        description: "Nền tối, dịu mắt ban đêm.",
         icon: Moon,
     },
     {
@@ -58,6 +56,150 @@ const themes = [
     },
 ];
 
+/**
+ * Khung xem truoc mot trang web mau.
+ * `palette` la bang mau thuong hieu (50 -> 950) da duoc he thong ap dung.
+ */
+function PreviewFrame({ theme, palette, form }) {
+    const isDark = theme === "dark";
+
+    const surface = isDark ? "#111827" : "#ffffff";
+    const surfaceMuted = isDark ? "#1e293b" : "#f8fafc";
+    const border = isDark ? "#263041" : "#e2e8f0";
+    const text = isDark ? "#f1f5f9" : "#0f172a";
+    const textMuted = isDark ? "#94a3b8" : "#64748b";
+
+    const brandText = isDark ? palette["300"] : palette["600"];
+    const brandBg = isDark ? palette["600"] : palette["600"];
+
+    return (
+        <div
+            className="overflow-hidden rounded-xl border"
+            style={{
+                backgroundColor: surface,
+                borderColor: border,
+            }}
+        >
+            {/* Thanh trinh duyet gia lap */}
+            <div
+                className="flex items-center gap-2 border-b px-3 py-2"
+                style={{
+                    backgroundColor: surfaceMuted,
+                    borderColor: border,
+                }}
+            >
+                <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+
+                <div
+                    className="ml-2 flex-1 truncate rounded-md px-2.5 py-0.5 text-[11px]"
+                    style={{
+                        backgroundColor: surface,
+                        borderColor: border,
+                        color: textMuted,
+                    }}
+                >
+                    https://vticket.vn
+                </div>
+            </div>
+
+            {/* Header gia lap */}
+            <div
+                className="flex items-center justify-between border-b px-4 py-3"
+                style={{
+                    backgroundColor: isDark ? "#0b1120" : palette["50"],
+                    borderColor: border,
+                }}
+            >
+                <div className="flex min-w-0 items-center gap-2">
+                    {form.logoUrl ? (
+                        <img
+                            src={form.logoUrl}
+                            alt="Logo website"
+                            className="h-8 w-auto max-w-[120px] object-contain"
+                        />
+                    ) : (
+                        <div
+                            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"
+                            style={{ backgroundColor: brandBg }}
+                        >
+                            {(form.title || "V").charAt(0).toUpperCase()}
+                        </div>
+                    )}
+
+                    <span
+                        className="truncate text-base font-black tracking-tight"
+                        style={{ color: brandText }}
+                    >
+                        {form.title || "VTICKET"}
+                    </span>
+                </div>
+
+                <div className="flex items-center gap-2">
+                    <span
+                        className="hidden h-2.5 w-16 rounded-full sm:inline-block"
+                        style={{ backgroundColor: border }}
+                    />
+
+                    <span
+                        className="rounded-md px-2.5 py-1 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: brandBg }}
+                    >
+                        Đăng nhập
+                    </span>
+                </div>
+            </div>
+
+            {/* Noi dung gia lap */}
+            <div className="space-y-3 px-4 py-4">
+                <div className="space-y-1.5">
+                    <div
+                        className="h-3 w-1/2 rounded"
+                        style={{ backgroundColor: border }}
+                    />
+                    <div
+                        className="h-2.5 w-3/4 rounded"
+                        style={{ backgroundColor: surfaceMuted }}
+                    />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                    {[0, 1, 2].map((index) => (
+                        <div
+                            key={index}
+                            className="h-12 rounded-lg border"
+                            style={{
+                                backgroundColor: surfaceMuted,
+                                borderColor: border,
+                            }}
+                        />
+                    ))}
+                </div>
+
+                <div className="flex gap-2">
+                    <span
+                        className="rounded-md px-3 py-1.5 text-[10px] font-semibold text-white"
+                        style={{ backgroundColor: brandBg }}
+                    >
+                        Mua vé
+                    </span>
+
+                    <span
+                        className="rounded-md border px-3 py-1.5 text-[10px] font-semibold"
+                        style={{
+                            borderColor: border,
+                            color: textMuted,
+                        }}
+                    >
+                        Chi tiết
+                    </span>
+                </div>
+            </div>
+        </div>
+    );
+}
+
 function General({ onAlert }) {
     const { updateLocalSettings } = useSystemSettings();
     const [form, setForm] = useState(initialForm);
@@ -67,7 +209,13 @@ function General({ onAlert }) {
 
     const logoInputRef = useRef(null);
 
-    // Tải cấu hình hệ thống
+    // Bang mau thuong hieu dung cho xem truoc
+    const palette = useMemo(
+        () => buildBrandPalette(form.primaryColor || DEFAULT_BRAND_COLOR).palette,
+        [form.primaryColor]
+    );
+
+    // Tai cau hinh he thong
     const loadSettings = async () => {
         try {
             setLoading(true);
@@ -102,7 +250,7 @@ function General({ onAlert }) {
         loadSettings();
     }, []);
 
-    // Tải logo từ máy tính lên Cloudinary qua route dùng chung
+    // Tai logo tu may tinh len Cloudinary qua route dung chung
     const handleLogoUpload = async (e) => {
         const file = e.target.files?.[0];
 
@@ -154,7 +302,7 @@ function General({ onAlert }) {
         }
     };
 
-    // Đặt lại logo
+    // Dat lai logo
     const handleResetLogo = () => {
         setForm((prev) => ({
             ...prev,
@@ -168,7 +316,7 @@ function General({ onAlert }) {
         setError("");
     };
 
-    // Thay đổi dữ liệu
+    // Thay doi du lieu
     const handleChange = (e) => {
         const { name, value } = e.target;
 
@@ -180,7 +328,7 @@ function General({ onAlert }) {
         setError("");
     };
 
-    // Lưu cấu hình
+    // Luu cau hinh
     const handleSave = async (e) => {
         e.preventDefault();
         setError("");
@@ -256,9 +404,7 @@ function General({ onAlert }) {
 
             onAlert?.({
                 variant: "success",
-                title: "Thành công",
                 message: "Cập nhật cấu hình chung thành công.",
-                icon: CheckCircle,
             });
         } catch (err) {
             setError(err.message || "Không thể lưu cấu hình.");
@@ -279,14 +425,11 @@ function General({ onAlert }) {
     return (
         <div className="space-y-6">
             {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
 
             <form onSubmit={handleSave} className="space-y-6">
-
-                {/* THÔNG TIN WEBSITE */}
+                {/* THONG TIN WEBSITE */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="text-lg font-semibold text-gray-800">
@@ -299,8 +442,7 @@ function General({ onAlert }) {
                     </div>
 
                     <div className="grid gap-8 md:grid-cols-2">
-
-                        {/* Cột trái: Tên website + Upload Logo */}
+                        {/* Cot trai: Ten website + Upload Logo */}
                         <div className="space-y-6">
                             <div>
                                 <label className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700">
@@ -355,7 +497,7 @@ function General({ onAlert }) {
                                         onClick={() =>
                                             logoInputRef.current?.click()
                                         }
-                                        className="inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-sky-600"
+                                        className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700"
                                     >
                                         <Upload size={16} />
                                         Tải ảnh lên
@@ -377,7 +519,7 @@ function General({ onAlert }) {
                             </div>
                         </div>
 
-                        {/* Xem trước hiển thị */}
+                        {/* Xem truoc hien thi */}
                         <div>
                             <label className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700">
                                 <Monitor size={16} />
@@ -385,91 +527,19 @@ function General({ onAlert }) {
                             </label>
 
                             <div className="flex flex-col justify-center rounded-xl border border-gray-200 px-5 py-6">
-                                {/* Khung giả lập trình duyệt / Header website */}
                                 <div className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 shadow-sm">
-                                    {/* Thanh trình duyệt giả lập */}
-                                    <div className="flex items-center gap-2 border-b border-gray-200 bg-gray-100 px-3 py-2">
-                                        <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                                        <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
-                                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-                                        <div className="ml-2 flex-1 truncate rounded-md bg-white px-2.5 py-0.5 text-[11px] text-gray-400">
-                                            https://vticket.vn
-                                        </div>
-                                    </div>
-
-                                    {/* Header giả lập */}
-                                    <div
-                                        className={`flex items-center justify-between px-4 py-3 border-b ${form.theme === "dark"
-                                                ? "border-slate-700 bg-slate-900 text-white"
-                                                : "border-blue-100 bg-blue-50/90 text-gray-900"
-                                            }`}
-                                    >
-                                        <div className="flex items-center gap-2 min-w-0">
-                                            {form.logoUrl ? (
-                                                <img
-                                                    src={form.logoUrl}
-                                                    alt="Logo website"
-                                                    className="h-8 w-auto max-w-[120px] object-contain"
-                                                />
-                                            ) : (
-                                                <div
-                                                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-sm font-bold text-white"
-                                                    style={{
-                                                        backgroundColor:
-                                                            form.primaryColor || "#2563EB",
-                                                    }}
-                                                >
-                                                    {(form.title || "V")
-                                                        .charAt(0)
-                                                        .toUpperCase()}
-                                                </div>
-                                            )}
-                                            <span
-                                                className="truncate text-base font-black tracking-tight"
-                                                style={{
-                                                    color:
-                                                        form.primaryColor || "#2563EB",
-                                                }}
-                                            >
-                                                {form.title || "VTICKET"}
-                                            </span>
-                                        </div>
-
-                                        <div className="flex items-center gap-2">
-                                            <span className="hidden sm:inline-block h-2.5 w-16 rounded-full bg-gray-300/60" />
-                                            <span
-                                                className="rounded-md px-2.5 py-1 text-[10px] font-semibold text-white"
-                                                style={{
-                                                    backgroundColor:
-                                                        form.primaryColor || "#2563EB",
-                                                }}
-                                            >
-                                                Đăng nhập
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    {/* Nội dung trang giả lập */}
-                                    <div
-                                        className={`space-y-2.5 px-4 py-4 ${form.theme === "dark"
-                                                ? "bg-slate-950"
-                                                : "bg-white"
-                                            }`}
-                                    >
-                                        <div className="h-3 w-1/3 rounded bg-gray-300/50" />
-                                        <div className="grid grid-cols-3 gap-2">
-                                            <div className="h-10 rounded-lg bg-gray-200/60" />
-                                            <div className="h-10 rounded-lg bg-gray-200/60" />
-                                            <div className="h-10 rounded-lg bg-gray-200/60" />
-                                        </div>
-                                    </div>
+                                    <PreviewFrame
+                                        theme="light"
+                                        palette={palette}
+                                        form={form}
+                                    />
                                 </div>
                             </div>
                         </div>
                     </div>
                 </section>
 
-                {/* THÔNG TIN LIÊN HỆ */}
+                {/* THONG TIN LIEN HE */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="text-lg font-semibold text-gray-800">
@@ -498,7 +568,7 @@ function General({ onAlert }) {
                     </div>
                 </section>
 
-                {/* GIAO DIỆN WEBSITE */}
+                {/* GIAO DIEN WEBSITE */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
@@ -508,11 +578,13 @@ function General({ onAlert }) {
 
                         <p className="mt-1 text-sm text-gray-500">
                             Tùy chỉnh chủ đề và màu sắc nhận diện của VTICKET.
+                            Màu chủ đạo được áp dụng cho toàn bộ nút, liên kết và
+                            điểm nhấn trên hệ thống.
                         </p>
                     </div>
 
-                    {/* Chế độ giao diện */}
-                    <div className="mb-6">
+                    {/* Che do giao dien */}
+                    <div className="mb-8">
                         <label className="mb-3 block text-sm font-medium text-gray-700">
                             Chế độ giao diện
                         </label>
@@ -561,23 +633,32 @@ function General({ onAlert }) {
                         </div>
                     </div>
 
-                    {/* Màu chủ đạo */}
-                    <div className="max-w-xl">
-                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                    {/* Mau chu dao */}
+                    <div className="mb-8">
+                        <label className="mb-3 block text-sm font-medium text-gray-700">
                             Màu chủ đạo
                         </label>
 
-                        <div className="flex items-center gap-3">
+                        <div className="flex flex-wrap items-center gap-3">
                             <input
                                 type="color"
                                 value={form.primaryColor}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                    const nextColor = e.target.value;
+
                                     setForm((prev) => ({
                                         ...prev,
-                                        primaryColor: e.target.value,
-                                    }))
-                                }
-                                className="h-11 w-14 cursor-pointer rounded-lg border border-gray-300 p-1"
+                                        primaryColor: nextColor,
+                                    }));
+
+                                    // Ap dung ngay vao tai lieu de nguoi dung
+                                    // thay mau xem truoc duoc ngay.
+                                    updateLocalSettings({
+                                        primaryColor: nextColor,
+                                    });
+                                }}
+                                className="h-10 w-16 cursor-pointer rounded-lg border border-gray-300 bg-white p-1"
+                                aria-label="Chọn màu chủ đạo"
                             />
 
                             <input
@@ -585,19 +666,47 @@ function General({ onAlert }) {
                                 name="primaryColor"
                                 value={form.primaryColor}
                                 onChange={handleChange}
-                                maxLength={7}
                                 placeholder="#2563EB"
-                                className={inputClass}
+                                maxLength={7}
+                                className={`${inputClass} max-w-[160px] font-mono`}
                             />
                         </div>
+                    </div>
 
-                        <p className="mt-2 text-xs text-gray-500">
-                            Chọn màu hoặc nhập mã HEX, ví dụ #2563EB.
-                        </p>
+                    {/* Xem truoc sang / toi */}
+                    <div>
+
+                        <div className="grid gap-5 md:grid-cols-2">
+                            <div>
+                                <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                                    <Sun size={13} />
+                                    Chế độ sáng
+                                </p>
+
+                                <PreviewFrame
+                                    theme="light"
+                                    palette={palette}
+                                    form={form}
+                                />
+                            </div>
+
+                            <div>
+                                <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                                    <Moon size={13} />
+                                    Chế độ tối
+                                </p>
+
+                                <PreviewFrame
+                                    theme="dark"
+                                    palette={palette}
+                                    form={form}
+                                />
+                            </div>
+                        </div>
                     </div>
                 </section>
 
-                {/* PHÂN TRANG */}
+                {/* PHAN TRANG */}
                 <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                     <div className="mb-6 border-b border-gray-100 pb-4">
                         <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-800">
@@ -629,7 +738,7 @@ function General({ onAlert }) {
                     </div>
                 </section>
 
-                {/* NÚT THAO TÁC */}
+                {/* NUT THAO TAC */}
                 <div className="flex justify-end gap-3">
                     <Button
                         type="button"

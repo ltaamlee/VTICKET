@@ -9,6 +9,7 @@ import {
 } from "react";
 import { io } from "socket.io-client";
 import { useAuth } from "./AuthContext";
+import { useDefaultPageSize } from "../hooks/useDefaultPageSize";
 import {
     getNotifications,
     getUnreadCount,
@@ -44,6 +45,7 @@ const SOCKET_URL = (() => {
 })();
 
 export function NotificationProvider({ children }) {
+    const defaultPageSize = useDefaultPageSize();
     const { token, isAuthenticated } = useAuth();
     const [notifications, setNotifications] = useState([]);
     const [unreadCount, setUnreadCount] = useState(0);
@@ -63,7 +65,7 @@ export function NotificationProvider({ children }) {
      * Lấy danh sách thông báo + số chưa đọc.
      */
     const fetchNotifications = useCallback(
-        async ({ page = 1, pageSize = 20 } = {}) => {
+        async ({ page = 1, pageSize = defaultPageSize } = {}) => {
             if (!token) return;
 
             try {
@@ -79,7 +81,7 @@ export function NotificationProvider({ children }) {
                 setLoading(false);
             }
         },
-        [token]
+        [token, defaultPageSize]
     );
 
     /**

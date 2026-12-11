@@ -1,4 +1,3 @@
-
 function SearchInput({
     value,
     onChange,

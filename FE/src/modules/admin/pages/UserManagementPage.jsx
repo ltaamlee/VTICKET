@@ -6,10 +6,11 @@ import UserToolbar from "../users/components/UserToolbar";
 import UserTable from "../users/components/UserTable";
 import Pagination from "../../../components/common/Pagination";
 
-import { Alert } from "../../../components/common/Arlet";
-import { CheckCircle, XCircle } from "lucide-react";
+import { useAlert } from "../../../contexts/AlertContext";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function UserPage() {
+    const pageSize = useDefaultPageSize();
     const [keyword, setKeyword] = useState("");
     const [role, setRole] = useState("");
     const [users, setUsers] = useState([]);
@@ -21,7 +22,7 @@ function UserPage() {
     const [error, setError] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
 
-    const [alert, setAlert] = useState(null);
+    const { showAlert: showGlobalAlert } = useAlert();
 
     const handleRefresh = () => setRefreshKey((prev) => prev + 1);
 
@@ -52,12 +53,7 @@ function UserPage() {
     };
 
     const handleAlert = (type, message) => {
-        setAlert({
-            variant: type === "success" ? "success" : "error",
-            title: type === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: type === "success" ? CheckCircle : XCircle,
-        });
+        showGlobalAlert(type, message);
     };
 
     useEffect(() => {
@@ -104,26 +100,10 @@ function UserPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, role, refreshKey]);
+    }, [page, keyword, role, refreshKey, pageSize]);
 
     return (
         <div className="space-y-6">
-
-            {alert && (
-                <div className="fixed right-5 top-5 z-9999 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">
                     Quản lý người dùng
@@ -152,7 +132,7 @@ function UserPage() {
                     users={users}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onRefresh={handleRefresh}
                     onAlert={handleAlert}
                 />
