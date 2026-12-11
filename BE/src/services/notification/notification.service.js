@@ -16,6 +16,7 @@
 
 const prisma = require("../../config/prisma");
 const { ObjectId } = require("mongodb");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 const NOTIFICATION_SETTING_KEY = "notification";
 
@@ -333,9 +334,9 @@ async function countUnread(userId) {
 /**
  * Lấy danh sách thông báo (có phân trang + lọc trạng thái đọc).
  */
-async function list(userId, { page = 1, pageSize = 20, status } = {}) {
+async function list(userId, { page = 1, pageSize, status } = {}) {
     const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-    const size = Math.min(50, Math.max(1, Math.floor(Number(pageSize) || 20)));
+    const size = await resolvePageSize(pageSize);
     const skip = (currentPage - 1) * size;
 
     const where = { userId, channel: "IN_APP" };

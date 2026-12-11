@@ -2,6 +2,7 @@ import { useState } from "react";
 import { login } from "../services/authService";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
+import { Alert } from "../../../components/common/Arlet";
 import GoogleLoginButton from "./GoogleLogin";
 
 function LoginForm() {
@@ -110,9 +111,9 @@ function LoginForm() {
 
 			{/* Error */}
 			{error && (
-				<p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+				<Alert variant="error">
 					{error}
-				</p>
+				</Alert>
 			)}
 
 			{/* Button */}

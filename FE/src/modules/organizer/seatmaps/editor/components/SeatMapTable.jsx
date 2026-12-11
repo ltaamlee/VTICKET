@@ -4,7 +4,7 @@ import { Armchair, Grid3x3 } from "lucide-react";
 import IconButton from "../../../../../components/common/button/IconButton";
 import Pagination from "../../../../../components/common/Pagination";
 
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../../../hooks/useDefaultPageSize";
 
 function SeatMapTable({
     seatMaps = [],
@@ -13,6 +13,7 @@ function SeatMapTable({
     onDuplicate,
     onDelete,
 }) {
+    const PAGE_SIZE = useDefaultPageSize();
     const [page, setPage] = useState(1);
     const totalPages = Math.max(1, Math.ceil(seatMaps.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);

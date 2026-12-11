@@ -1,4 +1,5 @@
 import { SearchX, RotateCcw, Ticket } from "lucide-react";
+import { Alert } from "../../../components/common/Arlet";
 import ResaleCard from "./ResaleCard";
 
 /**
@@ -31,12 +32,7 @@ export default function ResaleList({
 
     if (error) {
         return (
-            <div
-                role="alert"
-                className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm font-medium text-rose-700"
-            >
-                {error}
-            </div>
+            <Alert variant="error">{error}</Alert>
         );
     }
 

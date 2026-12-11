@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const prisma = require("../../config/prisma");
+const { resolvePageSize } = require("../../shared/pageSize");
 const { getRedisClient } = require("../../config/redis");
 const { BadRequestException, ConflictException, NotFoundException } = require("../../exceptions");
 const { pickSeats } = require("../../utils/seatPicker");
@@ -614,11 +615,11 @@ async function getOrder({ userId, orderId, sync = false }) {
 
 async function listOrders({ userId, page = "1" }) {
     if (!/^[1-9]\d*$/.test(String(page)) || !Number.isSafeInteger(Number(page)) ||
-        Number(page) > Math.floor(Number.MAX_SAFE_INTEGER / 20)) {
+        Number(page) > Math.floor(Number.MAX_SAFE_INTEGER / 100)) {
         throw new BadRequestException("Trang không hợp lệ");
     }
     const currentPage = Number(page);
-    const pageSize = 20;
+    const pageSize = await resolvePageSize();
     const [orders, total] = await Promise.all([
         prisma.order.findMany({
             where: { userId, status: { in: ["PAID", "REFUNDED"] } },

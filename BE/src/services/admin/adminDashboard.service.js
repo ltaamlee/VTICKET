@@ -1,16 +1,14 @@
 const prisma = require("../../config/prisma");
 const { parseDateRange, toVnDateString } = require("../../utils/dateRange");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 class AdminDashboardService {
     /**
      * Get overview statistics for admin dashboard
      */
-    getOverview = async ({ page = 1, pageSize = 10, startDate, endDate } = {}) => {
+    getOverview = async ({ page = 1, pageSize, startDate, endDate } = {}) => {
         const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-        const currentPageSize = Math.min(
-            100,
-            Math.max(1, Math.floor(Number(pageSize) || 10))
-        );
+        const currentPageSize = await resolvePageSize(pageSize);
         const range = parseDateRange(startDate, endDate, 7);
 
         const [

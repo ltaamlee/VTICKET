@@ -9,8 +9,11 @@ import {
     updateForumPostStatus,
 } from "../services/forumService";
 
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+
 export function useAdminForumModeration() {
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const pageSize = useDefaultPageSize();
+    const { notify } = useForumNotice();
 
     const [activeTab, setActiveTab] = useState("posts");
     const [page, setPage] = useState(1);
@@ -76,7 +79,7 @@ export function useAdminForumModeration() {
         if (activeTab === "comments") {
             return getForumComments({
                 page,
-                limit: 15,
+                limit: pageSize,
                 keyword,
                 status,
                 postId: postIdFilter?.id || "",
@@ -85,12 +88,12 @@ export function useAdminForumModeration() {
 
         return getForumPosts({
             page,
-            limit: 10,
+            limit: pageSize,
             keyword,
             status,
             eventId,
         });
-    }, [activeTab, page, keyword, status, eventId, postIdFilter]);
+    }, [activeTab, page, keyword, status, eventId, postIdFilter, pageSize]);
 
     const applyListResponse = useCallback(
         (data) => {
@@ -300,8 +303,6 @@ export function useAdminForumModeration() {
         loading,
         error,
         refreshList,
-        notice,
-        dismissNotice,
         detailPostId,
         detailPost,
         detailLoading,

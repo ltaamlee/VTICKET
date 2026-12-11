@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
+import { Alert } from "../../../components/common/Arlet";
 import { getOrder } from "../services/orderService";
 
 export default function OrderSuccessPage() {
@@ -35,14 +36,14 @@ export default function OrderSuccessPage() {
                     </div>
                 )}
                 {error && (
-                    <div role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
+                    <Alert variant="error">
                         {error}
-                    </div>
+                    </Alert>
                 )}
                 {location.state?.storageError && (
-                    <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+                    <Alert variant="warning" className="mt-4">
                         {location.state.storageError}
-                    </div>
+                    </Alert>
                 )}
                 {order && order.status !== "PAID" && (
                     <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">

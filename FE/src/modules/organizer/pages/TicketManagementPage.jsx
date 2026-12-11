@@ -11,6 +11,7 @@ import {
 import IconButton from "../../../components/common/button/IconButton";
 import Pagination from "../../../components/common/Pagination";
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEvents } from "../services/eventService";
 import {
     getEventTickets,
@@ -304,28 +305,25 @@ function TicketManagementPage() {
 
             {eventId && (
                 <>
-                    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <StatsGrid columns={4}>
                         <StatCard
                             label="Tổng sức chứa"
                             value={stats?.total ?? 0}
                             icon={Ticket}
-                            bg="bg-white"
-                            iconBg="bg-navy-600"
+                            iconBg="bg-blue-600"
                             loading={loading}
                         />
                         <StatCard
                             label="Còn có thể bán"
                             value={stats?.available ?? 0}
                             icon={Ticket}
-                            bg="bg-white"
-                            iconBg="bg-blue-600"
+                            iconBg="bg-sky-500"
                             loading={loading}
                         />
                         <StatCard
                             label="Đã bán"
                             value={stats?.sold ?? 0}
                             icon={Check}
-                            bg="bg-white"
                             iconBg="bg-emerald-600"
                             loading={loading}
                         />
@@ -333,11 +331,10 @@ function TicketManagementPage() {
                             label="Đã check-in"
                             value={stats?.checkedIn ?? 0}
                             icon={Check}
-                            bg="bg-indigo-50"
                             iconBg="bg-indigo-500"
                             loading={loading}
                         />
-                    </section>
+                    </StatsGrid>
 
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">

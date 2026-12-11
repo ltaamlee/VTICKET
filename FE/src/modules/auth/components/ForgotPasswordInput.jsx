@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { forgotPassword, resetPassword } from "../services/authService";
-import { Mail, Lock, Eye, EyeOff, KeyRound, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, KeyRound, ArrowLeft } from "lucide-react";
+import { Alert } from "../../../components/common/Arlet";
 
 function ForgotPasswordInput() {
   const navigate = useNavigate();
@@ -150,17 +151,16 @@ function ForgotPasswordInput() {
     <div>
       {/* Thông báo lỗi */}
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-200">
+        <Alert variant="error" className="mb-4">
           {error}
-        </div>
+        </Alert>
       )}
 
       {/* Thông báo thành công */}
       {success && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700 border border-green-200">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-          <span>{success}</span>
-        </div>
+        <Alert variant="success" className="mb-4">
+          {success}
+        </Alert>
       )}
 
       {step === 1 ? (

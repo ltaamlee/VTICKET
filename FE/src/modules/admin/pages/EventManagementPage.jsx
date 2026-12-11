@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { XCircle } from "lucide-react";
 
+import { useAlert } from "../../../contexts/AlertContext";
+
 import {
     getEventStats,
     getEvents,
@@ -20,6 +22,7 @@ import FormPanel, {
     FORM_PANEL_LABEL_CLASS,
 } from "../../../components/common/form/FormPanel";
 import Pagination from "../../../components/common/Pagination";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const confirmConfig = {
     approve: {
@@ -54,6 +57,7 @@ const confirmConfig = {
 };
 
 function AdminEventPage() {
+    const pageSize = useDefaultPageSize();
     const [stats, setStats] = useState({});
     const [events, setEvents] = useState([]);
 
@@ -72,6 +76,7 @@ function AdminEventPage() {
     const [processing, setProcessing] = useState(false);
 
     const [refreshKey, setRefreshKey] = useState(0);
+    const { showAlert } = useAlert();
 
     // Load statistics
     const loadStats = useCallback(async () => {
@@ -155,7 +160,7 @@ function AdminEventPage() {
         if (!selectedEvent || processing) return;
 
         if (modalType === "reject" && !rejectReason.trim()) {
-            alert("Vui lòng nhập lý do từ chối");
+            showAlert("error", "Vui lòng nhập lý do từ chối");
             return;
         }
 
@@ -167,22 +172,27 @@ function AdminEventPage() {
             switch (modalType) {
                 case "approve":
                     await approveEvent(eventId);
+                    showAlert("success", "Đã duyệt sự kiện thành công.");
                     break;
 
                 case "reject":
                     await rejectEvent(eventId, rejectReason.trim());
+                    showAlert("success", "Đã từ chối sự kiện thành công.");
                     break;
 
                 case "suspend":
                     await suspendEvent(eventId);
+                    showAlert("success", "Đã khóa sự kiện thành công.");
                     break;
 
                 case "restore":
                     await restoreEvent(eventId);
+                    showAlert("success", "Đã mở khóa sự kiện thành công.");
                     break;
 
                 case "cancel":
                     await cancelEvent(eventId);
+                    showAlert("success", "Đã hủy sự kiện thành công.");
                     break;
 
                 default:
@@ -195,7 +205,7 @@ function AdminEventPage() {
 
             refreshData();
         } catch (error) {
-            alert(error.message || "Thao tác thất bại");
+            showAlert("error", error.message || "Thao tác thất bại");
         } finally {
             setProcessing(false);
         }
@@ -232,7 +242,7 @@ function AdminEventPage() {
                     events={events}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onApprove={(event) => openModal("approve", event)}
                     onReject={(event) => openModal("reject", event)}
                     onSuspend={(event) => openModal("suspend", event)}

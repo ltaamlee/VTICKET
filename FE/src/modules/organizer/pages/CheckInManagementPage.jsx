@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
+import { Alert } from "../../../components/common/Arlet";
 import StatCard from "../../../components/common/stats/StatCard";
 import { getEvents } from "../services/eventService";
 import {
@@ -24,7 +25,7 @@ import {
     getEventTicketStats,
 } from "../services/ticketService";
 
-const PAGE_SIZE = 20;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const CHECKIN_FILTERS = [
     { value: "", label: "Tất cả vé" },
@@ -42,6 +43,7 @@ function formatDateTime(value) {
 }
 
 function CheckInManagementPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [events, setEvents] = useState([]);
     const [eventId, setEventId] = useState("");
     const [eventsLoading, setEventsLoading] = useState(true);
@@ -168,7 +170,7 @@ function CheckInManagementPage() {
             totalPages: ticketResponse.data?.pagination?.totalPages || 1,
             stats: statsResponse.data,
         };
-    }, [eventId, page, keyword, status, sessionId, sessions.length]);
+    }, [eventId, page, keyword, status, sessionId, sessions.length, PAGE_SIZE]);
 
     useEffect(() => {
         if (!eventId || sessionsLoading) return;
@@ -553,28 +555,17 @@ function CheckInManagementPage() {
                         )}
 
                         {scanResult && (
-                            <div
-                                role="alert"
-                                className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
-                                    scanResult.ok
-                                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                        : "border-rose-200 bg-rose-50 text-rose-700"
-                                }`}
+                            <Alert
+                                variant={scanResult.ok ? "success" : "error"}
+                                className="mt-4"
                             >
-                                {scanResult.ok ? (
-                                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                                ) : (
-                                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                                <p className="font-semibold">{scanResult.message}</p>
+                                {scanResult.ticket?.checkInAt && (
+                                    <p className="mt-0.5 text-xs">
+                                        Thời gian check-in: {formatDateTime(scanResult.ticket.checkInAt)}
+                                    </p>
                                 )}
-                                <div>
-                                    <p className="font-semibold">{scanResult.message}</p>
-                                    {scanResult.ticket?.checkInAt && (
-                                        <p className="mt-0.5 text-xs">
-                                            Thời gian check-in: {formatDateTime(scanResult.ticket.checkInAt)}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
+                            </Alert>
                         )}
                     </section>
 

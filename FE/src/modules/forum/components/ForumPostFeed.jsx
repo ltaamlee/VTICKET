@@ -4,7 +4,6 @@ import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Pagination from "../../../components/common/Pagination";
 import { useForumPosts } from "../hooks/useForumPosts";
-import ForumNotice from "./ForumNotice";
 import PostCard from "./PostCard";
 import PostFormModal from "./PostFormModal";
 
@@ -33,9 +32,7 @@ function ForumPostFeed({
         pagination,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reactingPostId,
         deletingPost,
         setDeletingPost,
@@ -88,8 +85,6 @@ function ForumPostFeed({
 
     return (
         <div className="space-y-4">
-            <ForumNotice notice={notice} onDismiss={dismissNotice} />
-
             {loading ? (
                 <div className="space-y-4">
                     {Array.from({ length: skeletonCount }).map((_, idx) => (

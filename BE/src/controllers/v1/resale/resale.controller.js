@@ -158,6 +158,8 @@ class ResaleController {
         const result = await this.resaleService.getPurchaseOrder({
             userId: req.user.id,
             orderId: req.params.orderId,
+            // Đối soát với SePay khi người dùng vừa quay lại từ cổng thanh toán.
+            sync: req.query.sync === "1" || req.query.sync === "true",
         });
 
         return sendResponse(
