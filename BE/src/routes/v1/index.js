@@ -11,6 +11,7 @@ const categoryRoutes = require('./category.route');
 const forumRoutes = require('./forum.route');
 const orderRoutes = require('./order.route');
 const paymentRoutes = require('./payment.route');
+const chatbotRoutes = require('./chatbot.route');
 const settingRoutes = require('./setting.route');
 const resaleRoutes = require('./resale.route');
 const notificationRoutes = require('./notification.route');
@@ -26,6 +27,7 @@ router.use('/categories', categoryRoutes);
 router.use('/forum', forumRoutes);
 router.use('/orders', orderRoutes);
 router.use('/payments', paymentRoutes);
+router.use('/chatbot', chatbotRoutes);
 router.use('/resales', resaleRoutes);
 router.use('/notifications', notificationRoutes);
 
