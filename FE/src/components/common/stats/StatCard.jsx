@@ -2,45 +2,55 @@ export default function StatCard({
     label,
     value,
     icon: Icon,
-    bg = "bg-sky-50",
-    iconBg = "bg-sky-500",
+    bg = "bg-white",
+    iconBg = "bg-navy-600",
+    iconColor = "text-white",
     loading = false,
     formatValue,
     detail,
+    className = "",
 }) {
+    const displayValue = loading
+        ? "..."
+        : formatValue
+          ? formatValue(value ?? 0)
+          : (value ?? 0).toLocaleString("vi-VN");
+
     return (
         <div
-            className={`relative flex items-center justify-between overflow-hidden rounded-2xl ${bg} p-5 transition-all duration-200 hover:-translate-y-1 hover:shadow-md`}
+            className={`relative flex min-h-[108px] w-full flex-col justify-between overflow-hidden rounded-xl p-3 shadow-[0_2px_5px_rgba(0,0,0,0.10)] ${bg} ${className}`}
         >
-            {/* Nội dung thống kê */}
-            <div className="relative z-10 min-w-0">
-                <p className="truncate text-sm font-medium text-gray-600">
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 line-clamp-2 font-nav text-[13px] font-semibold leading-tight text-navy-600">
                     {label}
                 </p>
 
-                <p className="mt-3 text-3xl font-bold tracking-tight text-gray-900">
-                    {loading
-                        ? "..."
-                        : formatValue
-                            ? formatValue(value ?? 0)
-                            : (value ?? 0).toLocaleString("vi-VN")}
-                </p>
-                {detail && (
-                    <p className="mt-1 text-xs text-gray-500">{detail}</p>
+                {Icon && (
+                    <div
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${iconBg} ${iconColor}`}
+                    >
+                        <Icon
+                            size={16}
+                            strokeWidth={2}
+                            aria-hidden="true"
+                        />
+                    </div>
                 )}
             </div>
 
-            {/* Icon bên phải */}
-            {Icon && (
-                <div
-                    className={`relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${iconBg} text-white shadow-sm`}
-                >
-                    <Icon size={24} strokeWidth={2} />
-                </div>
-            )}
+            {/* Value */}
+            <div className="mt-2">
+                <p className="font-sans text-2xl font-semibold leading-none tracking-tight text-black">
+                    {displayValue}
+                </p>
 
-            {/* Hình trang trí */}
-            <div className="absolute -right-6 -top-8 h-28 w-28 rounded-full bg-black/[0.03]" />
+                {detail && (
+                    <p className="mt-1 truncate text-[11px] text-slate-500">
+                        {detail}
+                    </p>
+                )}
+            </div>
         </div>
     );
 }

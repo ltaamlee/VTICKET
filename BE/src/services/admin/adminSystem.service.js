@@ -11,16 +11,6 @@ const DEFAULT_SETTINGS = {
         defaultPageSize: 10,
     },
 
-    payment: {
-        platformFeeRate: 2,
-        environment: "SANDBOX",
-        providers: {
-            momo: { enabled: true },
-            vnpay: { enabled: true },
-            payos: { enabled: false },
-        },
-    },
-
     localization: {
         defaultLanguage: "vi",
         supportedLanguages: ["vi", "en"],
@@ -48,16 +38,24 @@ const DEFAULT_SETTINGS = {
         },
     },
 
+    // Thong bao: chi con phan CO BAN (kenh gui).
+    // Khong co danh muc loai thong bao co dinh - moi loai thong bao deu
+    // duoc gui ngay lap tuc, khong bieu kien gi.
     notification: {
         channels: {
             email: true,
             inApp: true,
         },
-        events: {
-            accountRegistration: true,
-            paymentSuccess: true,
-            eventUpdate: true,
-            securityAlert: true,
+    },
+
+    payment: {
+        environment: "SANDBOX",
+        platformFeeRate: 2,
+        providers: {
+            SEPAY: { enabled: true, displayName: "SePay", logo: null },
+            MOMO: { enabled: false, displayName: "MoMo", logo: "/images/payment/momo.png" },
+            VNPAY: { enabled: false, displayName: "VNPay", logo: "/images/payment/vnpay.png" },
+            PAYOS: { enabled: false, displayName: "PayOS", logo: "/images/payment/payos.png" },
         },
     },
 };
@@ -71,7 +69,34 @@ class AdminSystemService {
 
         for (const setting of settings) {
             if (Object.hasOwn(DEFAULT_SETTINGS, setting.key)) {
-                result[setting.key] = setting.value;
+                const defaultValue = DEFAULT_SETTINGS[setting.key];
+                const value = setting.value || {};
+
+                if (setting.key === "payment") {
+                    result.payment = {
+                        ...defaultValue,
+                        ...value,
+                        providers: {
+                            ...defaultValue.providers,
+                            ...(value.providers || {}),
+                        },
+                    };
+                    continue;
+                }
+
+                // Thong bao: chi tra ve phan CO BAN (kenh gui).
+                // Bo qua "events" cu (khong con dung dau).
+                if (setting.key === "notification") {
+                    result.notification = {
+                        channels: {
+                            ...defaultValue.channels,
+                            ...(value.channels || {}),
+                        },
+                    };
+                    continue;
+                }
+
+                result[setting.key] = value;
             }
         }
 
@@ -90,9 +115,30 @@ class AdminSystemService {
             where: { key },
         });
 
-        return setting
-            ? setting.value
-            : DEFAULT_SETTINGS[key];
+        if (!setting) return DEFAULT_SETTINGS[key];
+
+        if (key === "payment") {
+            return {
+                ...DEFAULT_SETTINGS.payment,
+                ...setting.value,
+                providers: {
+                    ...DEFAULT_SETTINGS.payment.providers,
+                    ...(setting.value?.providers || {}),
+                },
+            };
+        }
+
+        // Thong bao: chi phan CO BAN (kenh gui), bo qua "events" cu.
+        if (key === "notification") {
+            return {
+                channels: {
+                    ...DEFAULT_SETTINGS.notification.channels,
+                    ...(setting.value?.channels || {}),
+                },
+            };
+        }
+
+        return setting.value;
     }
 
     // Cập nhật cấu hình
@@ -129,10 +175,23 @@ class AdminSystemService {
 
         // Merge cấu hình thanh toán
         if (key === "payment") {
-            mergedValue.providers = {
-                ...currentValue.providers,
-                ...(value.providers || {}),
-            };
+            const currentProviders = currentValue.providers || {};
+            const nextProviders = {};
+
+            for (const providerKey of new Set([
+                ...Object.keys(currentProviders),
+                ...Object.keys(value.providers || {}),
+            ])) {
+                nextProviders[providerKey] = {
+                    ...(currentProviders[providerKey] || {}),
+                    ...((value.providers || {})[providerKey] || {}),
+                };
+            }
+
+            mergedValue.providers = nextProviders;
+
+            // Xoa cau hinh vi dien tu (khong con dung dau).
+            delete mergedValue.wallet;
         }
 
         // Merge cấu hình bảo mật
@@ -153,17 +212,15 @@ class AdminSystemService {
             };
         }
 
-        // Merge cấu hình thông báo
+        // Merge cau hinh thong bao (chi co kenh gui)
         if (key === "notification") {
             mergedValue.channels = {
                 ...currentValue.channels,
                 ...(value.channels || {}),
             };
 
-            mergedValue.events = {
-                ...currentValue.events,
-                ...(value.events || {}),
-            };
+            // Xoa "events" cu (khong con dung dau).
+            delete mergedValue.events;
         }
 
         return prisma.systemSetting.upsert({
@@ -480,26 +537,34 @@ class AdminSystemService {
             }
         }
 
-        // NOTIFICATION
+        // NOTIFICATION - chi con phan CO BAN (kenh gui), khong co danh muc loai.
         if (key === "notification") {
-            for (const group of ["channels", "events"]) {
-                if (value[group] !== undefined) {
-                    if (
-                        !value[group] ||
-                        typeof value[group] !== "object" ||
-                        Array.isArray(value[group])
-                    ) {
+            if (value.channels !== undefined) {
+                if (
+                    !value.channels ||
+                    typeof value.channels !== "object" ||
+                    Array.isArray(value.channels)
+                ) {
+                    throw this.validationError(
+                        "Cấu hình thông báo không hợp lệ."
+                    );
+                }
+
+                for (const enabled of Object.values(value.channels)) {
+                    if (typeof enabled !== "boolean") {
                         throw this.validationError(
-                            "Cấu hình thông báo không hợp lệ."
+                            "Trạng thái thông báo phải là true hoặc false."
                         );
                     }
+                }
 
-                    for (const enabled of Object.values(value[group])) {
-                        if (typeof enabled !== "boolean") {
-                            throw this.validationError(
-                                "Trạng thái thông báo phải là true hoặc false."
-                            );
-                        }
+                // Chi chap nhan cac kenh da dinh nghia.
+                const validChannels = ["email", "inApp"];
+                for (const channel of Object.keys(value.channels)) {
+                    if (!validChannels.includes(channel)) {
+                        throw this.validationError(
+                            `Kênh thông báo "${channel}" không hợp lệ.`
+                        );
                     }
                 }
             }

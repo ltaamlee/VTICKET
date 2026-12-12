@@ -245,9 +245,6 @@ function TicketManagementPage() {
                     <h1 className="text-2xl font-bold text-slate-900">
                         Quản lý vé
                     </h1>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Tra cứu thông tin vé và check-in khách tham dự.
-                    </p>
                 </div>
                 <label className="w-full sm:max-w-sm">
                     <span className="mb-1.5 block text-xs font-semibold text-slate-600">
@@ -312,24 +309,24 @@ function TicketManagementPage() {
                             label="Tổng sức chứa"
                             value={stats?.total ?? 0}
                             icon={Ticket}
-                            bg="bg-sky-50"
-                            iconBg="bg-sky-500"
+                            bg="bg-white"
+                            iconBg="bg-navy-600"
                             loading={loading}
                         />
                         <StatCard
                             label="Còn có thể bán"
                             value={stats?.available ?? 0}
                             icon={Ticket}
-                            bg="bg-blue-50"
-                            iconBg="bg-blue-500"
+                            bg="bg-white"
+                            iconBg="bg-blue-600"
                             loading={loading}
                         />
                         <StatCard
                             label="Đã bán"
                             value={stats?.sold ?? 0}
                             icon={Check}
-                            bg="bg-emerald-50"
-                            iconBg="bg-emerald-500"
+                            bg="bg-white"
+                            iconBg="bg-emerald-600"
                             loading={loading}
                         />
                         <StatCard

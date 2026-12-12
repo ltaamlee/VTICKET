@@ -102,9 +102,6 @@ function SeatMapTable({
                                     </td>
                                     <td className="px-5 py-4">
                                         <div className="flex items-center gap-3">
-                                            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-                                                <Armchair size={18} />
-                                            </div>
 
                                             <div className="font-medium text-gray-900">
                                                 {seatMap.name}
@@ -114,7 +111,6 @@ function SeatMapTable({
 
                                     <td className="px-5 py-4">
                                         <span className="inline-flex items-center gap-1.5">
-                                            <Grid3x3 size={14} className="text-gray-400" />
                                             {seatMap.zoneCount || 0} khu vực
                                         </span>
                                     </td>
