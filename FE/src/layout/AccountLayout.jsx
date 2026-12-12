@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Camera, LogOut, Repeat2, Ticket, UserRound } from "lucide-react";
+import { Camera, LogOut, Ticket, UserRound, Wallet } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
+import { useAlert } from "../contexts/AlertContext";
 import Header from "./Header";
 import Footer from "./Footer";
 import { getProfile, uploadAvatar } from "../modules/profile/services/profileService";
@@ -10,6 +11,7 @@ import AvatarUploadModal from "../modules/profile/components/AvatarUploadModal";
 
 export default function AccountLayout({ children, embedded = false }) {
     const { user, updateUser, logout } = useAuth();
+    const { showAlert } = useAlert();
     const location = useLocation();
     const navigate = useNavigate();
 
@@ -39,7 +41,6 @@ export default function AccountLayout({ children, embedded = false }) {
     const [filePreview, setFilePreview] = useState(null);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
     const [avatarError, setAvatarError] = useState("");
-    const [avatarSuccess, setAvatarSuccess] = useState("");
     const [isDragging, setIsDragging] = useState(false);
 
     const displayName =
@@ -63,10 +64,10 @@ export default function AccountLayout({ children, embedded = false }) {
             icon: Ticket,
         },
         {
-            id: "resales",
-            label: "Bán vé của tôi",
-            path: "/my-resales",
-            icon: Repeat2,
+            id: "wallet",
+            label: "Ví của tôi",
+            path: "/wallet",
+            icon: Wallet,
         },
         {
             id: "info",
@@ -79,7 +80,7 @@ export default function AccountLayout({ children, embedded = false }) {
     // Xác định mục đang active
     const getActiveItem = () => {
         if (location.pathname === "/my-tickets") return "tickets";
-        if (location.pathname === "/my-resales") return "resales";
+        if (location.pathname === "/wallet") return "wallet";
         if (location.pathname.endsWith("/profile")) return "info";
         return "";
     };
@@ -91,7 +92,6 @@ export default function AccountLayout({ children, embedded = false }) {
         if (!file) return;
 
         setAvatarError("");
-        setAvatarSuccess("");
 
         if (!file.type.startsWith("image/")) {
             setAvatarError(
@@ -131,20 +131,15 @@ export default function AccountLayout({ children, embedded = false }) {
 
         setUploadingAvatar(true);
         setAvatarError("");
-        setAvatarSuccess("");
 
         try {
             const response = await uploadAvatar(selectedFile);
             const updatedUser = response.data;
 
             updateUser({ avatar: updatedUser.avatar });
-            setAvatarSuccess("Tải ảnh đại diện lên Cloudinary thành công!");
             handleCancelFileSelect();
-
-            setTimeout(() => {
-                setShowAvatarModal(false);
-                setAvatarSuccess("");
-            }, 1500);
+            setShowAvatarModal(false);
+            showAlert("success", "Cập nhật ảnh đại diện thành công!");
         } catch (err) {
             setAvatarError(
                 err.message || "Tải ảnh đại diện thất bại. Vui lòng thử lại"
@@ -171,7 +166,6 @@ export default function AccountLayout({ children, embedded = false }) {
         if (!file) return;
 
         setAvatarError("");
-        setAvatarSuccess("");
 
         if (!file.type.startsWith("image/")) {
             setAvatarError(
@@ -196,7 +190,6 @@ export default function AccountLayout({ children, embedded = false }) {
         setShowAvatarModal(false);
         handleCancelFileSelect();
         setAvatarError("");
-        setAvatarSuccess("");
     };
 
     // Cột điều hướng tài khoản (dùng chung desktop + mobile)
@@ -300,11 +293,11 @@ export default function AccountLayout({ children, embedded = false }) {
     }
 
     return (
-        <div className="min-h-screen bg-gray-50">
+        <div className="flex min-h-screen flex-col bg-gray-50">
             {/* Header website (giữ nguyên như các trang công khai) */}
             <Header />
 
-            <div className="mx-auto flex w-full max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:px-8">
+            <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 lg:px-8">
                 {/* Cột điều hướng tài khoản - desktop */}
                 <aside className="hidden w-60 shrink-0 lg:block">
                     <div className="sticky top-24 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -369,7 +362,6 @@ export default function AccountLayout({ children, embedded = false }) {
                 selectedFile={selectedFile}
                 uploadingAvatar={uploadingAvatar}
                 avatarError={avatarError}
-                avatarSuccess={avatarSuccess}
                 isDragging={isDragging}
                 handleDragOver={handleDragOver}
                 handleDragLeave={handleDragLeave}

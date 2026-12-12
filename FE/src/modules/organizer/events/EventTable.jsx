@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Armchair } from "lucide-react";
 
 import IconButton from "../../../components/common/button/IconButton";
+import { Badge } from "../../../components/common/badge/Badge";
+import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 
 import EventDetailModal from "./modals/EventDetailModal";
 import EventFormModal from "./modals/EventFormModal";
@@ -85,66 +87,35 @@ function EventTable({
     };
 
     const getStatus = (status) => {
-        const statusMap = {
-            DRAFT: {
-                label: "Bản nháp",
-                className: "bg-gray-100 text-gray-700",
-            },
-            PENDING: {
-                label: "Chờ duyệt",
-                className: "bg-yellow-100 text-yellow-700",
-            },
-            APPROVED: {
-                label: "Đã duyệt",
-                className: "bg-green-100 text-green-700",
-            },
-            REJECTED: {
-                label: "Bị từ chối",
-                className: "bg-red-100 text-red-700",
-            },
-            SUSPENDED: {
-                label: "Đang bị khóa",
-                className: "bg-orange-100 text-orange-700",
-            },
-            CANCELLED: {
-                label: "Đã hủy",
-                className: "bg-gray-100 text-gray-700",
-            },
-            COMPLETED: {
-                label: "Đã kết thúc",
-                className: "bg-blue-100 text-blue-700",
-            },
-        };
-
-        return statusMap[status] || {
+        return EVENT_STATUS_META[status] || {
             label: status || "Chưa xác định",
-            className: "bg-gray-100 text-gray-600",
+            tone: "neutral",
         };
     };
 
     return (
         <>
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-600">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+            <div className="w-full min-w-0 overflow-hidden">
+                <table className="data-table w-full table-fixed text-left text-sm text-gray-600">
+                    <thead className="text-xs">
                         <tr>
-                            <th className="px-5 py-4">STT</th>
-                            <th className="min-w-[220px] px-5 py-4">
+                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                            <th className="px-3 py-4 sm:px-4">
                                 Tên sự kiện
                             </th>
-                            <th className="px-5 py-4">Danh mục</th>
-                            <th className="min-w-[180px] px-5 py-4">
+                            <th className="hidden w-32 px-3 py-4 md:table-cell md:px-4">Danh mục</th>
+                            <th className="hidden px-3 py-4 lg:table-cell lg:w-48 lg:px-4">
                                 Địa điểm
                             </th>
-                            <th className="min-w-[160px] px-5 py-4">
+                            <th className="hidden w-40 px-3 py-4 xl:table-cell xl:px-4">
                                 Thời gian diễn ra
                             </th>
-                            <th className="min-w-[140px] px-5 py-4">
+                            <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">
                                 Sơ đồ ghế
                             </th>
-                            <th className="px-5 py-4">Trạng thái</th>
-                            <th className="px-5 py-4">Suất diễn</th>
-                            <th className="w-[180px] px-5 py-4 text-center">
+                            <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                            <th className="hidden w-20 px-3 py-4 sm:table-cell sm:px-4">Suất diễn</th>
+                            <th className="w-36 px-2 py-4 text-center">
                                 Thao tác
                             </th>
                         </tr>
@@ -184,62 +155,58 @@ function EventTable({
                                         key={event.id}
                                         className="hover:bg-gray-50"
                                     >
-                                        <td className="px-5 py-4">
+                                        <td className="px-3 py-4 sm:px-4">
                                             {(currentPage - 1) * pageSize +
                                                 index +
                                                 1}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="font-medium text-gray-900">
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <div className="truncate font-medium text-gray-900" title={event.name || ""}>
                                                 {event.name || "Chưa cập nhật"}
                                             </div>
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden truncate px-3 py-4 md:table-cell md:px-4">
                                             {event.category?.name ||
                                                 event.categoryName ||
                                                 "Chưa phân loại"}
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4">
                                             {event.location || "Chưa cập nhật"}
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden truncate px-3 py-4 xl:table-cell xl:px-4">
                                             {formatDate(event.startAt)}
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
                                             {event.seatMap ? (
-                                                <span className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
-                                                    <Armchair size={13} />
+                                                <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
                                                     {event.seatMap.name}
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 rounded-md bg-gray-100 px-2 py-1 text-xs font-medium text-gray-500">
-                                                    <Armchair size={13} />
                                                     Chưa gắn sơ đồ
                                                 </span>
                                             )}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <span
-                                                className={`rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
-                                            >
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <Badge tone={status.tone} size="md">
                                                 {status.label}
-                                            </span>
+                                            </Badge>
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden px-3 py-4 sm:table-cell sm:px-4">
                                             {event._count?.sessions
                                                 ? `${event._count.sessions} suất`
                                                 : "Chưa có"}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center justify-center gap-3">
+                                        <td className="px-2 py-4">
+                                            <div className="flex items-center justify-center gap-1.5">
                                                 <IconButton
                                                     icon="view"
                                                     variant="view"

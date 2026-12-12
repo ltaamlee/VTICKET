@@ -35,3 +35,20 @@ exports.checkout = asyncHandler(async (req, res) => {
     const result = await orderService.checkout({ userId: req.user.id, orderId: req.params.id });
     return sendResponse(res, 200, "Khởi tạo thanh toán SePay thành công", result);
 });
+
+exports.payWithWallet = asyncHandler(async (req, res) => {
+    const result = await orderService.payWithWallet({ userId: req.user.id, orderId: req.params.id });
+    return sendResponse(res, 200, "Thanh toán bằng ví thành công", result);
+});
+
+exports.payosCheckout = asyncHandler(async (req, res) => {
+    const payosService = require("../../services/payment/payos.service");
+    const result = await payosService.createPayosCheckout({ userId: req.user.id, orderId: req.params.id });
+    return sendResponse(res, 200, "Tạo link thanh toán PayOS thành công", result);
+});
+
+exports.payosSync = asyncHandler(async (req, res) => {
+    const payosService = require("../../services/payment/payos.service");
+    const result = await payosService.syncPayosOrder({ userId: req.user.id, orderId: req.params.id });
+    return sendResponse(res, 200, "Đối soát PayOS", result);
+});

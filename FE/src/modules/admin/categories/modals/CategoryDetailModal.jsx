@@ -1,4 +1,4 @@
-import { Tag, FileText, Clock } from "lucide-react";
+import { Tag, FileText, Clock, Image as ImageIcon } from "lucide-react";
 import DetailPanel from "../../../../components/common/form/DetailPanel";
 
 function CategoryDetailModal({ category, onClose }) {
@@ -20,9 +20,17 @@ function CategoryDetailModal({ category, onClose }) {
         >
             <div className="space-y-4 text-sm">
                 <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
-                        <Tag size={22} />
-                    </div>
+                    {category.thumbnailUrl ? (
+                        <img
+                            src={category.thumbnailUrl}
+                            alt={category.name || "Ảnh danh mục"}
+                            className="h-11 w-11 shrink-0 rounded-lg border border-gray-200 bg-white object-contain"
+                        />
+                    ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
+                            <Tag size={22} />
+                        </div>
+                    )}
 
                     <div className="min-w-0">
                         <p className="font-semibold text-gray-900">
@@ -34,6 +42,23 @@ function CategoryDetailModal({ category, onClose }) {
                         </p>
                     </div>
                 </div>
+
+                {category.thumbnailUrl && (
+                    <div className="rounded-lg border border-gray-100 p-3">
+                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                            <ImageIcon size={15} />
+                            <span>Ảnh danh mục</span>
+                        </div>
+
+                        <div className="mt-2 flex max-h-64 min-h-24 w-full items-center justify-center rounded-md bg-gray-50 p-2">
+                            <img
+                                src={category.thumbnailUrl}
+                                alt={category.name || "Ảnh danh mục"}
+                                className="max-h-60 w-full object-contain"
+                            />
+                        </div>
+                    </div>
+                )}
 
                 <div className="rounded-lg border border-gray-100 p-3">
                     <div className="flex items-center gap-2 text-xs text-gray-500">

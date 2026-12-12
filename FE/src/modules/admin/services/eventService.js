@@ -11,12 +11,14 @@ export function getEvents({
     keyword = "",
     status = "",
     categoryId = "",
+    organizerId = "",
 } = {}) {
     const params = new URLSearchParams({
         page,
         keyword,
         status,
         categoryId,
+        organizerId,
     });
 
     return apiRequest(`/admin/events?${params.toString()}`, {

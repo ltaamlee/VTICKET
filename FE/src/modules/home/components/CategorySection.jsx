@@ -161,6 +161,7 @@ function CategorySection() {
         const categoryName = category.name || "Danh mục";
 
         const image =
+            category.thumbnailUrl ||
             category.image ||
             category.imageUrl ||
             category.thumbnail ||
@@ -194,7 +195,7 @@ function CategorySection() {
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                     ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gray-100 text-4xl transition-transform duration-500 group-hover:scale-110">
+                        <div className="flex h-full w-full items-center justify-center text-4xl transition-transform duration-500 group-hover:scale-110">
                             {category.icon || "🎟️"}
                         </div>
                     )}

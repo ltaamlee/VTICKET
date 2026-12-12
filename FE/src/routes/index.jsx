@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import LoginPage from "../modules/auth/pages/LoginPage";
 import RegisterPage from "../modules/auth/pages/RegisterPage";
 import ForgotPasswordPage from "../modules/auth/pages/ForgotPasswordPage";
@@ -16,8 +16,10 @@ import CategoryPage from "../modules/admin/pages/CategoryManagementPage";
 import AdminEventPage from "../modules/admin/pages/EventManagementPage";
 import ForumManagement from "../modules/admin/pages/ForumManagement";
 import SystemPage from "../modules/admin/pages/SystemManagementPage";
+import WithdrawManagementPage from "../modules/admin/pages/WithdrawManagementPage";
+import SupportManagementPage from "../modules/admin/pages/SupportManagementPage";
+import WalletPage from "../modules/wallet/pages/WalletPage";
 
-import OrganizerRequestsPage from "../modules/admin/pages/OrganizerRequestsPage";
 import ProfilePage from "../modules/profile/pages/ProfilePage";
 import OrganizerRegisterPage from "../modules/organizer/pages/OrganizerRegisterPage";
 import MyTicketsPage from "../modules/ticket/pages/MyTicketsPage";
@@ -29,7 +31,6 @@ import ResalePage from "../modules/resale/pages/ResalePage";
 import ResaleEventTicketsPage from "../modules/resale/pages/ResaleEventTicketsPage";
 import ResaleOrderPage from "../modules/resale/pages/ResaleOrderPage";
 import ResaleDetailPage from "../modules/resale/pages/ResaleDetailPage";
-import MyResalePage from "../modules/resale/pages/MyResalePage";
 import ForumListPage from "../modules/forum/pages/ForumListPage";
 import PostDetailPage from "../modules/forum/pages/PostDetailPage";
 
@@ -76,7 +77,7 @@ function AppRoutes() {
           {/* Khu vực tài khoản khách hàng (layout Ticketbox-style) */}
           <Route element={<AccountLayout />}>
             <Route path="/my-tickets" element={<MyTicketsPage />} />
-            <Route path="/my-resales" element={<MyResalePage />} />
+            <Route path="/wallet" element={<WalletPage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Route>
@@ -88,9 +89,13 @@ function AppRoutes() {
             <Route path="users" element={<UserPage />} />
             <Route path="categories" element={<CategoryPage />} />
             <Route path="system" element={<SystemPage />} />
-            <Route path="organizer-requests" element={<OrganizerRequestsPage />} />
+            {/* Đã gộp vào Quản lý người dùng (tab Xét duyệt Ban Tổ Chức) */}
+            <Route path="organizer-requests" element={<Navigate to="/admin/users?tab=requests" replace />} />
             <Route path="events" element={<AdminEventPage />} />
             <Route path="forum" element={<ForumManagement />} />
+            <Route path="wallet" element={<WalletPage />} />
+            <Route path="withdrawals" element={<WithdrawManagementPage />} />
+            <Route path="support" element={<SupportManagementPage />} />
             <Route path="profile" element={<ProfilePage embedded />} />
           </Route>
         </Route>
@@ -102,6 +107,7 @@ function AppRoutes() {
             <Route path="events" element={<OrganizerEventPage />} />
             <Route path="tickets" element={<OrganizerTicketPage />} />
             <Route path="check-in" element={<OrganizerCheckInPage />} />
+            <Route path="wallet" element={<WalletPage />} />
             <Route path="profile" element={<ProfilePage embedded />} />
           </Route>
           <Route path="/organizer/seat-maps/new" element={<SeatMapEditorPage />} />

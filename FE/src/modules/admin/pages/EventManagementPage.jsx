@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { XCircle } from "lucide-react";
 
 import { useAlert } from "../../../contexts/AlertContext";
+import { usePendingCounts } from "../../../contexts/PendingCountsContext";
 
 import {
     getEventStats,
@@ -12,6 +13,8 @@ import {
     restoreEvent,
     cancelEvent,
 } from "../services/eventService";
+import { getCategories } from "../services/categoryService";
+import { getUsers } from "../services/userService";
 
 import EventStats from "../events/EventStats";
 import EventToolbar from "../events/EventToolbar";
@@ -66,6 +69,12 @@ function AdminEventPage() {
 
     const [keyword, setKeyword] = useState("");
     const [status, setStatus] = useState("");
+    const [categoryId, setCategoryId] = useState("");
+    const [organizerId, setOrganizerId] = useState("");
+
+    // Danh sách cho các bộ lọc
+    const [categories, setCategories] = useState([]);
+    const [organizers, setOrganizers] = useState([]);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -77,6 +86,7 @@ function AdminEventPage() {
 
     const [refreshKey, setRefreshKey] = useState(0);
     const { showAlert } = useAlert();
+    const { refreshPendingCounts } = usePendingCounts();
 
     // Load statistics
     const loadStats = useCallback(async () => {
@@ -98,6 +108,8 @@ function AdminEventPage() {
                 page,
                 keyword,
                 status,
+                categoryId,
+                organizerId,
             });
 
             setEvents(response.data.events || []);
@@ -107,7 +119,48 @@ function AdminEventPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, keyword, status]);
+    }, [page, keyword, status, categoryId, organizerId]);
+
+    // Nạp danh sách danh mục & ban tổ chức cho bộ lọc
+    useEffect(() => {
+        let cancelled = false;
+
+        async function loadFilterOptions() {
+            try {
+                const categoryRes = await getCategories({ page: 1 });
+                if (!cancelled) {
+                    setCategories(categoryRes.data?.categories || []);
+                }
+            } catch (error) {
+                console.error("Get categories error:", error);
+            }
+
+            try {
+                const firstRes = await getUsers({ page: 1, role: "ORGANIZER" });
+                const firstUsers = firstRes.data?.users || [];
+                const totalPages = firstRes.data?.pagination?.totalPages || 1;
+                const restPages = await Promise.all(
+                    Array.from({ length: totalPages - 1 }, (_, index) =>
+                        getUsers({ page: index + 2, role: "ORGANIZER" })
+                    )
+                );
+                const allOrganizers = [
+                    ...firstUsers,
+                    ...restPages.flatMap((res) => res.data?.users || []),
+                ];
+                if (!cancelled) {
+                    setOrganizers(allOrganizers);
+                }
+            } catch (error) {
+                console.error("Get organizers error:", error);
+            }
+        }
+
+        loadFilterOptions();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         loadStats();
@@ -126,6 +179,8 @@ function AdminEventPage() {
     const handleReset = () => {
         setKeyword("");
         setStatus("");
+        setCategoryId("");
+        setOrganizerId("");
         setPage(1);
     };
 
@@ -136,6 +191,16 @@ function AdminEventPage() {
 
     const handleStatusChange = (value) => {
         setStatus(value);
+        setPage(1);
+    };
+
+    const handleCategoryChange = (value) => {
+        setCategoryId(value);
+        setPage(1);
+    };
+
+    const handleOrganizerChange = (value) => {
+        setOrganizerId(value);
         setPage(1);
     };
 
@@ -204,6 +269,7 @@ function AdminEventPage() {
             setRejectReason("");
 
             refreshData();
+            refreshPendingCounts();
         } catch (error) {
             showAlert("error", error.message || "Thao tác thất bại");
         } finally {
@@ -229,8 +295,14 @@ function AdminEventPage() {
                 <EventToolbar
                     keyword={keyword}
                     status={status}
+                    categoryId={categoryId}
+                    organizerId={organizerId}
+                    categories={categories}
+                    organizers={organizers}
                     onKeywordChange={handleKeywordChange}
                     onStatusChange={handleStatusChange}
+                    onCategoryChange={handleCategoryChange}
+                    onOrganizerChange={handleOrganizerChange}
                     onReset={handleReset}
                 />
 

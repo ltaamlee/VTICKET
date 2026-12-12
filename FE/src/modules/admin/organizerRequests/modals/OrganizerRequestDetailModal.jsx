@@ -3,14 +3,13 @@ import {
   X,
   ExternalLink,
   AlertCircle,
-  Clock,
-  CheckCircle2,
-  XCircle,
   Check,
   Loader2,
 } from "lucide-react";
 
 import DetailPanel from "../../../../components/common/form/DetailPanel";
+import { StatusBadge } from "../../../../components/common/badge/Badge";
+import { ORGANIZER_REQUEST_STATUS_META } from "../constants/organizerRequestStatus";
 
 export default function OrganizerRequestDetailModal({
   show,
@@ -22,44 +21,6 @@ export default function OrganizerRequestDetailModal({
   onZoomImage,
 }) {
   if (!show) return null;
-
-  const getStatusBadge = (status) => {
-    switch (status) {
-      case "PENDING":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-600/20">
-            <Clock className="h-3.5 w-3.5" />
-            Chờ xét duyệt
-          </span>
-        );
-      case "APPROVED":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-600/20">
-            <CheckCircle2 className="h-3.5 w-3.5" />
-            Đã phê duyệt
-          </span>
-        );
-      case "REJECTED":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 ring-1 ring-red-600/20">
-            <XCircle className="h-3.5 w-3.5" />
-            Đã từ chối
-          </span>
-        );
-      case "CANCELLED":
-        return (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600">
-            Đã hủy
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-800">
-            {status}
-          </span>
-        );
-    }
-  };
 
   return (
     <DetailPanel
@@ -117,7 +78,14 @@ export default function OrganizerRequestDetailModal({
               <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4 border border-gray-100">
                 <div>
                   <p className="text-xs text-gray-500 uppercase font-bold">Trạng thái xét duyệt</p>
-                  <div className="mt-1">{getStatusBadge(request.status)}</div>
+                  <div className="mt-1">
+                    <StatusBadge
+                      status={request.status}
+                      meta={ORGANIZER_REQUEST_STATUS_META}
+                      size="md"
+                      ring
+                    />
+                  </div>
                 </div>
                 <div className="text-right text-xs text-gray-500">
                   <p>Ngày nộp: {new Date(request.createdAt).toLocaleString("vi-VN")}</p>

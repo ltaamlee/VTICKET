@@ -5,7 +5,6 @@ const DEFAULT_SETTINGS = {
     general: {
         title: "VTicket",
         logoUrl: "",
-        supportEmail: "",
         theme: "light",
         primaryColor: "#2563EB",
         defaultPageSize: 10,
@@ -242,7 +241,6 @@ class AdminSystemService {
             const {
                 title,
                 logoUrl,
-                supportEmail,
                 theme,
                 primaryColor,
                 defaultPageSize,
@@ -263,15 +261,6 @@ class AdminSystemService {
             ) {
                 throw this.validationError(
                     "Logo URL không hợp lệ."
-                );
-            }
-
-            if (
-                supportEmail !== undefined &&
-                typeof supportEmail !== "string"
-            ) {
-                throw this.validationError(
-                    "Email hỗ trợ không hợp lệ."
                 );
             }
 

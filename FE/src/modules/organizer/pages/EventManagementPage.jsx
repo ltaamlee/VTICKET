@@ -29,6 +29,7 @@ function OrganizerEventPage() {
     const [searchParams] = useSearchParams();
     const [keyword, setKeyword] = useState("");
     const [status, setStatus] = useState("");
+    const [categoryId, setCategoryId] = useState("");
     const [events, setEvents] = useState([]);
 
     const [page, setPage] = useState(1);
@@ -118,7 +119,7 @@ function OrganizerEventPage() {
             setError("");
 
             try {
-                const result = await getEvents({ page, keyword, status });
+                const result = await getEvents({ page, keyword, status, categoryId });
 
                 if (cancelled) return;
 
@@ -145,7 +146,7 @@ function OrganizerEventPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, status, refreshKey, pageSize]);
+    }, [page, keyword, status, categoryId, refreshKey, pageSize]);
 
     const handleSeatMapsChange = useCallback(() => {
         setSeatMapRefreshKey((v) => v + 1);
@@ -205,9 +206,15 @@ function OrganizerEventPage() {
         setPage(1);
     }, []);
 
+    const handleCategoryChange = useCallback((value) => {
+        setCategoryId(value);
+        setPage(1);
+    }, []);
+
     const handleReset = useCallback(() => {
         setKeyword("");
         setStatus("");
+        setCategoryId("");
         setPage(1);
     }, []);
 
@@ -306,6 +313,9 @@ function OrganizerEventPage() {
                             setKeyword={handleKeywordChange}
                             status={status}
                             setStatus={handleStatusChange}
+                            categoryId={categoryId}
+                            setCategoryId={handleCategoryChange}
+                            categories={categories}
                             onReset={handleReset}
                         />
 

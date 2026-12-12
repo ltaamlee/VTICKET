@@ -10,15 +10,15 @@ export default function CommentModerationTable({
 }) {
     return (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-            <table className="w-full text-left text-sm text-gray-600">
-                <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+            <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                <thead className="text-xs">
                     <tr>
-                        <th className="px-5 py-4">Nội dung bình luận</th>
-                        <th className="px-5 py-4">Thuộc bài viết</th>
-                        <th className="px-5 py-4">Tác giả</th>
-                        <th className="px-5 py-4">Ngày tạo</th>
-                        <th className="px-5 py-4">Trạng thái</th>
-                        <th className="w-40 px-5 py-4 text-center">Thao tác</th>
+                        <th className="px-3 py-4 sm:px-4">Nội dung bình luận</th>
+                        <th className="hidden w-40 px-3 py-4 md:table-cell md:px-4">Thuộc bài viết</th>
+                        <th className="hidden w-40 px-3 py-4 lg:table-cell lg:px-4">Tác giả</th>
+                        <th className="hidden w-32 px-3 py-4 xl:table-cell xl:px-4">Ngày tạo</th>
+                        <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                        <th className="w-28 px-2 py-4 text-center">Thao tác</th>
                     </tr>
                 </thead>
 
@@ -43,7 +43,7 @@ export default function CommentModerationTable({
                     ) : (
                         comments.map((comment) => (
                             <tr key={comment.id} className="hover:bg-gray-50/70">
-                                <td className="max-w-md px-5 py-4">
+                                <td className="max-w-md px-3 py-4 sm:px-4">
                                     {comment.parentPreview && (
                                         <div className="mb-1.5 flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">
                                             <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -66,7 +66,7 @@ export default function CommentModerationTable({
                                     )}
                                 </td>
 
-                                <td className="max-w-xs px-5 py-4">
+                                <td className="hidden max-w-xs px-3 py-4 md:table-cell md:px-4">
                                     {comment.post ? (
                                         <button
                                             type="button"
@@ -80,24 +80,24 @@ export default function CommentModerationTable({
                                     )}
                                 </td>
 
-                                <td className="px-5 py-4">
-                                    <p className="font-medium text-gray-900">
+                                <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
+                                    <p className="truncate font-medium text-gray-900">
                                         {comment.author?.name || "Người dùng"}
                                     </p>
-                                    <p className="mt-0.5 text-xs text-gray-500">
+                                    <p className="mt-0.5 truncate text-xs text-gray-500">
                                         {comment.author?.email || "—"}
                                     </p>
                                 </td>
 
-                                <td className="whitespace-nowrap px-5 py-4 text-xs text-gray-500">
+                                <td className="hidden whitespace-nowrap px-3 py-4 text-xs text-gray-500 xl:table-cell xl:px-4">
                                     {formatFullDateTime(comment.createdAt)}
                                 </td>
 
-                                <td className="px-5 py-4">
+                                <td className="px-3 py-4 sm:px-4">
                                     <ModerationStatusBadge status={comment.status} />
                                 </td>
 
-                                <td className="px-5 py-4">
+                                <td className="px-2 py-4">
                                     <ModerationActions
                                         status={comment.status}
                                         entityLabel="bình luận"

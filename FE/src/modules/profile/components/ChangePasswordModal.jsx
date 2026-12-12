@@ -1,6 +1,5 @@
 import { Lock, KeyRound, Eye, EyeOff } from "lucide-react";
 
-import { Alert } from "../../../components/common/Arlet";
 import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
     FORM_PANEL_LABEL_CLASS,
@@ -11,7 +10,6 @@ export default function ChangePasswordModal({
     onClose,
     pwdError,
     setPwdError,
-    pwdSuccess,
     currentPassword,
     setCurrentPassword,
     newPassword,
@@ -41,12 +39,6 @@ export default function ChangePasswordModal({
             size="sm"
             submitText="Cập nhật mật khẩu"
         >
-            {pwdSuccess && (
-                <Alert variant="success">
-                    {pwdSuccess}
-                </Alert>
-            )}
-
             {/* Mật khẩu hiện tại */}
             <div>
                 <label className={FORM_PANEL_LABEL_CLASS}>

@@ -106,6 +106,18 @@ class AdminUserService {
                             roleName: true,
                         },
                     },
+                    profile: {
+                        select: {
+                            fullName: true,
+                            avatar: true,
+                        },
+                    },
+                    organizerProfile: {
+                        select: {
+                            organizationName: true,
+                            logo: true,
+                        },
+                    },
                 },
             }),
 

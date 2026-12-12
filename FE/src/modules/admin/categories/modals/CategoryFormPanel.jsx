@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Tag } from "lucide-react";
 
 import { createCategory, updateCategory } from "../../services/categoryService";
+import { uploadEventImage } from "../../../organizer/services/eventService";
+import ImageUploader from "../../../organizer/events/ImageUploader";
 import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
     FORM_PANEL_LABEL_CLASS,
@@ -18,8 +20,29 @@ function CategoryFormPanel({
     const isEdit = mode === "edit";
     const [name, setName] = useState(category?.name || "");
     const [slug, setSlug] = useState(category?.slug || "");
+    const [thumbnailUrl, setThumbnailUrl] = useState(category?.thumbnailUrl || "");
+    const [thumbnailFile, setThumbnailFile] = useState(null);
+    const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+
+    const handleImageSelected = async (file) => {
+        setThumbnailFile(file);
+        if (!file) return;
+        try {
+            setUploading(true);
+            setError("");
+            const res = await uploadEventImage(file, "categories");
+            setThumbnailUrl(res.data?.url || "");
+        } catch (err) {
+            const message = err.message || "Không thể tải ảnh lên.";
+            setError(message);
+            onAlert?.("error", message);
+            setThumbnailFile(null);
+        } finally {
+            setUploading(false);
+        }
+    };
 
     const handleSubmit = async (e) => {
         e?.preventDefault();
@@ -36,6 +59,7 @@ function CategoryFormPanel({
             const payload = {
                 name: name.trim(),
                 slug: slug.trim(),
+                thumbnailUrl: thumbnailUrl.trim() || null,
             };
 
             if (isEdit) {
@@ -75,6 +99,7 @@ function CategoryFormPanel({
             loading={loading}
             error={error}
             submitText={isEdit ? "Lưu thay đổi" : "Tạo danh mục"}
+            loading={loading || uploading}
         >
             <div>
                 <label className={FORM_PANEL_LABEL_CLASS}>Tên danh mục</label>
@@ -100,6 +125,22 @@ function CategoryFormPanel({
                     className={FORM_PANEL_INPUT_CLASS}
                     required
                 />
+            </div>
+
+            <div>
+                <ImageUploader
+                    title="Ảnh danh mục"
+                    ratio="1:1"
+                    recommendation="Khuyến nghị: 600 × 600 px"
+                    file={thumbnailFile}
+                    setFile={handleImageSelected}
+                    imageUrl={thumbnailUrl}
+                    setImageUrl={setThumbnailUrl}
+                    onAlert={onAlert}
+                />
+                {uploading && (
+                    <p className="mt-2 text-xs text-blue-600">Đang tải ảnh lên...</p>
+                )}
             </div>
         </FormPanel>
     );

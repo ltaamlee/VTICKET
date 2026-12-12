@@ -19,6 +19,7 @@
   "license": "ISC",
   "description": "VTicket Backend API - MERN Stack",
   "dependencies": {
+    "@payos/node": "^2.0.6",
     "@prisma/client": "^5.22.0",
     "bcryptjs": "^3.0.3",
     "body-parser": "^2.3.0",

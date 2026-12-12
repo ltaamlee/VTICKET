@@ -17,6 +17,7 @@
 const prisma = require("../../config/prisma");
 const { ObjectId } = require("mongodb");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { escapeHtml } = require("../../shared/emailTemplates");
 
 const NOTIFICATION_SETTING_KEY = "notification";
 
@@ -173,10 +174,40 @@ async function resolveRecipients({ userId, target }) {
 }
 
 /**
+ * Các loại thông báo đã có email chuyên biệt (chi tiết hơn) do luồng khác gửi.
+ * Với các loại này chỉ gửi in-app + realtime, tránh gửi email thông báo trùng.
+ * Ví dụ: PAYMENT_SUCCESS đã có email vé chi tiết từ job `ticketEmail`.
+ */
+const EMAIL_HANDLED_ELSEWHERE = new Set(["PAYMENT_SUCCESS", "RESALE_PAYMENT_SUCCESS"]);
+
+/**
+ * Chuyển metadata của thông báo thành các dòng chi tiết cho email.
+ * Chỉ lấy các trường có nghĩa với người đọc, bỏ id kỹ thuật.
+ */
+function buildEmailDetails(metadata, title) {
+    if (!metadata || typeof metadata !== "object") return { details: [], highlight: null };
+
+    const formatMoney = (value) =>
+        Number.isFinite(Number(value)) ? `${new Intl.NumberFormat("vi-VN").format(Number(value))} đ` : null;
+
+    const details = [];
+    if (metadata.orderCode) details.push(["Mã đơn hàng", `<span style="font-family:Consolas,Menlo,monospace;">${escapeHtml(metadata.orderCode)}</span>`]);
+    if (metadata.eventTitle) details.push(["Sự kiện", escapeHtml(metadata.eventTitle)]);
+    if (metadata.amount !== undefined) details.push(["Số tiền", escapeHtml(formatMoney(metadata.amount) || "—")]);
+    if (/thanh toán/i.test(title || "")) details.push(["Trạng thái", '<span style="color:#059669;">Thành công</span>']);
+
+    const highlight = metadata.amount !== undefined
+        ? { label: "Số tiền thanh toán", value: formatMoney(metadata.amount) || "—", tone: "#059669" }
+        : null;
+
+    return { details, highlight };
+}
+
+/**
  * Gửi email thông báo tới danh sách người nhận.
  * Lỗi email không được làm fail luồng thông báo in-app.
  */
-async function sendEmailForRecipients(recipientIds, { title, body, link }) {
+async function sendEmailForRecipients(recipientIds, { title, body, link, metadata }) {
     try {
         const emailService = require("../../shared/email.service");
 
@@ -184,6 +215,8 @@ async function sendEmailForRecipients(recipientIds, { title, body, link }) {
             where: { id: { in: recipientIds } },
             select: { id: true, email: true },
         });
+
+        const { details, highlight } = buildEmailDetails(metadata, title);
 
         for (const user of users) {
             if (!user.email) continue;
@@ -193,6 +226,8 @@ async function sendEmailForRecipients(recipientIds, { title, body, link }) {
                     title,
                     body,
                     link,
+                    details,
+                    highlight,
                 });
             } catch (error) {
                 console.error(
@@ -234,6 +269,7 @@ async function notify({
     metadata = null,
 }) {
     const channels = await resolveChannels();
+    const emailEnabled = channels.email && !EMAIL_HANDLED_ELSEWHERE.has(type);
 
     const recipientIds = await resolveRecipients({ userId, target });
     if (!recipientIds.length) {
@@ -243,8 +279,8 @@ async function notify({
     // Kênh in-app tắt -> không tạo bản ghi trong hệ thống, không đẩy realtime.
     // Kênh email (nếu đang bật) vẫn được gửi.
     if (!channels.inApp) {
-        if (channels.email) {
-            sendEmailForRecipients(recipientIds, { title, body, link }).catch((error) => {
+        if (emailEnabled) {
+            sendEmailForRecipients(recipientIds, { title, body, link, metadata }).catch((error) => {
                 console.error(
                     "[Notification] Không gửi được email thông báo:",
                     error.code || error.name || error.message
@@ -290,8 +326,8 @@ async function notify({
 
     // Kênh email: gửi bản email cho từng người nhận (nếu bật).
     // Không await để không làm chậm luồng chính (gửi chạy nền, lỗi đã catch).
-    if (channels.email) {
-        sendEmailForRecipients(recipientIds, { title, body, link }).catch((error) => {
+    if (emailEnabled) {
+        sendEmailForRecipients(recipientIds, { title, body, link, metadata }).catch((error) => {
             console.error(
                 "[Notification] Không gửi được email thông báo:",
                 error.code || error.name || error.message

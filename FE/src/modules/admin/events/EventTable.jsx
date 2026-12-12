@@ -2,6 +2,8 @@ import { useState } from "react";
 import IconButton from "../../../components/common/button/IconButton";
 import EventDetailModal from "../../organizer/events/modals/EventDetailModal";
 import { useAlert } from "../../../contexts/AlertContext";
+import { StatusBadge } from "../../../components/common/badge/Badge";
+import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 
 function EventTable({
     events = [],
@@ -25,40 +27,9 @@ function EventTable({
             : [];
 
     const getStatus = (status) => {
-        const statusMap = {
-            DRAFT: {
-                label: "Bản nháp",
-                className: "bg-gray-100 text-gray-700",
-            },
-            PENDING: {
-                label: "Chờ duyệt",
-                className: "bg-yellow-100 text-yellow-700",
-            },
-            APPROVED: {
-                label: "Đã duyệt",
-                className: "bg-green-100 text-green-700",
-            },
-            REJECTED: {
-                label: "Bị từ chối",
-                className: "bg-red-100 text-red-700",
-            },
-            SUSPENDED: {
-                label: "Đang bị khóa",
-                className: "bg-orange-100 text-orange-700",
-            },
-            CANCELLED: {
-                label: "Đã hủy",
-                className: "bg-gray-100 text-gray-700",
-            },
-            COMPLETED: {
-                label: "Đã hoàn thành",
-                className: "bg-blue-100 text-blue-700",
-            },
-        };
-
-        return statusMap[status] || {
+        return EVENT_STATUS_META[status] || {
             label: status || "Không xác định",
-            className: "bg-gray-100 text-gray-600",
+            tone: "neutral",
         };
     };
 
@@ -98,21 +69,21 @@ function EventTable({
 
     return (
         <>
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-600">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+            <div className="w-full min-w-0 overflow-hidden">
+                <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                    <thead className="text-xs">
                         <tr>
-                            <th className="px-5 py-4">STT</th>
-                            <th className="min-w-[220px] px-5 py-4">
+                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                            <th className="px-3 py-4 sm:px-4">
                                 Tên sự kiện
                             </th>
-                            <th className="px-5 py-4">Ban tổ chức</th>
-                            <th className="px-5 py-4">Danh mục</th>
-                            <th className="min-w-[180px] px-5 py-4">
+                            <th className="hidden px-3 py-4 md:table-cell md:w-52 md:px-4">Ban tổ chức</th>
+                            <th className="hidden w-28 px-3 py-4 lg:table-cell lg:px-4">Danh mục</th>
+                            <th className="hidden w-36 px-3 py-4 md:table-cell md:px-4">
                                 Thời gian
                             </th>
-                            <th className="px-5 py-4">Trạng thái</th>
-                            <th className="w-[220px] px-5 py-4 text-center">
+                            <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                            <th className="w-36 px-2 py-4 text-center">
                                 Thao tác
                             </th>
                         </tr>
@@ -148,51 +119,52 @@ function EventTable({
                                         key={event.id || event._id || index}
                                         className="hover:bg-gray-50"
                                     >
-                                        <td className="px-5 py-4">
+                                        <td className="px-3 py-4 sm:px-4">
                                             {(currentPage - 1) * pageSize +
                                                 index +
                                                 1}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="font-medium text-gray-900">
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <div className="truncate font-medium text-gray-900" title={event.name || ""}>
                                                 {event.name || "Chưa cập nhật"}
                                             </div>
-                                            <div className="mt-1 text-xs text-gray-500">
+                                            <div className="mt-1 truncate text-xs text-gray-500">
                                                 {event.location || "—"}
                                             </div>
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <p className="font-medium text-gray-700">
+                                        <td className="hidden px-3 py-4 md:table-cell md:px-4">
+                                            <p className="truncate font-medium text-gray-700">
                                                 {getOrganizerName(event)}
                                             </p>
-                                            <p className="mt-1 text-xs text-gray-500">
+                                            <p className="mt-1 truncate text-xs text-gray-500">
                                                 {event.organizer?.email || "—"}
                                             </p>
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4">
                                             {event.category?.name || "—"}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            {formatDate(event.startAt)}
-                                            <div className="mt-1 text-xs text-gray-500">
+                                        <td className="hidden px-3 py-4 md:table-cell md:px-4">
+                                            <div className="truncate">{formatDate(event.startAt)}</div>
+                                            <div className="mt-1 truncate text-xs text-gray-500">
                                                 {formatDate(event.endAt)}
                                             </div>
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <span
-                                                className={`rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <StatusBadge
+                                                tone={status.tone}
+                                                size="md"
                                             >
                                                 {status.label}
-                                            </span>
+                                            </StatusBadge>
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="flex items-center justify-center gap-3">
+                                        <td className="px-2 py-4">
+                                            <div className="flex items-center justify-center gap-1.5">
                                                 <IconButton
                                                     icon="view"
                                                     variant="view"

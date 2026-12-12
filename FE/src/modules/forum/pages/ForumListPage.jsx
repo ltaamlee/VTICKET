@@ -18,7 +18,6 @@ function ForumListPage() {
     const [profileAvatar, setProfileAvatar] = useState("");
     const [profileName, setProfileName] = useState("");
 
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const keyword = searchParams.get("keyword") || "";
     const eventId = searchParams.get("eventId") || "";
     const sortBy = searchParams.get("sortBy") || "newest";
@@ -374,20 +373,12 @@ function ForumListPage() {
                                 <ForumPostFeed
                                     ref={feedRef}
                                     filters={{
-                                        page,
                                         keyword,
                                         eventId,
                                         mine,
                                         liked,
                                         sortBy,
                                     }}
-                                    onPageChange={(nextPage) =>
-                                        updateFilters(
-                                            { page: nextPage > 1 ? nextPage : "" },
-                                            { resetPage: false }
-                                        )
-                                    }
-                                    onResetToFirstPage={() => updateFilters({}, { resetPage: true })}
                                     preloadedEvents={taggableEvents}
                                     hasActiveFilters={hasActiveFilters}
                                     onResetFilters={handleClearFilters}

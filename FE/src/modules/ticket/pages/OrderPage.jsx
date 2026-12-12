@@ -3,13 +3,15 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
-import { cancelOrder, createCheckout, getOrder } from "../services/orderService";
+import { cancelOrder, createCheckout, createPayosCheckout, getOrder, payOrderWithWallet, syncPayosOrder } from "../services/orderService";
+import { getMyWallet } from "../../wallet/services/walletService";
+import { formatVnd } from "../../wallet/constants/walletConstants";
 import { getProfile, updateProfile } from "../../profile/services/profileService";
 import BookingCountdown from "../components/BookingCountdown";
-
-function money(amount) {
-    return `${Number(amount).toLocaleString("vi-VN")} đ`;
-}
+import OrderBuyerInfoCard from "../components/OrderBuyerInfoCard";
+import OrderStatusBadge from "../components/OrderStatusBadge";
+import OrderSummaryCard from "../components/OrderSummaryCard";
+import OrderTicketCard from "../components/OrderTicketCard";
 
 export default function OrderPage() {
     const { id } = useParams();
@@ -27,9 +29,23 @@ export default function OrderPage() {
     const [profileAttempt, setProfileAttempt] = useState(0);
     const [buyerForm, setBuyerForm] = useState({ fullName: "", phone: "", email: "" });
     const [agreedTerms, setAgreedTerms] = useState(false);
+    const [walletBalance, setWalletBalance] = useState(null);
+    const [payMethod, setPayMethod] = useState("SEPAY");
     const [showLeaveModal, setShowLeaveModal] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const allowLeaveRef = useRef(false);
+
+    useEffect(() => {
+        let cancelled = false;
+        getMyWallet({ page: 1 })
+            .then((res) => {
+                if (!cancelled) setWalletBalance(res.data?.wallet?.availableBalance ?? 0);
+            })
+            .catch(() => {
+                if (!cancelled) setWalletBalance(null);
+            });
+        return () => { cancelled = true; };
+    }, []);
 
     useEffect(() => {
         let cancelled = false;
@@ -54,7 +70,11 @@ export default function OrderPage() {
         let timeout;
         async function refresh() {
             try {
-                const response = await getOrder(id, { sync: searchParams.get("payment") === "success" });
+                // Quay về từ PayOS: đối soát chủ động với payOS trước khi tải đơn.
+                if (searchParams.get("provider") === "payos" && searchParams.get("payment") === "success") {
+                    await syncPayosOrder(id).catch(() => {});
+                }
+                const response = await getOrder(id, { sync: searchParams.get("payment") === "success" && searchParams.get("provider") !== "payos" });
                 if (!cancelled) {
                     setNow(Date.now());
                     if (response.data.serverTime) setOffset(new Date(response.data.serverTime).getTime() - Date.now());
@@ -85,8 +105,6 @@ export default function OrderPage() {
     }, [id, navigate, searchParams]);
 
     const remaining = order?.expiresAt && now !== null ? Math.max(0, Math.ceil((new Date(order.expiresAt).getTime() - now - offset) / 1000)) : 0;
-    const minutes = Math.floor(remaining / 60);
-    const seconds = String(remaining % 60).padStart(2, "0");
     const reachedExpiry = now !== null && remaining === 0;
 
     useEffect(() => {
@@ -167,20 +185,58 @@ export default function OrderPage() {
         }
     }
 
-    const statusConfig = {
-        PAID: { label: "Đã thanh toán", className: "bg-emerald-50 text-emerald-700 border-emerald-200" },
-        PENDING_PAYMENT: { label: "Chờ thanh toán", className: "bg-amber-50 text-amber-700 border-amber-200" },
-        EXPIRED: { label: "Đã hết hạn", className: "bg-rose-50 text-rose-700 border-rose-200" },
-        CANCELLED: { label: "Đã hủy", className: "bg-slate-100 text-slate-700 border-slate-200" },
-    };
-    const currentStatus = statusConfig[order?.status] || { label: order?.status || "", className: "bg-slate-100 text-slate-700 border-slate-200" };
+    async function payWithWallet() {
+        setPaying(true);
+        setError("");
+        try {
+            await payOrderWithWallet(id);
+            allowLeaveRef.current = true;
+            navigate(`/orders/${id}`, { replace: true });
+            window.location.reload();
+        } catch (err) {
+            setError(err.message || "Không thể thanh toán bằng ví");
+            setPaying(false);
+        }
+    }
+
+    async function payWithPayos() {
+        setPaying(true);
+        setError("");
+        try {
+            const response = await createPayosCheckout(id);
+            const { checkoutUrl } = response.data || {};
+            const target = new URL(checkoutUrl);
+            if (target.protocol !== "https:") {
+                throw new Error("Địa chỉ cổng thanh toán không hợp lệ");
+            }
+            allowLeaveRef.current = true;
+            window.location.href = target.href;
+        } catch (err) {
+            setError(err.message || "Không thể chuyển đến PayOS");
+            setPaying(false);
+        }
+    }
+
     const totalTickets = order?.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0;
+    const canPay = order?.status === "PENDING_PAYMENT";
+    const walletInsufficient =
+        payMethod === "WALLET" && walletBalance !== null && walletBalance < (order?.totalAmount || 0);
+    const payDisabled =
+        paying ||
+        remaining === 0 ||
+        !profile ||
+        !agreedTerms ||
+        !buyerForm.fullName.trim() ||
+        !buyerForm.phone.trim() ||
+        !buyerForm.email.trim() ||
+        walletInsufficient;
 
     return (
-        <div className="min-h-screen bg-slate-50 flex flex-col">
+        <div className="flex min-h-screen flex-col bg-slate-50">
             <Header />
-            {order?.status === "PENDING_PAYMENT" && <BookingCountdown expiresAt={order.expiresAt} now={now === null ? null : now + offset} />}
-            <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:py-10">
+            {canPay && <BookingCountdown expiresAt={order.expiresAt} now={now === null ? null : now + offset} />}
+
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
@@ -192,11 +248,7 @@ export default function OrderPage() {
                             </p>
                         )}
                     </div>
-                    {order && (
-                        <span className={`inline-flex items-center rounded-full border px-3.5 py-1 text-sm font-semibold ${currentStatus.className}`}>
-                            {currentStatus.label}
-                        </span>
-                    )}
+                    {order && <OrderStatusBadge status={order.status} />}
                 </div>
 
                 {loading && (
@@ -218,186 +270,126 @@ export default function OrderPage() {
                 {order && (
                     <div className="mt-6 grid gap-6 lg:grid-cols-3">
                         <div className="space-y-6 lg:col-span-2">
-                            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                                    <h2 className="text-base font-bold text-slate-900">Thông tin người mua</h2>
-                                    <Link to="/profile" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
-                                        Chỉnh sửa hồ sơ
-                                    </Link>
-                                </div>
-                                {profileError ? (
-                                    <div className="mt-4 text-sm text-rose-600">
-                                        <p role="alert">{profileError}</p>
-                                        <button
-                                            type="button"
-                                            className="mt-2 font-semibold underline"
-                                            onClick={() => setProfileAttempt((current) => current + 1)}
-                                        >
-                                            Thử tải lại
-                                        </button>
-                                    </div>
-                                ) : profile ? (
-                                    <div className="mt-4 grid gap-4 sm:grid-cols-2 text-sm">
-                                        <div>
-                                            <label htmlFor="buyer-fullName" className="block text-xs font-semibold text-slate-700">
-                                                Họ và tên <span className="text-rose-500">*</span>
-                                            </label>
-                                            <input
-                                                id="buyer-fullName"
-                                                type="text"
-                                                value={buyerForm.fullName}
-                                                onChange={(e) => setBuyerForm((prev) => ({ ...prev, fullName: e.target.value }))}
-                                                placeholder="Nhập họ và tên"
-                                                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label htmlFor="buyer-phone" className="block text-xs font-semibold text-slate-700">
-                                                Số điện thoại <span className="text-rose-500">*</span>
-                                            </label>
-                                            <input
-                                                id="buyer-phone"
-                                                type="tel"
-                                                value={buyerForm.phone}
-                                                onChange={(e) => setBuyerForm((prev) => ({ ...prev, phone: e.target.value }))}
-                                                placeholder="Nhập số điện thoại"
-                                                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                                            />
-                                        </div>
-                                        <div className="sm:col-span-2">
-                                            <label htmlFor="buyer-email" className="block text-xs font-semibold text-slate-700">
-                                                Email nhận vé <span className="text-rose-500">*</span>
-                                            </label>
-                                            <input
-                                                id="buyer-email"
-                                                type="email"
-                                                value={buyerForm.email}
-                                                onChange={(e) => setBuyerForm((prev) => ({ ...prev, email: e.target.value }))}
-                                                placeholder="Nhập email"
-                                                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                                            />
-                                        </div>
-                                    </div>
-                                ) : (
-                                    <p className="mt-4 text-sm text-slate-500">Đang tải thông tin cá nhân...</p>
-                                )}
-                            </section>
+                            <OrderBuyerInfoCard
+                                editable
+                                profile={profile}
+                                buyerForm={buyerForm}
+                                onChange={setBuyerForm}
+                                profileError={profileError}
+                                onRetry={() => setProfileAttempt((current) => current + 1)}
+                            />
 
                             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                                 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                                    <h2 className="text-base font-bold text-slate-900">Chi tiết vé</h2>
+                                    <h2 className="text-base font-semibold text-slate-900">Chi tiết vé</h2>
                                     <span className="text-sm font-medium text-slate-500">{totalTickets} vé</span>
                                 </div>
                                 <div className="divide-y divide-slate-100">
                                     {order.items.map((item) => (
-                                        <div key={item.id} className="py-4 first:pt-4 last:pb-0">
-                                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                                <div>
-                                                    <p className="font-bold text-slate-900">{item.ticketType.event.name}</p>
-                                                    <p className="mt-1 text-sm font-medium text-slate-700">
-                                                        {item.ticketType.name} × {item.quantity}
-                                                    </p>
-                                                    {item.ticketType.session && (
-                                                        <p className="mt-1 text-xs text-slate-500">
-                                                            Suất diễn: {new Date(item.ticketType.session.startAt).toLocaleString("vi-VN")}
-                                                        </p>
-                                                    )}
-                                                </div>
-                                                <p className="font-bold text-slate-900">{money(item.subtotal)}</p>
-                                            </div>
-                                            {item.tickets?.length > 0 && (
-                                                <div className="mt-3 flex flex-wrap gap-2">
-                                                    {item.tickets.map((ticket) => (
-                                                        <span
-                                                            key={ticket.ticketCode}
-                                                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
-                                                        >
-                                                            <span className="font-mono font-semibold text-slate-900">{ticket.ticketCode}</span>
-                                                            {ticket.seat && (
-                                                                <span className="text-slate-500">
-                                                                    · Ghế {ticket.seat.rowLabel}{ticket.seat.seatNumber}
-                                                                </span>
-                                                            )}
-                                                        </span>
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
+                                        <OrderTicketCard key={item.id} item={item} />
                                     ))}
                                 </div>
                             </section>
                         </div>
 
-                        <aside className="space-y-4">
-                            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                                <h2 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-4">
-                                    Tóm tắt đơn hàng
-                                </h2>
-                                <dl className="mt-4 space-y-3 text-sm">
-                                    {order.orderCode && (
-                                        <div className="flex items-center justify-between gap-2">
-                                            <dt className="text-slate-500">Mã đơn hàng</dt>
-                                            <dd className="font-mono font-semibold text-slate-900">{order.orderCode}</dd>
-                                        </div>
-                                    )}
-                                    <div className="flex items-center justify-between gap-2">
-                                        <dt className="text-slate-500">Số lượng vé</dt>
-                                        <dd className="font-semibold text-slate-900">{totalTickets} vé</dd>
-                                    </div>
-
-                                    <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
-                                        <dt>Tổng thanh toán</dt>
-                                        <dd className="text-blue-600">{money(order.totalAmount)}</dd>
-                                    </div>
-                                </dl>
-
-                                <div className="mt-6 space-y-3">
-                                    {order.status === "PENDING_PAYMENT" && (
-                                        <>
-                                            <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-600 select-none">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={agreedTerms}
-                                                    onChange={(e) => setAgreedTerms(e.target.checked)}
-                                                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                                                />
-                                                <span>
-                                                    Tôi đồng ý với <span className="font-semibold text-slate-800">Điều khoản sử dụng</span> và <span className="font-semibold text-slate-800">Chính sách mua vé</span> của VTicket.
+                        <aside>
+                            <OrderSummaryCard order={order} totalTickets={totalTickets}>
+                                {canPay && (
+                                    <>
+                                        <label className="flex cursor-pointer select-none items-start gap-2.5 text-xs text-slate-600">
+                                            <input
+                                                type="checkbox"
+                                                checked={agreedTerms}
+                                                onChange={(e) => setAgreedTerms(e.target.checked)}
+                                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                            />
+                                            <span>
+                                                Tôi đồng ý với <span className="font-semibold text-slate-800">Điều khoản sử dụng</span> và{" "}
+                                                <span className="font-semibold text-slate-800">Chính sách mua vé</span> của VTicket.
+                                            </span>
+                                        </label>
+                                        <div className="space-y-2">
+                                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phương thức thanh toán</p>
+                                            {(order.paymentOptions?.sepay ?? true) && (
+                                                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                                                    <span className="flex items-center gap-2">
+                                                        <input
+                                                            type="radio"
+                                                            name="payMethod"
+                                                            checked={payMethod === "SEPAY"}
+                                                            onChange={() => setPayMethod("SEPAY")}
+                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                        />
+                                                        Chuyển khoản ngân hàng (SePay)
+                                                    </span>
+                                                </label>
+                                            )}
+                                            {(order.paymentOptions?.payos ?? true) && (
+                                                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                                                    <span className="flex items-center gap-2">
+                                                        <input
+                                                            type="radio"
+                                                            name="payMethod"
+                                                            checked={payMethod === "PAYOS"}
+                                                            onChange={() => setPayMethod("PAYOS")}
+                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                        />
+                                                        Cổng PayOS (QR / thẻ)
+                                                    </span>
+                                                </label>
+                                            )}
+                                            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
+                                                <span className="flex items-center gap-2">
+                                                    <input
+                                                        type="radio"
+                                                        name="payMethod"
+                                                        checked={payMethod === "WALLET"}
+                                                        onChange={() => setPayMethod("WALLET")}
+                                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                    />
+                                                    Ví điện tử VTicket
+                                                </span>
+                                                <span className={`font-semibold ${walletBalance === null ? "text-slate-400" : "text-emerald-600"}`}>
+                                                    {walletBalance === null ? "—" : formatVnd(walletBalance)}
                                                 </span>
                                             </label>
-                                            <button
-                                                type="button"
-                                                onClick={pay}
-                                                disabled={
-                                                    paying ||
-                                                    remaining === 0 ||
-                                                    !profile ||
-                                                    !agreedTerms ||
-                                                    !buyerForm.fullName.trim() ||
-                                                    !buyerForm.phone.trim() ||
-                                                    !buyerForm.email.trim()
-                                                }
-                                                className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
-                                            >
-                                                {paying ? "Đang chuyển đến SePay..." : "Thanh toán qua SePay"}
-                                            </button>
-                                        </>
-                                    )}
-                                    {order.status === "EXPIRED" && (order.eventId || order.items[0]?.ticketType.event.id) && (
-                                        <Link
-                                            to={`/events/${encodeURIComponent(order.eventId || order.items[0].ticketType.event.id)}`}
-                                            className="block w-full rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-slate-800"
+                                            {walletInsufficient && (
+                                                <p className="text-xs text-red-600">
+                                                    Số dư ví không đủ để thanh toán đơn này.
+                                                </p>
+                                            )}
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={payMethod === "WALLET" ? payWithWallet : payMethod === "PAYOS" ? payWithPayos : pay}
+                                            disabled={payDisabled}
+                                            className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
-                                            Đặt lại vé
-                                        </Link>
-                                    )}
-                                </div>
-                            </div>
+                                            {paying
+                                                ? "Đang xử lý..."
+                                                : payMethod === "WALLET"
+                                                    ? "Thanh toán bằng ví"
+                                                    : payMethod === "PAYOS"
+                                                        ? "Thanh toán qua PayOS"
+                                                        : "Thanh toán qua SePay"}
+                                        </button>
+                                    </>
+                                )}
+                                {order.status === "EXPIRED" && (order.eventId || order.items[0]?.ticketType.event.id) && (
+                                    <Link
+                                        to={`/events/${encodeURIComponent(order.eventId || order.items[0].ticketType.event.id)}`}
+                                        className="block w-full rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-slate-800"
+                                    >
+                                        Đặt lại vé
+                                    </Link>
+                                )}
+                            </OrderSummaryCard>
                         </aside>
                     </div>
                 )}
             </main>
             <Footer />
+
             {showLeaveModal && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-[2px]">
                     <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">

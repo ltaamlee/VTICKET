@@ -31,6 +31,12 @@ class ResaleController {
             pageSize: req.query.pageSize,
             keyword: req.query.keyword,
             categoryId: req.query.categoryId,
+            location: req.query.location,
+            timeFrame: req.query.timeFrame,
+            startDate: req.query.startDate,
+            endDate: req.query.endDate,
+            minPrice: req.query.minPrice,
+            maxPrice: req.query.maxPrice,
             sortBy: req.query.sortBy,
             sortOrder: req.query.sortOrder,
         });

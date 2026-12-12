@@ -131,6 +131,8 @@ enum PaymentMethod {
   ZALOPAY
   CASH
   SEPAY
+  PAYOS
+  WALLET
 }
 
 enum PaymentStatus {
@@ -182,6 +184,41 @@ enum OrganizerType {
   BUSINESS
 }
 
+// ==================== VÍ ĐIỆN TỬ (WALLET) ====================
+
+// Loại chủ ví: ví của người dùng hoặc ví hệ thống (doanh thu phí sàn của Admin)
+enum WalletOwnerType {
+  USER
+  PLATFORM
+}
+
+// Loại giao dịch ví
+enum WalletTransactionType {
+  RESALE_SALE     // Người bán vé bán lại nhận tiền
+  EVENT_REVENUE   // Ban tổ chức nhận doanh thu bán vé sự kiện
+  PLATFORM_FEE    // Admin (ví hệ thống) nhận phí sàn
+  WITHDRAW        // Giữ tiền khi tạo yêu cầu rút
+  WITHDRAW_REFUND // Hoàn tiền khi yêu cầu rút bị huỷ/từ chối
+  WALLET_TOPUP    // Nạp tiền vào ví qua cổng thanh toán
+  WALLET_PAYMENT  // Thanh toán đơn mua vé bằng số dư ví
+  REFUND          // Hoàn tiền đơn hàng về ví
+  ADJUSTMENT      // Admin điều chỉnh thủ công
+}
+
+enum WalletTransactionStatus {
+  PENDING
+  COMPLETED
+  REVERSED
+}
+
+enum WithdrawRequestStatus {
+  PENDING   // Chờ admin xử lý
+  APPROVED  // Admin đã duyệt, chờ chuyển khoản
+  PAID      // Đã chuyển khoản
+  REJECTED  // Bị từ chối (hoàn tiền về ví)
+  CANCELLED // Người dùng tự huỷ (hoàn tiền về ví)
+}
+
 // ==========================================
 // MODELS
 // ==========================================
@@ -223,8 +260,35 @@ model User {
   seatMaps           SeatMap[] @relation("OrganizerSeatMaps")
   resaleOrders       ResaleOrder[]
   notifications     Notification[]
+  wallet            Wallet?
+  withdrawRequests  WithdrawRequest[]
+  walletTopups      WalletTopup[]
+  receivedSupportEmails SupportEmail[] @relation("SupportEmailRecipient")
+  sentSupportEmails     SupportEmail[] @relation("SupportEmailSender")
 
   @@map("users")
+}
+
+// Email hỗ trợ do Admin gửi cho người dùng (trang Hỗ trợ khách hàng).
+// Lưu bản ghi để Admin xem lại lịch sử đã gửi, kể cả khi gửi thất bại.
+model SupportEmail {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  recipientId    String   @db.ObjectId
+  recipient      User     @relation("SupportEmailRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  // Ảnh chụp email người nhận tại thời điểm gửi (phòng khi tài khoản đổi email).
+  recipientEmail String   @map("recipient_email")
+  senderId       String   @db.ObjectId
+  sender         User     @relation("SupportEmailSender", fields: [senderId], references: [id])
+  subject        String
+  contentHtml    String   @map("content_html")
+  // SENT | FAILED
+  status         String   @default("SENT")
+  errorMessage   String?  @map("error_message")
+  createdAt      DateTime @default(now())
+
+  @@index([recipientId, createdAt])
+  @@index([status])
+  @@map("supportEmails")
 }
 
 model UserProfile {
@@ -245,6 +309,7 @@ model Category {
   id        String   @id @default(auto()) @map("_id") @db.ObjectId
   name      String   @unique
   slug      String   @unique
+  thumbnailUrl String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -503,6 +568,29 @@ model SeatAllocation {
 
   @@index([orderId])
   @@map("seatAllocations")
+}
+
+model PayosIntent {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  // Mã đơn (số nguyên) gửi cho payOS; payOS trả lại trong webhook/return.
+  orderCode     Int      @unique
+  // Đích thanh toán: ORDER (đơn vé) hoặc TOPUP (nạp ví)
+  targetType    String   @default("ORDER")
+  targetId      String   @db.ObjectId
+  orderId       String?  @db.ObjectId
+  userId        String   @db.ObjectId
+  amount        Float
+  paymentLinkId String?
+  checkoutUrl   String?
+  qrCode        String?
+  status        String   @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
+  paidAt        DateTime?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([orderId])
+  @@index([userId, createdAt])
+  @@map("payosIntents")
 }
 
 model SePayNotification {
@@ -800,4 +888,112 @@ model Notification {
   @@index([type])
   @@index([channel, emailedAt])
   @@map("notifications")
+}
+
+// ==================== VÍ ĐIỆN TỬ (WALLET) ====================
+
+// Ví điện tử dùng chung cho khách hàng, ban tổ chức, admin và ví hệ thống.
+// Số dư luôn tính lại từ sổ cái giao dịch (WalletTransaction) khi có tranh chấp.
+model Wallet {
+  id        String          @id @default(auto()) @map("_id") @db.ObjectId
+  // Một người dùng có đúng một ví; ví hệ thống để null và dùng ownerType PLATFORM.
+  userId    String?         @unique @db.ObjectId
+  user      User?           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ownerType WalletOwnerType @default(USER)
+
+  // Số dư khả dụng (có thể rút ngay).
+  balance Float @default(0)
+  // Tổng tiền đang bị giữ cho các yêu cầu rút chưa hoàn tất.
+  frozenBalance Float @default(0) @map("frozen_balance")
+  // Tổng tiền đã nhận (trọn đời), phục vụ hiển thị thống kê.
+  totalEarned Float @default(0) @map("total_earned")
+  totalWithdrawn Float @default(0) @map("total_withdrawn")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  transactions     WalletTransaction[]
+  withdrawRequests WithdrawRequest[]
+  topups           WalletTopup[]
+
+  @@index([ownerType])
+  @@map("wallets")
+}
+
+// Sổ cái giao dịch ví (bất biến - không sửa/xoá, chỉ ghi thêm).
+model WalletTransaction {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  walletId  String    @db.ObjectId
+  wallet    Wallet    @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  type      WalletTransactionType
+  status    WalletTransactionStatus @default(COMPLETED)
+  // Số tiền: dương = ghi có, âm = ghi nợ.
+  amount    Float
+  // Số dư ví sau giao dịch (để đối chiếu nhanh).
+  balanceAfter Float? @map("balance_after")
+  description String?
+  // Liên kết nguồn phát sinh (đơn bán lại, đơn hàng, yêu cầu rút...).
+  referenceType String? @map("reference_type")
+  referenceId   String? @map("reference_id")
+  // Khoá chống ghi trùng (idempotency): cùng một nguồn chỉ ghi một lần.
+  idempotencyKey String? @unique @map("idempotency_key")
+  createdAt DateTime @default(now())
+
+  @@index([walletId, createdAt])
+  @@index([type])
+  @@index([referenceType, referenceId])
+  @@map("walletTransactions")
+}
+
+// Yêu cầu rút tiền từ ví. Tiền được giữ ngay khi tạo, chỉ trừ khỏi số dư khi admin duyệt/chuyển khoản.
+model WithdrawRequest {
+  id            String               @id @default(auto()) @map("_id") @db.ObjectId
+  requestCode   String               @unique
+  walletId      String               @db.ObjectId
+  wallet        Wallet               @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  userId        String               @db.ObjectId
+  user          User                 @relation(fields: [userId], references: [id])
+  amount        Float
+  status        WithdrawRequestStatus @default(PENDING)
+
+  // Thông tin nhận tiền
+  bankName      String
+  bankAccountNumber String @map("bank_account_number")
+  bankAccountName   String @map("bank_account_name")
+
+  // Xử lý của admin
+  processedBy   String?  @db.ObjectId
+  processedAt   DateTime?
+  transferRef   String?  @map("transfer_ref")
+  note          String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([walletId])
+  @@map("withdrawRequests")
+}
+
+// Lượt nạp tiền vào ví qua cổng thanh toán (SePay). Tiền chỉ được cộng vào ví
+// khi IPN xác nhận đã thanh toán; mỗi reference là một mã đơn thanh toán riêng.
+model WalletTopup {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  reference   String   @unique
+  walletId    String   @db.ObjectId
+  wallet      Wallet   @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  userId      String   @db.ObjectId
+  user        User     @relation(fields: [userId], references: [id])
+  amount      Float
+  status      String   @default("PENDING") // PENDING | PAID | EXPIRED | CANCELLED
+  transactionId String? @map("transaction_id")
+  paidAt      DateTime? @map("paid_at")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([userId, createdAt])
+  @@index([status, expiresAt])
+  @@map("walletTopups")
 }

@@ -167,6 +167,8 @@ class OrganizerEventService extends BaseService {
         page = 1,
         keyword = "",
         status = "",
+        categoryId = "",
+        approvedOnly = false,
     }) {
         this.validateOrganizer(organizerId);
         await syncCompletedEvents();
@@ -179,6 +181,12 @@ class OrganizerEventService extends BaseService {
             typeof keyword === "string" ? keyword.trim() : "";
 
         const where = { organizerId };
+
+        // Chỉ sự kiện đã được duyệt mới dùng được cho check-in.
+        // (Màn check-in gọi getEvents kèm approvedOnly=true.)
+        if (approvedOnly) {
+            where.status = "APPROVED";
+        }
 
         if (searchKeyword) {
             where.OR = [
@@ -203,6 +211,10 @@ class OrganizerEventService extends BaseService {
             }
 
             where.status = status;
+        }
+
+        if (categoryId) {
+            where.categoryId = categoryId;
         }
 
         const [events, totalEvents] = await Promise.all([

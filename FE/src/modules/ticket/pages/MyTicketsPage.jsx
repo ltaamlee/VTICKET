@@ -1,17 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket } from "lucide-react";
+import { Ticket, Repeat2 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
 import { useAlert } from "../../../contexts/AlertContext";
 import MyTicketCard from "../../resale/components/MyTicketCard";
 import ResaleForm from "../../resale/components/ResaleForm";
+import TicketDetailModal from "../components/TicketDetailModal";
 import { listMyOwnedTickets } from "../../resale/services/resaleService";
 
 const FILTERS = [
     { key: "all", label: "Tất cả" },
-    { key: "resellable", label: "Có thể bán lại" },
+    { key: "upcoming", label: "Sắp diễn ra" },
+    { key: "ongoing", label: "Đang diễn ra" },
+    { key: "ended", label: "Đã kết thúc" },
     { key: "onResale", label: "Đang bán lại" },
     { key: "used", label: "Đã check-in" },
 ];
@@ -25,6 +28,7 @@ export default function MyTicketsPage() {
     const [reloadKey, setReloadKey] = useState(0);
 
     const [selectedTicket, setSelectedTicket] = useState(null);
+    const [viewTicket, setViewTicket] = useState(null);
     const { showAlert } = useAlert();
 
     useEffect(() => {
@@ -57,8 +61,12 @@ export default function MyTicketsPage() {
 
     const filteredTickets = useMemo(() => {
         switch (filter) {
-            case "resellable":
-                return tickets.filter((t) => t.canResell);
+            case "upcoming":
+                return tickets.filter((t) => t.eventPhase === "UPCOMING");
+            case "ongoing":
+                return tickets.filter((t) => t.eventPhase === "ONGOING");
+            case "ended":
+                return tickets.filter((t) => t.eventPhase === "ENDED");
             case "onResale":
                 return tickets.filter((t) => t.isOnResale);
             case "used":
@@ -104,13 +112,22 @@ export default function MyTicketsPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                    Vé của tôi
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">
-                    Quản lý các vé đã mua và đăng bán lại khi không tham dự.
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        Vé của tôi
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Quản lý các vé đã mua và đăng bán lại khi không tham dự.
+                    </p>
+                </div>
+                <Link
+                    to="/resales"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                >
+                    <Repeat2 className="h-3.5 w-3.5" />
+                    Bán vé
+                </Link>
             </div>
 
             {/* Bộ lọc */}
@@ -183,6 +200,7 @@ export default function MyTicketsPage() {
                             key={ticket.id}
                             ticket={ticket}
                             onResell={setSelectedTicket}
+                            onView={setViewTicket}
                         />
                     ))}
                 </div>
@@ -196,6 +214,14 @@ export default function MyTicketsPage() {
                         onPageChange={setPage}
                     />
                 </div>
+            )}
+
+            {/* Modal xem chi tiết vé */}
+            {viewTicket && (
+                <TicketDetailModal
+                    ticket={viewTicket}
+                    onClose={() => setViewTicket(null)}
+                />
             )}
 
             {/* Modal đăng bán */}

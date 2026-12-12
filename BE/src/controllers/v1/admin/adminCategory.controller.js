@@ -9,11 +9,12 @@ class AdminCategoryController{
 
     // Lấy danh sách danh mục
     getCategories = asyncHandler(async (req, res) => {
-        const { page = 1, keyword = "", role = ""} = req.query;
+        const { page = 1, keyword = "", pageSize } = req.query;
 
         const result = await this.adminCategoryService.getCategories({
             page,
             keyword,
+            pageSize,
         });
 
         return sendResponse(res, 200, "Lấy danh sách danh mục thành công", {
@@ -35,11 +36,12 @@ class AdminCategoryController{
 
     // Tạo danh mục
     createCategory = asyncHandler(async (req, res) => {
-        const { name, slug } = req.body;
+        const { name, slug, thumbnailUrl } = req.body;
 
         const result = await this.adminCategoryService.createCategory({
             name,
             slug,
+            thumbnailUrl,
         });
 
         return sendResponse(res, 201, "Tạo danh mục thành công", result);

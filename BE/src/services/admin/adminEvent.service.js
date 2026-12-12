@@ -21,6 +21,7 @@ class AdminEventService extends BaseService {
         keyword = "",
         status = "",
         categoryId = "",
+        organizerId = "",
     } = {}) {
         await syncCompletedEvents();
         const currentPage = Math.max(1, Number(page) || 1);
@@ -87,6 +88,14 @@ class AdminEventService extends BaseService {
             }
 
             where.categoryId = categoryId;
+        }
+
+        if (organizerId) {
+            if (!/^[a-fA-F0-9]{24}$/.test(organizerId)) {
+                this.throwError("ID ban tổ chức không hợp lệ");
+            }
+
+            where.organizerId = organizerId;
         }
 
         const [events, totalEvents] = await Promise.all([
@@ -574,7 +583,7 @@ class AdminEventService extends BaseService {
             event.status === EventStatus.COMPLETED
         ) {
             this.throwError(
-                "Không thể hủy sự kiện đã bị hủy hoặc đã hoàn thành"
+                "Không thể hủy sự kiện đã bị hủy hoặc đã kết thúc"
             );
         }
 

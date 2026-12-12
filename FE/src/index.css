@@ -99,6 +99,52 @@ html.dark textarea {
   border-color: #334155;
 }
 
+/* Bang du lieu dung chung cho moi vai tro (admin, organizer, khach hang):
+   noi dung chu den de de doc, dong tieu de in dam tren nen mau he thong.
+   Nen tieu de pha tu --primary-color (mau chu dao trong System Setting) voi
+   do dam vua du de thay ro, nen doi mau he thong la dong tieu de cua tat ca
+   cac bang doi theo.
+   - .admin-table: cac bang khu vuc quan tri
+   - .data-table: cac bang con lai (organizer, vi, ho so...) */
+:is(.admin-table, .data-table) thead {
+  background-color: color-mix(in oklab, var(--primary-color, #2563eb) 18%, #ffffff);
+  border-bottom: 1px solid color-mix(in oklab, var(--primary-color, #2563eb) 32%, #ffffff);
+}
+
+:is(.admin-table, .data-table) thead th {
+  color: #111827;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.025em;
+}
+
+:is(.admin-table, .data-table) tbody td {
+  color: #111827;
+}
+
+/* Cac chuoi xam nhat trong bang (meta, ngay, email...) duoc dua ve mau chu
+   chinh de khong bi "mo". Bo qua badge (rounded-full) de mau trang thai
+   (emerald, amber, rose...) van giu nguyen. */
+:is(.admin-table, .data-table) tbody :is(.text-gray-400, .text-gray-500, .text-gray-600,
+  .text-gray-700, .text-gray-800, .text-slate-400, .text-slate-500,
+  .text-slate-600, .text-slate-700, .text-slate-800):not([class*="rounded-full"]) {
+  color: #111827 !important;
+}
+
+/* Che do toi: giu do tuong phan tren nen toi. */
+html.dark :is(.admin-table, .data-table) thead {
+  background-color: color-mix(in oklab, var(--primary-color, #2563eb) 20%, #0f172a);
+  border-bottom-color: color-mix(in oklab, var(--primary-color, #2563eb) 45%, #0f172a);
+}
+
+html.dark :is(.admin-table, .data-table) thead th,
+html.dark :is(.admin-table, .data-table) tbody td,
+html.dark :is(.admin-table, .data-table) tbody :is(.text-gray-400, .text-gray-500, .text-gray-600,
+  .text-gray-700, .text-gray-800, .text-slate-400, .text-slate-500,
+  .text-slate-600, .text-slate-700, .text-slate-800):not([class*="rounded-full"]) {
+  color: #f1f5f9 !important;
+}
+
 /* Ẩn con mắt xem mật khẩu mặc định của trình duyệt*/
 
 input::-ms-reveal,

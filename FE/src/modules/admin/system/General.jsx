@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
     RotateCcw,
     Image,
-    Mail,
     Type,
     LoaderCircle,
     List,
@@ -26,7 +25,6 @@ import {
 const initialForm = {
     title: "VTicket",
     logoUrl: "",
-    supportEmail: "",
     theme: "light",
     primaryColor: DEFAULT_BRAND_COLOR,
     defaultPageSize: 10,
@@ -335,7 +333,6 @@ function General({ onAlert }) {
 
         const title = form.title.trim();
         const logoUrl = form.logoUrl.trim();
-        const supportEmail = form.supportEmail.trim();
         const primaryColor = form.primaryColor.trim();
         const defaultPageSize = Number(form.defaultPageSize);
 
@@ -350,14 +347,6 @@ function General({ onAlert }) {
 
         if (logoUrl && !isValidLogo) {
             setError("Logo phải là đường dẫn ảnh hợp lệ hoặc ảnh được tải lên.");
-            return;
-        }
-
-        if (
-            supportEmail &&
-            !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)
-        ) {
-            setError("Email hỗ trợ không hợp lệ.");
             return;
         }
 
@@ -387,7 +376,6 @@ function General({ onAlert }) {
             await updateSettings("general", {
                 title,
                 logoUrl,
-                supportEmail,
                 theme: form.theme,
                 primaryColor,
                 defaultPageSize,
@@ -396,7 +384,6 @@ function General({ onAlert }) {
             updateLocalSettings({
                 title,
                 logoUrl,
-                supportEmail,
                 theme: form.theme,
                 primaryColor,
                 defaultPageSize,
@@ -536,35 +523,6 @@ function General({ onAlert }) {
                                 </div>
                             </div>
                         </div>
-                    </div>
-                </section>
-
-                {/* THONG TIN LIEN HE */}
-                <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                    <div className="mb-6 border-b border-gray-100 pb-4">
-                        <h3 className="text-lg font-semibold text-gray-800">
-                            Thông tin liên hệ
-                        </h3>
-
-                        <p className="mt-1 text-sm text-gray-500">
-                            Cấu hình địa chỉ email hỗ trợ người dùng.
-                        </p>
-                    </div>
-
-                    <div className="max-w-xl">
-                        <label className="mb-2 flex items-center gap-2 text-sm font-medium text-gray-700">
-                            <Mail size={16} />
-                            Email hỗ trợ
-                        </label>
-
-                        <input
-                            type="email"
-                            name="supportEmail"
-                            value={form.supportEmail}
-                            onChange={handleChange}
-                            placeholder="support@vticket.com"
-                            className={inputClass}
-                        />
                     </div>
                 </section>
 

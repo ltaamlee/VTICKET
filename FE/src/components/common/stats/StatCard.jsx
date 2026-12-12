@@ -22,7 +22,10 @@ export default function StatCard({
         >
             {/* Header */}
             <div className="flex items-center justify-between gap-2">
-                <p className="min-w-0 line-clamp-2 font-nav text-[13px] font-semibold leading-tight text-navy-600">
+                <p
+                    className="min-w-0 flex-1 truncate font-nav text-[13px] font-semibold leading-tight text-navy-600"
+                    title={label}
+                >
                     {label}
                 </p>
 
@@ -41,12 +44,12 @@ export default function StatCard({
 
             {/* Value */}
             <div className="mt-2">
-                <p className="font-sans text-2xl font-semibold leading-none tracking-tight text-black">
+                <p className="truncate font-sans text-2xl font-semibold leading-none tracking-tight text-black">
                     {displayValue}
                 </p>
 
                 {detail && (
-                    <p className="mt-1 truncate text-[11px] text-slate-500">
+                    <p className="mt-1 truncate text-[11px] text-slate-500" title={String(detail)}>
                         {detail}
                     </p>
                 )}

@@ -1,6 +1,5 @@
 import { FileText, MessageSquare } from "lucide-react";
 import ConfirmModal from "../../../components/common/ConfirmModal";
-import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
 import Tabs from "../../../components/common/Tabs";
 import CommentModerationTable from "../components/forum/CommentModerationTable";
@@ -20,8 +19,6 @@ function ForumManagement() {
     const {
         activeTab,
         handleTabChange,
-        page,
-        setPage,
         keyword,
         status,
         eventId,
@@ -36,7 +33,6 @@ function ForumManagement() {
         statsLoading,
         posts,
         comments,
-        pagination,
         loading,
         error,
         refreshList,
@@ -124,12 +120,6 @@ function ForumManagement() {
                     }
                 />
             )}
-
-            <Pagination
-                page={pagination.currentPage || page}
-                totalPages={pagination.totalPages || 1}
-                onPageChange={setPage}
-            />
 
             <PostModerationDetailModal
                 isOpen={Boolean(detailPostId)}

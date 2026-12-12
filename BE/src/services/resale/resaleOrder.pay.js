@@ -222,8 +222,28 @@ async function finalizeResalePurchase(tx, { resaleOrderId, transactionId }) {
     // Yeu cau gui email ve cho nguoi mua (worker xu ly qua Redis/BullMQ).
     await tx.ticketEmailDelivery.create({ data: { orderId: createdOrder.id } });
 
-    // Doanh thu của người bán (sau phí sàn) đã được ghi vào ResaleOrder.sellerAmount.
-    // Việc chi trả cho người bán do quản trị viên xử lý, không tự động qua ví.
+    // Ghi tiền vào ví: người bán nhận sellerAmount, Admin (ví hệ thống) nhận phí sàn.
+    // IdempotencyKey theo đơn bán lại nên IPN lặp lại không ghi trùng.
+    const walletService = require("../wallet/wallet.service");
+
+    await walletService.creditWallet(tx, {
+        userId: listing.sellerId,
+        amount: order.sellerAmount,
+        type: "RESALE_SALE",
+        description: `Bán vé lại đơn ${order.orderCode}`,
+        referenceType: "RESALE_ORDER",
+        referenceId: order.id,
+        idempotencyKey: `RESALE_SALE:${order.id}`,
+    });
+
+    if (order.platformFee > 0) {
+        await walletService.creditPlatformFee(tx, {
+            amount: order.platformFee,
+            referenceType: "RESALE_ORDER",
+            referenceId: order.id,
+            description: `Phí sàn đơn bán lại ${order.orderCode}`,
+        });
+    }
 
     // Thông báo realtime cho người bán và người mua.
     //

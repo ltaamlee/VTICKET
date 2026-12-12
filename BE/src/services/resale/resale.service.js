@@ -148,6 +148,25 @@ class ResaleService extends BaseService{
         };
     }
 
+    /**
+     * Thông tin công khai của người đăng bán vé.
+     * Không trả email/số điện thoại để tránh lộ thông tin liên hệ.
+     */
+    get sellerSummary() {
+        return {
+            select: {
+                id: true,
+                username: true,
+                profile: {
+                    select: {
+                        fullName: true,
+                        avatar: true,
+                    },
+                },
+            },
+        };
+    }
+
     // ==================== PUBLIC LISTINGS ====================
 
     /**
@@ -158,18 +177,100 @@ class ResaleService extends BaseService{
      * - `resaleMinPrice`: giá bán lại thấp nhất
      * - `resaleMaxPrice`: giá bán lại cao nhất
      */
-    async listResaleEvents({ page, pageSize, keyword, categoryId, sortBy, sortOrder }) {
+    async listResaleEvents({
+        page,
+        pageSize,
+        keyword,
+        categoryId,
+        location,
+        timeFrame,
+        startDate,
+        endDate,
+        minPrice,
+        maxPrice,
+        sortBy,
+        sortOrder,
+    }) {
         const pageInfo = await this.pagination(page, pageSize);
         const search = typeof keyword === "string" ? keyword.trim() : "";
+
+        // Khoảng thời gian diễn ra (theo khung nhanh hoặc ngày tùy chọn).
+        const now = new Date();
+        const startOfDay = (date) =>
+            new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        let fromDate = null;
+        let toDate = null;
+
+        if (timeFrame === "today") {
+            fromDate = startOfDay(now);
+            toDate = new Date(fromDate.getTime() + 24 * 60 * 60 * 1000);
+        } else if (timeFrame === "this_week") {
+            const day = now.getDay() === 0 ? 7 : now.getDay();
+            fromDate = startOfDay(new Date(now.getTime() - (day - 1) * 86400000));
+            toDate = new Date(fromDate.getTime() + 7 * 86400000);
+        } else if (timeFrame === "this_month") {
+            fromDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            toDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        } else if (timeFrame === "upcoming") {
+            fromDate = now;
+        }
+
+        if (startDate) {
+            const parsed = new Date(startDate);
+            if (!Number.isNaN(parsed.getTime())) fromDate = parsed;
+        }
+        if (endDate) {
+            const parsed = new Date(endDate);
+            if (!Number.isNaN(parsed.getTime())) {
+                parsed.setHours(23, 59, 59, 999);
+                toDate = parsed;
+            }
+        }
+
+        const min = Number(minPrice);
+        const max = Number(maxPrice);
+        const hasPriceFilter =
+            (minPrice !== "" && minPrice !== undefined && Number.isFinite(min)) ||
+            (maxPrice !== "" && maxPrice !== undefined && Number.isFinite(max));
 
         const where = {
             status: "APPROVED",
             endAt: { gte: new Date() },
+            ...(fromDate || toDate
+                ? {
+                    startAt: {
+                        ...(fromDate ? { gte: fromDate } : {}),
+                        ...(toDate ? { lte: toDate } : {}),
+                    },
+                }
+                : {}),
+            ...(typeof location === "string" && location.trim()
+                ? {
+                    location: {
+                        contains: location.trim(),
+                        mode: "insensitive",
+                    },
+                }
+                : {}),
             tickets: {
                 some: {
                     status: "RESERVED",
                     checkInAt: undefined,
-                    resale: { status: "AVAILABLE" },
+                    resale: {
+                        status: "AVAILABLE",
+                        ...(hasPriceFilter
+                            ? {
+                                price: {
+                                    ...(minPrice !== "" && minPrice !== undefined && Number.isFinite(min)
+                                        ? { gte: min }
+                                        : {}),
+                                    ...(maxPrice !== "" && maxPrice !== undefined && Number.isFinite(max)
+                                        ? { lte: max }
+                                        : {}),
+                                },
+                            }
+                            : {}),
+                    },
                 },
             },
             ...(search
@@ -313,7 +414,10 @@ class ResaleService extends BaseService{
                 take: pageInfo.pageSize,
                 orderBy: { createdAt: "desc" },
                 // Công khai: không trả mã vé / qrToken
-                include: { ticket: this.publicTicketDetails },
+                include: {
+                    ticket: this.publicTicketDetails,
+                    seller: this.sellerSummary,
+                },
             }),
 
             this.prisma.reSale.count({ where }),
@@ -338,6 +442,7 @@ class ResaleService extends BaseService{
             },
             include: {
                 ticket: this.publicTicketDetails,
+                seller: this.sellerSummary,
             },
         });
 
@@ -350,7 +455,10 @@ class ResaleService extends BaseService{
         if (userId && listing.sellerId === userId) {
             const full = await this.prisma.reSale.findFirst({
                 where: { id: resaleId },
-                include: { ticket: this.ticketDetails },
+                include: {
+                    ticket: this.ticketDetails,
+                    seller: this.sellerSummary,
+                },
             });
 
             if (full) {
@@ -478,6 +586,20 @@ class ResaleService extends BaseService{
 
         const now = new Date();
 
+        // Giai đoạn của sự kiện theo suất diễn (nếu có) hoặc theo sự kiện:
+        // UPCOMING = sắp diễn ra, ONGOING = đang diễn ra, ENDED = đã kết thúc.
+        const resolveEventPhase = (ticket) => {
+            const session = ticket.ticketType?.session;
+            const event = ticket.event || {};
+            const startAt = session?.startAt || event.startAt;
+            const endAt = session?.endAt || event.endAt;
+
+            if (!startAt) return "UPCOMING";
+            if (endAt && new Date(endAt) < now) return "ENDED";
+            if (new Date(startAt) <= now) return "ONGOING";
+            return "UPCOMING";
+        };
+
         // Gắn cờ bán lại được / không, để FE không phải tự suy luận
         const decorated = tickets.map((ticket) => {
             const event = ticket.event || {};
@@ -495,6 +617,7 @@ class ResaleService extends BaseService{
                 canResell,
                 isOnResale: Boolean(resale && resale.status === "AVAILABLE"),
                 isResaleSold: Boolean(resale && resale.status === "SOLD"),
+                eventPhase: resolveEventPhase(ticket),
             };
         });
 
@@ -518,7 +641,10 @@ class ResaleService extends BaseService{
                 skip: pageInfo.skip,
                 take: pageInfo.pageSize,
                 orderBy: { updatedAt: "desc" },
-                include: { ticket: this.ticketDetails },
+                include: {
+                    ticket: this.ticketDetails,
+                    seller: this.sellerSummary,
+                },
             }),
 
             this.prisma.reSale.count({ where }),

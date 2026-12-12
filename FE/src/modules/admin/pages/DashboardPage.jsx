@@ -16,6 +16,8 @@ import {
     YAxis,
 } from "recharts";
 
+import { StatusBadge } from "../../../components/common/badge/Badge";
+import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 import StatCard from "../../../components/common/stats/StatCard";
 import Pagination from "../../../components/common/Pagination";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
@@ -35,17 +37,6 @@ const compactNumber = new Intl.NumberFormat("vi-VN", {
     notation: "compact",
     maximumFractionDigits: 1,
 });
-
-const eventStatusLabels = {
-    DRAFT: "Bản nháp",
-    PENDING: "Chờ duyệt",
-    PENDING_APPROVAL: "Chờ duyệt",
-    APPROVED: "Đã duyệt",
-    REJECTED: "Bị từ chối",
-    CANCELLED: "Đã hủy",
-    COMPLETED: "Đã kết thúc",
-    SUSPENDED: "Tạm ngưng",
-};
 
 function AdminDashboardPage() {
     const PAGE_SIZE = useDefaultPageSize();
@@ -264,48 +255,49 @@ function AdminDashboardPage() {
                         Các sự kiện mới được tạo trên hệ thống.
                     </p>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[700px] text-left text-sm">
-                        <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <div className="w-full min-w-0 overflow-hidden">
+                    <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                        <thead className="text-xs">
                             <tr>
-                                <th className="px-5 py-3 font-semibold">STT</th>
-                                <th className="px-5 py-3 font-semibold">Sự kiện</th>
-                                <th className="px-5 py-3 font-semibold">Ban tổ chức</th>
-                                <th className="px-5 py-3 font-semibold">Ngày diễn ra</th>
-                                <th className="px-5 py-3 font-semibold">Vé</th>
-                                <th className="px-5 py-3 font-semibold">Trạng thái</th>
+                                <th className="w-12 px-3 py-3 sm:px-4">STT</th>
+                                <th className="px-3 py-3 sm:px-4">Sự kiện</th>
+                                <th className="hidden px-3 py-3 md:table-cell md:w-48 md:px-4">Ban tổ chức</th>
+                                <th className="hidden w-28 px-3 py-3 sm:table-cell sm:px-4">Ngày diễn ra</th>
+                                <th className="hidden w-16 px-3 py-3 lg:table-cell lg:px-4">Vé</th>
+                                <th className="w-28 px-3 py-3 sm:px-4">Trạng thái</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
                             {recentEvents.length ? (
                                 recentEvents.map((event, index) => (
                                     <tr key={event.id} className="hover:bg-slate-50">
-                                        <td className="px-5 py-4 text-slate-500">
+                                        <td className="px-3 py-4 text-slate-500 sm:px-4">
                                             {(page - 1) * PAGE_SIZE + index + 1}
                                         </td>
-                                        <td className="px-5 py-4 font-medium text-slate-800">
+                                        <td className="truncate px-3 py-4 font-medium text-slate-800 sm:px-4">
                                             {event.name}
                                         </td>
-                                        <td className="px-5 py-4 text-slate-600">
+                                        <td className="hidden truncate px-3 py-4 text-slate-600 md:table-cell md:px-4">
                                             {event.organizer?.profile?.fullName ||
                                                 event.organizer?.email ||
                                                 "—"}
                                         </td>
-                                        <td className="px-5 py-4 text-slate-600">
+                                        <td className="hidden px-3 py-4 text-slate-600 sm:table-cell sm:px-4">
                                             {event.startAt
                                                 ? new Date(
-                                                      event.startAt
-                                                  ).toLocaleDateString("vi-VN")
+                                                    event.startAt
+                                                ).toLocaleDateString("vi-VN")
                                                 : "—"}
                                         </td>
-                                        <td className="px-5 py-4 text-slate-600">
+                                        <td className="hidden px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
                                             {event._count?.tickets ?? 0}
                                         </td>
-                                        <td className="px-5 py-4">
-                                            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                                                {eventStatusLabels[event.status] ||
-                                                    event.status}
-                                            </span>
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <StatusBadge
+                                                status={event.status}
+                                                meta={EVENT_STATUS_META}
+                                                size="md"
+                                            />
                                         </td>
                                     </tr>
                                 ))

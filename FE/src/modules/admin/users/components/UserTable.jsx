@@ -95,16 +95,16 @@ function UserTable({
 
     return (
         <>
-            <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm text-gray-600">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+            <div className="w-full min-w-0 overflow-hidden">
+                <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                    <thead className="text-xs">
                         <tr>
-                            <th className="px-5 py-4">STT</th>
-                            <th className="px-5 py-4">Tài khoản</th>
-                            <th className="px-5 py-4">Email</th>
-                            <th className="px-5 py-4">Vai trò</th>
-                            <th className="px-5 py-4">Trạng thái</th>
-                            <th className="w-[220px] px-5 py-4 text-center">
+                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                            <th className="px-3 py-4 sm:px-4">Tài khoản</th>
+                            <th className="hidden px-3 py-4 md:table-cell md:w-56 md:px-4">Email</th>
+                            <th className="w-28 px-3 py-4 sm:px-4">Vai trò</th>
+                            <th className="hidden w-28 px-3 py-4 sm:table-cell sm:px-4">Trạng thái</th>
+                            <th className="w-32 px-2 py-4 text-center">
                                 Thao tác
                             </th>
                         </tr>
@@ -143,41 +143,44 @@ function UserTable({
                                         key={user.id}
                                         className="hover:bg-gray-50"
                                     >
-                                        <td className="px-5 py-4">
+                                        <td className="px-3 py-4 sm:px-4">
                                             {(currentPage - 1) * pageSize + index + 1}
                                         </td>
 
-                                        <td className="px-5 py-4">
-                                            <div className="font-medium text-gray-900">
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <div className="truncate font-medium text-gray-900">
                                                 {user.profile?.fullName || "Chưa cập nhật"}
                                             </div>
-                                            <div className="mt-1 text-xs text-gray-400">
+                                            <div className="mt-1 truncate text-xs text-gray-400 md:hidden">
+                                                {user.email}
+                                            </div>
+                                            <div className="mt-1 hidden truncate text-xs text-gray-400 md:block">
                                                 ID: {user.id}
                                             </div>
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden truncate px-3 py-4 md:table-cell md:px-4">
                                             {user.email}
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="px-3 py-4 sm:px-4">
                                             <span
-                                                className={`rounded-full px-2.5 py-1 text-xs font-medium ${getRoleStyle(roleName)}`}
+                                                className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${getRoleStyle(roleName)}`}
                                             >
                                                 {getRoleName(roleName)}
                                             </span>
                                         </td>
 
-                                        <td className="px-5 py-4">
+                                        <td className="hidden px-3 py-4 sm:table-cell sm:px-4">
                                             <span
-                                                className={`rounded-full px-2.5 py-1 text-xs font-medium ${getStatusStyle(user.status)}`}
+                                                className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${getStatusStyle(user.status)}`}
                                             >
                                                 {getStatusName(user.status)}
                                             </span>
                                         </td>
 
-                                        <td className="px-5 py-4 text-right">
-                                            <div className="flex items-center justify-end gap-3">
+                                        <td className="px-2 py-4">
+                                            <div className="flex items-center justify-end gap-1.5">
                                                 <IconButton
                                                     icon="view"
                                                     variant="view"

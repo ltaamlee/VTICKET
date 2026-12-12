@@ -6,7 +6,6 @@ import { DEFAULT_BRAND_COLOR } from "../utils/brandColor";
 const DEFAULT_SETTINGS = {
     title: "VTicket",
     logoUrl: "",
-    supportEmail: "",
     theme: "light",
     primaryColor: DEFAULT_BRAND_COLOR,
     defaultPageSize: 10,

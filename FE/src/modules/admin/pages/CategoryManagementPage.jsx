@@ -66,12 +66,14 @@ function CategoryPage() {
                 const result = await getCategories({
                     page,
                     keyword,
+                    pageSize,
                 });
 
                 if (cancelled) return;
 
-                setCategories(result.data || []);
-                setTotalPages(result.pagination?.totalPages || 1);
+                // API trả về: { data: { categories, pagination } }
+                setCategories(result.data?.categories || []);
+                setTotalPages(result.data?.pagination?.totalPages || 1);
             } catch (err) {
                 if (cancelled) return;
 

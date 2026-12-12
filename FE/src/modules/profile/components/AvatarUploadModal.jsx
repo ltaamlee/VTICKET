@@ -1,6 +1,5 @@
 import { Camera, UploadCloud, Loader2 } from "lucide-react";
 
-import { Alert } from "../../../components/common/Arlet";
 import FormPanel from "../../../components/common/form/FormPanel";
 
 export default function AvatarUploadModal({
@@ -12,7 +11,6 @@ export default function AvatarUploadModal({
     selectedFile,
     uploadingAvatar,
     avatarError,
-    avatarSuccess,
     isDragging,
     handleDragOver,
     handleDragLeave,
@@ -32,12 +30,6 @@ export default function AvatarUploadModal({
             size="md"
             showFooter={false}
         >
-            {avatarSuccess && (
-                <Alert variant="success">
-                    {avatarSuccess}
-                </Alert>
-            )}
-
             {/* Hidden File Input */}
             <input
                 ref={fileInputRef}

@@ -104,6 +104,18 @@ class AdminDashboardService {
     getDashboardData = async (params) => {
         return this.getOverview(params);
     };
+
+    getPendingCounts = async () => {
+        const [organizerRequests, events, withdrawals] = await Promise.all([
+            prisma.organizerRequest.count({ where: { status: "PENDING" } }),
+            prisma.event.count({ where: { status: "PENDING" } }),
+            prisma.withdrawRequest.count({
+                where: { status: { in: ["PENDING", "APPROVED"] } },
+            }),
+        ]);
+
+        return { organizerRequests, events, withdrawals };
+    };
 }
 
 module.exports = new AdminDashboardService();
