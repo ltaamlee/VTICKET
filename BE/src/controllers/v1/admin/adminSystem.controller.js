@@ -28,7 +28,6 @@ class AdminSystemController {
         return sendResponse(res, 200, "Lấy cấu hình công khai thành công", {
             title: general.title || "VTicket",
             logoUrl: general.logoUrl || appearance.logoUrl || "",
-            supportEmail: general.supportEmail || "",
             theme: general.theme || appearance.theme || "light",
             primaryColor: general.primaryColor || appearance.primaryColor || "#2563EB",
             defaultPageSize: general.defaultPageSize || 10,
@@ -52,6 +51,12 @@ class AdminSystemController {
             key,
             value
         );
+
+        // Xóa cache phân trang khi cấu hình chung được cập nhật.
+        if (key === 'general') {
+            const { invalidatePageSizeCache } = require('../../../shared/pageSize');
+            invalidatePageSizeCache();
+        }
 
         // Cấu hình thông báo vừa thay đổi -> xóa cache để áp dụng ngay
         if (key === 'notification') {

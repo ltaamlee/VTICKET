@@ -1,11 +1,12 @@
 
 const prisma = require("../../config/prisma");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 class CategoryService {
     
-    async getCategories({ page = 1, keyword = "" } = {}) {
+    async getCategories({ page = 1, keyword = "", pageSize: requestedPageSize } = {}) {
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = 10;
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =
@@ -55,6 +56,7 @@ class CategoryService {
                 id: category.id,
                 name: category.name,
                 slug: category.slug,
+                thumbnailUrl: category.thumbnailUrl || null,
                 eventCount: category._count.events,
                 createdAt: category.createdAt,
                 updatedAt: category.updatedAt,

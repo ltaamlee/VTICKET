@@ -1,8 +1,7 @@
 import { FileText, MessageSquare } from "lucide-react";
 import ConfirmModal from "../../../components/common/ConfirmModal";
-import Pagination from "../../../components/common/Pagination";
+import { Alert } from "../../../components/common/Arlet";
 import Tabs from "../../../components/common/Tabs";
-import ForumNotice from "../../forum/components/ForumNotice";
 import CommentModerationTable from "../components/forum/CommentModerationTable";
 import { getModerationConfirmConfig } from "../components/forum/forumModerationConfig";
 import ForumModerationToolbar from "../components/forum/ForumModerationToolbar";
@@ -20,8 +19,6 @@ function ForumManagement() {
     const {
         activeTab,
         handleTabChange,
-        page,
-        setPage,
         keyword,
         status,
         eventId,
@@ -36,12 +33,9 @@ function ForumManagement() {
         statsLoading,
         posts,
         comments,
-        pagination,
         loading,
         error,
         refreshList,
-        notice,
-        dismissNotice,
         detailPostId,
         detailPost,
         detailLoading,
@@ -79,8 +73,6 @@ function ForumManagement() {
                 onChange={handleTabChange}
             />
 
-            <ForumNotice notice={notice} onDismiss={dismissNotice} />
-
             <ForumModerationToolbar
                 key={`${activeTab}-${postIdFilter?.id || "all"}`}
                 activeTab={activeTab}
@@ -96,7 +88,7 @@ function ForumManagement() {
             />
 
             {error && (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <Alert variant="error" className="flex-row flex-wrap items-center justify-between gap-3">
                     <span>{error}</span>
                     <button
                         type="button"
@@ -105,7 +97,7 @@ function ForumManagement() {
                     >
                         Thử lại
                     </button>
-                </div>
+                </Alert>
             )}
 
             {activeTab === "posts" ? (
@@ -128,12 +120,6 @@ function ForumManagement() {
                     }
                 />
             )}
-
-            <Pagination
-                page={pagination.currentPage || page}
-                totalPages={pagination.totalPages || 1}
-                onPageChange={setPage}
-            />
 
             <PostModerationDetailModal
                 isOpen={Boolean(detailPostId)}

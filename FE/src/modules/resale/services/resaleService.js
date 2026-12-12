@@ -161,9 +161,13 @@ export function purchaseResaleListing(id) {
 /**
  * Lấy chi tiết đơn mua vé bán lại
  * @param {string} orderId
+ * @param {Object} [options]
+ * @param {boolean} [options.sync] - đối soát chủ động với cổng SePay khi
+ *   người dùng vừa quay lại từ cổng thanh toán (phòng khi IPN đến trễ).
  */
-export function getResalePurchaseOrder(orderId) {
-    return apiRequest(`/resales/orders/${encodeURIComponent(orderId)}`, {
+export function getResalePurchaseOrder(orderId, options = {}) {
+    const query = options.sync ? "?sync=1" : "";
+    return apiRequest(`/resales/orders/${encodeURIComponent(orderId)}${query}`, {
         method: "GET",
     });
 }

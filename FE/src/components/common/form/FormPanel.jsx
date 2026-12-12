@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
 
+import { Alert } from "../Arlet";
+
 const SIZE_CLASSES = {
     sm: "max-w-md",
     md: "max-w-lg",
@@ -100,9 +102,7 @@ function FormPanel({
                         className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}
                     >
                         {error && (
-                            <p role="alert" className={FORM_PANEL_ERROR_CLASS}>
-                                {error}
-                            </p>
+                            <Alert variant="error">{error}</Alert>
                         )}
 
                         <div className="space-y-4">{children}</div>

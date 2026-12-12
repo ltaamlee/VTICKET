@@ -1,27 +1,54 @@
-﻿import { useState } from "react";
-import { Link } from "react-router-dom";
+﻿import { Link } from "react-router-dom";
 import {
     Clock,
     MapPin,
     Ticket,
-    QrCode,
     Repeat2,
-    Ban,
     CheckCircle2,
-    ChevronDown,
-    Tag,
+    Ban,
+    CalendarDays,
+    PartyPopper,
+    CalendarCheck,
 } from "lucide-react";
 
 import { formatResalePrice } from "../constants/resaleConstants";
 
+// Trạng thái diễn ra của sự kiện đi kèm vé.
+const EVENT_PHASE = {
+    UPCOMING: {
+        label: "Sắp diễn ra",
+        icon: CalendarDays,
+        className: "bg-blue-50 text-blue-700 border-blue-200",
+    },
+    ONGOING: {
+        label: "Đang diễn ra",
+        icon: PartyPopper,
+        className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    },
+    ENDED: {
+        label: "Đã kết thúc",
+        icon: CalendarCheck,
+        className: "bg-gray-100 text-gray-600 border-gray-200",
+    },
+};
+
+function formatEventDateTime(value) {
+    if (!value) return "";
+    return new Date(value).toLocaleString("vi-VN", {
+        hour: "2-digit",
+        minute: "2-digit",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+    });
+}
+
 /**
  * MyTicketCard - Thẻ vé cá nhân trong trang "Vé của tôi".
- * Hiển thị trạng thái check-in / đang bán lại / có thể bán lại,
- * kèm nút bấm "Bán lại" trực tiếp.
+ * Hiển thị giai đoạn sự kiện (sắp diễn ra / đang diễn ra / đã kết thúc),
+ * trạng thái bán lại và mã QR của vé.
  */
-export default function MyTicketCard({ ticket, onResell, busy = false }) {
-    const [expanded, setExpanded] = useState(false);
-
+export default function MyTicketCard({ ticket, onResell, onView, busy = false }) {
     if (!ticket) return null;
 
     const event = ticket.event || {};
@@ -29,74 +56,70 @@ export default function MyTicketCard({ ticket, onResell, busy = false }) {
     const seat = ticket.seat;
     const resale = ticket.resale;
 
-    const eventDate = ticketType.session?.startAt
-        ? new Date(ticketType.session.startAt)
-        : event.startAt
-        ? new Date(event.startAt)
-        : null;
+    const eventDateValue = ticketType.session?.startAt || event.startAt;
+    const eventDate = eventDateValue ? new Date(eventDateValue) : null;
 
     const isCheckedIn = ticket.status === "CHECKED_IN" || Boolean(ticket.checkInAt);
     const isOnResale = Boolean(resale && resale.status === "AVAILABLE");
     const isResaleSold = Boolean(resale && resale.status === "SOLD");
     const canResell = ticket.canResell === true;
 
-    // Trạng thái hiển thị
-    let statusBadge = null;
+    // Giai đoạn sự kiện: ưu tiên cờ từ BE, dự phòng suy luận theo thời gian.
+    const phaseKey =
+        ticket.eventPhase ||
+        (event.endAt && new Date(event.endAt) < new Date()
+            ? "ENDED"
+            : eventDate && eventDate <= new Date()
+              ? "ONGOING"
+              : "UPCOMING");
+    const phase = EVENT_PHASE[phaseKey] || EVENT_PHASE.UPCOMING;
+    const PhaseIcon = phase.icon;
+
+    // Trạng thái vé (check-in / bán lại)
+    let ticketStatus = null;
     if (isCheckedIn) {
-        statusBadge = {
+        ticketStatus = {
             label: "Đã check-in",
             className: "bg-gray-100 text-gray-600 border-gray-200",
             icon: CheckCircle2,
         };
     } else if (isOnResale) {
-        statusBadge = {
+        ticketStatus = {
             label: "Đang bán lại",
             className: "bg-amber-50 text-amber-700 border-amber-200",
             icon: Repeat2,
         };
     } else if (isResaleSold) {
-        statusBadge = {
+        ticketStatus = {
             label: "Đã bán lại",
             className: "bg-emerald-50 text-emerald-700 border-emerald-200",
             icon: CheckCircle2,
         };
-    } else if (canResell) {
-        statusBadge = {
-            label: "Có thể bán lại",
-            className: "bg-blue-50 text-blue-700 border-blue-200",
-            icon: Tag,
-        };
-    } else {
-        statusBadge = {
-            label: "Chưa sử dụng",
-            className: "bg-gray-100 text-gray-600 border-gray-200",
-            icon: Ticket,
-        };
     }
 
-    const StatusIcon = statusBadge.icon;
+    const TicketStatusIcon = ticketStatus?.icon;
 
     return (
-        <div className="group overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:shadow-md hover:border-blue-200">
+        <div className="group overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:border-blue-200 hover:shadow-md">
             <div className="flex flex-col sm:flex-row">
-                {/* Cột trái: ảnh sự kiện + ngày */}
-                <div className="relative sm:w-56 sm:shrink-0">
+                {/* Cột trái: ảnh sự kiện cố định kích thước + ngày */}
+                <div className="relative h-40 w-full shrink-0 overflow-hidden bg-gray-100 sm:h-auto sm:w-52">
                     {event.thumbnailUrl ? (
                         <img
                             src={event.thumbnailUrl}
                             alt={event.name || "Sự kiện"}
-                            className="h-40 w-full object-cover sm:h-full"
+                            className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                             loading="lazy"
                         />
                     ) : (
-                        <div className="flex h-32 w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 text-gray-300 sm:h-full">
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-gray-100 to-gray-200 text-gray-300">
                             <Ticket className="h-10 w-10" />
                         </div>
                     )}
 
                     {eventDate && (
-                        <div className="absolute left-3 top-3 flex flex-col items-center rounded-xl bg-white/95 px-3 py-2 text-center shadow-md backdrop-blur">
-                            <span className="text-xl font-extrabold leading-none text-gray-900">
+                        <div className="absolute left-3 top-3 flex w-12 flex-col items-center rounded-xl bg-white/95 px-2 py-1.5 text-center shadow-md backdrop-blur">
+                            <span className="text-lg font-extrabold leading-none text-gray-900">
                                 {eventDate.getDate()}
                             </span>
                             <span className="mt-0.5 text-[10px] font-semibold uppercase tracking-wide text-gray-500">
@@ -110,36 +133,46 @@ export default function MyTicketCard({ ticket, onResell, busy = false }) {
                 <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
                     <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
+                            <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
+                                <span
+                                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${phase.className}`}
+                                >
+                                    <PhaseIcon className="h-3 w-3" />
+                                    {phase.label}
+                                </span>
+                                {ticketStatus && (
+                                    <span
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${ticketStatus.className}`}
+                                    >
+                                        <TicketStatusIcon className="h-3 w-3" />
+                                        {ticketStatus.label}
+                                    </span>
+                                )}
+                            </div>
+
                             <Link
                                 to={`/events/${event.id}`}
                                 className="line-clamp-2 text-base font-bold text-gray-900 transition hover:text-blue-600"
                             >
                                 {event.name || "Sự kiện"}
                             </Link>
-                            <p className="mt-1 text-xs font-semibold text-gray-500">
-                                {ticketType.name || "Vé điện tử"}
-                                {seat ? (
-                                    <span className="ml-2 rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600">
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-gray-500">
+                                <span>{ticketType.name || "Vé điện tử"}</span>
+                                {seat && (
+                                    <span className="rounded-md bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] text-gray-600">
                                         Ghế {seat.rowLabel}
                                         {seat.seatNumber}
                                     </span>
-                                ) : null}
+                                )}
                             </p>
                         </div>
-
-                        <span
-                            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${statusBadge.className}`}
-                        >
-                            <StatusIcon className="h-3 w-3" />
-                            {statusBadge.label}
-                        </span>
                     </div>
 
                     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-gray-500">
-                        {ticketType.session?.startAt && (
+                        {eventDateValue && (
                             <span className="flex items-center gap-1.5">
                                 <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                {new Date(ticketType.session.startAt).toLocaleString("vi-VN")}
+                                {formatEventDateTime(eventDateValue)}
                             </span>
                         )}
                         {event.location && (
@@ -161,13 +194,9 @@ export default function MyTicketCard({ ticket, onResell, busy = false }) {
                                         ? formatResalePrice(resale.price)
                                         : formatResalePrice(ticketType.price)}
                                 </p>
-                                <p className="mt-0.5 font-mono text-[11px] text-gray-400">
-                                    {ticket.ticketCode}
-                                </p>
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
-                                {/* Nút bán lại */}
                                 {canResell && (
                                     <button
                                         type="button"
@@ -196,7 +225,7 @@ export default function MyTicketCard({ ticket, onResell, busy = false }) {
                                     </span>
                                 )}
 
-                                {!canResell && !isOnResale && !isResaleSold && (
+                                {!canResell && !isOnResale && !isResaleSold && phaseKey !== "ENDED" && (
                                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-50 px-3.5 py-2 text-xs font-medium text-gray-400">
                                         <Ban className="h-3.5 w-3.5" />
                                         Không thể bán lại
@@ -205,50 +234,14 @@ export default function MyTicketCard({ ticket, onResell, busy = false }) {
 
                                 <button
                                     type="button"
-                                    onClick={() => setExpanded((prev) => !prev)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50"
-                                    aria-expanded={expanded}
+                                    onClick={() => onView?.(ticket)}
+                                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 transition hover:border-blue-300 hover:text-blue-600"
                                 >
-                                    <QrCode className="h-3.5 w-3.5" />
-                                    QR
-                                    <ChevronDown
-                                        className={`h-3 w-3 transition-transform ${
-                                            expanded ? "rotate-180" : ""
-                                        }`}
-                                    />
+                                    <Ticket className="h-3.5 w-3.5" />
+                                    Chi tiết vé
                                 </button>
                             </div>
                         </div>
-
-                        {/* QR code mở rộng */}
-                        {expanded && (
-                            <div className="flex flex-col items-center gap-3 rounded-lg bg-gray-50 p-4 sm:flex-row sm:items-center">
-                                <div className="shrink-0 rounded-lg border border-gray-200 bg-white p-2">
-                                    <img
-                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(
-                                            ticket.qrToken || ticket.ticketCode || ticket.id
-                                        )}`}
-                                        alt={`QR vé ${ticket.ticketCode}`}
-                                        className="h-24 w-24 rounded object-contain"
-                                    />
-                                </div>
-                                <div className="min-w-0 flex-1 text-center sm:text-left">
-                                    <p className="text-xs font-medium text-gray-700">
-                                        Mã vé: {ticket.ticketCode}
-                                    </p>
-                                    <p className="mt-1 text-[11px] text-gray-500">
-                                        Xuất trình mã này tại cổng check-in để vào
-                                        sự kiện.
-                                    </p>
-                                    {ticket.issuedAt && (
-                                        <p className="mt-1 text-[11px] text-gray-400">
-                                            Phát hành:{" "}
-                                            {new Date(ticket.issuedAt).toLocaleString("vi-VN")}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-                        )}
                     </div>
                 </div>
             </div>

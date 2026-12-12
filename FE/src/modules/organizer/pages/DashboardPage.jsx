@@ -132,7 +132,7 @@ function OrganizerDashboardPage() {
                     value={stats.revenue ?? stats.revenue7Days ?? 0}
                     detail={`${dateRange.startDate} → ${dateRange.endDate}`}
                     icon={TrendingUp}
-                    bg="bg-emerald-50"
+                    bg="bg-white"
                     iconBg="bg-emerald-600"
                     formatValue={currency.format}
                     loading={loading}

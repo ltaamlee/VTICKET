@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Ticket, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { Clock, MapPin, Ticket, UserRound } from "lucide-react";
 
+import { Badge } from "../../../components/common/badge/Badge";
 import {
     getResaleStatus,
     getResaleEventDate,
-    getResalePriceDiff,
     formatResalePrice,
 } from "../constants/resaleConstants";
 
@@ -27,15 +27,10 @@ export default function ResaleCard({
     const seat = ticket.seat;
     const status = getResaleStatus(listing.status);
     const eventDate = getResaleEventDate(listing);
-    const priceDiff = getResalePriceDiff(listing);
 
-    const DiffIcon = !priceDiff
-        ? Minus
-        : priceDiff.diff === 0
-          ? Minus
-          : priceDiff.isCheaper
-            ? TrendingDown
-            : TrendingUp;
+    const seller = listing.seller || {};
+    const sellerName =
+        seller.profile?.fullName || seller.username || "Người dùng VTicket";
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:border-blue-300 hover:shadow-md sm:flex-row">
@@ -54,21 +49,21 @@ export default function ResaleCard({
                 </div>
             )}
 
-            {/* Thumbnail sự kiện */}
-            {event.thumbnailUrl ? (
-                <div className="relative h-36 shrink-0 overflow-hidden bg-gray-100 sm:h-auto sm:w-44">
+            {/* Thumbnail sự kiện - kích thước cố định, ảnh luôn vừa khung */}
+            <div className="relative h-36 w-full shrink-0 overflow-hidden bg-gray-100 sm:h-auto sm:w-44">
+                {event.thumbnailUrl ? (
                     <img
                         src={event.thumbnailUrl}
                         alt={event.name || "Sự kiện"}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         loading="lazy"
                     />
-                </div>
-            ) : (
-                <div className="flex h-32 shrink-0 items-center justify-center bg-gray-100 text-gray-300 sm:h-auto sm:w-44">
-                    <Ticket className="h-10 w-10" />
-                </div>
-            )}
+                ) : (
+                    <div className="flex h-full w-full items-center justify-center text-gray-300">
+                        <Ticket className="h-10 w-10" />
+                    </div>
+                )}
+            </div>
 
             {/* Nội dung */}
             <div className="flex flex-1 flex-col justify-between gap-4 p-5">
@@ -81,11 +76,9 @@ export default function ResaleCard({
                     </Link>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.className}`}
-                        >
+                        <Badge tone={status.tone} variant="outline">
                             {status.label}
-                        </span>
+                        </Badge>
                         <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
                             {ticketType.name || "Vé điện tử"}
                         </span>
@@ -113,6 +106,13 @@ export default function ResaleCard({
                                 <span className="line-clamp-1">{event.location}</span>
                             </p>
                         )}
+                        <p className="flex items-center gap-1.5">
+                            <UserRound className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                            Người đăng bán:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {sellerName}
+                            </span>
+                        </p>
                     </div>
                 </div>
 

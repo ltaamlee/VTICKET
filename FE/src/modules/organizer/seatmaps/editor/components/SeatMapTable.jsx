@@ -4,7 +4,7 @@ import { Armchair, Grid3x3 } from "lucide-react";
 import IconButton from "../../../../../components/common/button/IconButton";
 import Pagination from "../../../../../components/common/Pagination";
 
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../../../hooks/useDefaultPageSize";
 
 function SeatMapTable({
     seatMaps = [],
@@ -13,6 +13,7 @@ function SeatMapTable({
     onDuplicate,
     onDelete,
 }) {
+    const PAGE_SIZE = useDefaultPageSize();
     const [page, setPage] = useState(1);
     const totalPages = Math.max(1, Math.ceil(seatMaps.length / PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
@@ -44,17 +45,17 @@ function SeatMapTable({
     };
 
     return (
-        <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-                <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+        <div className="w-full min-w-0 overflow-hidden">
+            <table className="data-table w-full table-fixed text-left text-sm text-gray-600">
+                <thead className="text-xs">
                     <tr>
-                        <th className="px-5 py-4">STT</th>
-                        <th className="px-5 py-4">Tên sơ đồ</th>
-                        <th className="px-5 py-4">Khu vực</th>
-                        <th className="px-5 py-4">Số chỗ</th>
-                        <th className="px-5 py-4">Sự kiện đang dùng</th>
-                        <th className="px-5 py-4">Trạng thái</th>
-                        <th className="w-[120px] px-5 py-4 text-center">
+                        <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                        <th className="px-3 py-4 sm:px-4 lg:w-56">Tên sơ đồ</th>
+                        <th className="hidden w-28 px-3 py-4 sm:table-cell sm:px-4">Khu vực</th>
+                        <th className="hidden w-20 px-3 py-4 md:table-cell md:px-4">Số chỗ</th>
+                        <th className="hidden px-3 py-4 lg:table-cell lg:px-4">Sự kiện đang dùng</th>
+                        <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                        <th className="w-28 px-2 py-4 text-center">
                             Thao tác
                         </th>
                     </tr>
@@ -95,26 +96,26 @@ function SeatMapTable({
                                     key={seatMap.id}
                                     className="hover:bg-gray-50"
                                 >
-                                    <td className="px-5 py-4">
+                                    <td className="px-3 py-4 sm:px-4">
                                         {(currentPage - 1) * PAGE_SIZE +
                                             index +
                                             1}
                                     </td>
-                                    <td className="px-5 py-4">
+                                    <td className="truncate px-3 py-4 sm:px-4">
                                         <div className="flex items-center gap-3">
 
-                                            <div className="font-medium text-gray-900">
+                                            <div className="truncate font-medium text-gray-900">
                                                 {seatMap.name}
                                             </div>
                                         </div>
                                     </td>
 
-                                    <td className="px-5 py-4">
-                                        <span className="inline-flex items-center gap-1.5">
+                                    <td className="hidden px-3 py-4 sm:table-cell sm:px-4">
+                                        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                                             {seatMap.zoneCount || 0} khu vực
                                         </span>
                                     </td>
-                                    <td className="px-5 py-4">
+                                    <td className="hidden px-3 py-4 md:table-cell md:px-4">
                                         {(
                                             seatMap.capacity ||
                                             seatMap.seatCount ||
@@ -122,7 +123,7 @@ function SeatMapTable({
                                         ).toLocaleString("vi-VN")}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4">
                                         {seatMap.event ? (
                                             <span className="font-medium text-gray-800">
                                                 {seatMap.event.name}
@@ -134,16 +135,16 @@ function SeatMapTable({
                                         )}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td className="px-3 py-4 sm:px-4">
                                         <span
-                                            className={`rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
+                                            className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
                                         >
                                             {status.label}
                                         </span>
                                     </td>
 
-                                    <td className="px-5 py-4">
-                                        <div className="flex items-center justify-center gap-3">
+                                    <td className="px-2 py-4">
+                                        <div className="flex items-center justify-center gap-1.5">
                                             <IconButton
                                                 icon="edit"
                                                 variant="edit"

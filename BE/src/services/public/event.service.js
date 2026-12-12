@@ -3,6 +3,7 @@ const EventStatus = require("../../shared/eventStatus")
 
 const EventMapper = require("../../mappers/event.mapper");
 const EventQueryBuilder = require("./eventQueryBuilder");
+const { resolvePageSize } = require("../../shared/pageSize");
 const { NotFoundException, BadRequestException } = require("../../exceptions");
 
 class EventService {
@@ -35,7 +36,7 @@ class EventService {
         await EventStatus.syncCompletedEvents();
         const {
             page = 1,
-            limit = 10,
+            limit,
             pageSize,
             keyword = "",
             categoryId = "",
@@ -51,6 +52,8 @@ class EventService {
             sortOrder = "asc",
         } = queryParams;
 
+        const effectivePageSize = await resolvePageSize(pageSize || limit);
+
         // Khởi tạo QueryBuilder để đóng gói toàn bộ logic lọc
         const builder = new this.QueryBuilder()
             .withStatus("APPROVED")
@@ -61,7 +64,7 @@ class EventService {
             .withTimeFrame(timeFrame)
             .withPriceRange(minPrice, maxPrice, isFree)
             .withSorting(sortBy, sortOrder)
-            .withPagination(page, pageSize || limit);
+            .withPagination(page, effectivePageSize);
 
         const where = builder.buildWhere();
         const orderBy = builder.buildOrderBy();

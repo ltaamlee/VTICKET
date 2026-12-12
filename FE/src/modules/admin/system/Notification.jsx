@@ -5,11 +5,10 @@ import {
     RefreshCw,
     Save,
     LoaderCircle,
-    CheckCircle,
-    Info,
 } from "lucide-react";
 
 import Button from "../../../components/common/button/Button";
+import { Alert } from "../../../components/common/Arlet";
 
 import {
     getSettings,
@@ -91,10 +90,8 @@ function Notification({ onAlert }) {
 
             onAlert?.({
                 variant: "success",
-                title: "Thành công",
                 message:
                     "Cập nhật cấu hình thông báo thành công. Thay đổi đã có hiệu lực ngay.",
-                icon: CheckCircle,
             });
         } catch (err) {
             setError(err.message || "Không thể lưu cấu hình thông báo.");
@@ -115,9 +112,7 @@ function Notification({ onAlert }) {
     return (
         <div className="space-y-6">
             {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
             <form onSubmit={handleSave} className="space-y-6">
                 {/* Kênh thông báo */}

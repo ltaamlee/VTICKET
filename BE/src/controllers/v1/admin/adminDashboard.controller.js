@@ -19,6 +19,20 @@ class AdminDashboardController {
             next(error);
         }
     };
+
+    async getPendingCounts(req, res, next) {
+        try {
+            const counts = await adminDashboardService.getPendingCounts();
+            res.status(200).json({
+                success: true,
+                message: 'Lấy số lượng hồ sơ chờ xử lý thành công',
+                data: counts,
+            });
+        }
+        catch (error) {
+            next(error);
+        }
+    };
 }
 
 module.exports = new AdminDashboardController();

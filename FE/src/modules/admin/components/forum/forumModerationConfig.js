@@ -1,15 +1,15 @@
 export const MODERATION_STATUS_BADGES = {
     VISIBLE: {
         label: "Đang hiển thị",
-        className: "bg-emerald-100 text-emerald-700",
+        tone: "success",
     },
     HIDDEN: {
         label: "Đang bị ẩn",
-        className: "bg-amber-100 text-amber-800",
+        tone: "warning",
     },
     DELETED: {
         label: "Đã xóa",
-        className: "bg-rose-100 text-rose-700",
+        tone: "rose",
     },
 };
 

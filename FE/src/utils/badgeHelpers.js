@@ -1,30 +1,24 @@
 /**
- * Badge helpers - Các class Tailwind dùng chung cho badge trạng thái.
- * Tách riêng để dùng đồng nhất giữa các modal và bảng.
+ * Badge meta dùng chung cho vai trò và trạng thái tài khoản.
+ * Render qua <StatusBadge status={...} meta={...} /> của components/common/badge/Badge.
  */
 
+export const ROLE_BADGE_META = {
+    ADMIN: { label: "Quản trị viên", tone: "purple" },
+    ORGANIZER: { label: "Ban tổ chức", tone: "info" },
+    USER: { label: "Người dùng", tone: "warning" },
+};
+
+export const USER_STATUS_META = {
+    ACTIVE: { label: "Đang hoạt động", tone: "success" },
+    INACTIVE: { label: "Ngừng hoạt động", tone: "warning" },
+    BANNED: { label: "Đã bị khóa", tone: "danger" },
+};
+
 export function getRoleBadge(role) {
-    switch (role) {
-        case "ADMIN":
-            return "bg-purple-100 text-purple-700";
-        case "ORGANIZER":
-            return "bg-blue-100 text-blue-700";
-        case "USER":
-            return "bg-yellow-100 text-yellow-700";
-        default:
-            return "bg-gray-100 text-gray-700";
-    }
+    return ROLE_BADGE_META[role] || { label: role || "Chưa xác định", tone: "neutral" };
 }
 
 export function getStatusBadge(status) {
-    switch (status) {
-        case "ACTIVE":
-            return "bg-green-100 text-green-700";
-        case "INACTIVE":
-            return "bg-yellow-100 text-orange-700";
-        case "BANNED":
-            return "bg-red-100 text-red-700";
-        default:
-            return "bg-gray-100 text-gray-700";
-    }
+    return USER_STATUS_META[status] || { label: status || "Chưa xác định", tone: "neutral" };
 }

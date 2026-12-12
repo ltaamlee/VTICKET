@@ -1,4 +1,4 @@
-
+﻿
 import { useState } from "react";
 import IconButton from "../../../../components/common/button/IconButton";
 import CategoryDetailModal from "../modals/CategoryDetailModal";
@@ -76,15 +76,16 @@ function CategoryTable({
     return (
         <>
             <div className="overflow-x-auto rounded-lg border border-gray-100">
-                <table className="w-full text-left text-sm text-gray-600">
-                    <thead className="bg-gray-50 text-xs uppercase text-gray-500">
+                <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                    <thead className="text-xs">
                         <tr>
-                            <th className="px-5 py-4">STT</th>
-                            <th className="px-5 py-4">Tên danh mục</th>
-                            <th className="px-5 py-4">Slug</th>
-                            <th className="px-5 py-4">Số sự kiện</th>
-                            <th className="px-5 py-4">Ngày tạo</th>
-                            <th className="w-[220px] px-5 py-4 text-center">
+                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                            <th className="w-16 px-3 py-4 sm:px-4">Ảnh</th>
+                            <th className="px-3 py-4 sm:px-4">Tên danh mục</th>
+                            <th className="hidden px-3 py-4 md:table-cell md:w-40 md:px-4">Slug</th>
+                            <th className="hidden w-24 px-3 py-4 sm:table-cell sm:px-4">Số sự kiện</th>
+                            <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">Ngày tạo</th>
+                            <th className="w-32 px-2 py-4 text-center">
                                 Thao tác
                             </th>
                         </tr>
@@ -94,7 +95,7 @@ function CategoryTable({
                         {loading ? (
                             <tr>
                                 <td
-                                    colSpan={6}
+                                    colSpan={7}
                                     className="px-5 py-12 text-center text-gray-500"
                                 >
                                     Đang tải danh sách danh mục...
@@ -103,7 +104,7 @@ function CategoryTable({
                         ) : categoryList.length === 0 ? (
                             <tr>
                                 <td
-                                    colSpan={6}
+                                    colSpan={7}
                                     className="px-5 py-12 text-center"
                                 >
                                     <p className="mb-2 font-medium text-gray-600">
@@ -121,35 +122,51 @@ function CategoryTable({
                                     key={category?.id ?? category?._id ?? index}
                                     className="hover:bg-gray-50"
                                 >
-                                    <td className="px-5 py-4">
+                                    <td className="px-3 py-4 sm:px-4">
                                         {(Math.max(1, Number(currentPage) || 1) - 1) *
                                             (Math.max(1, Number(pageSize) || 10)) +
                                             index +
                                             1}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td className="px-3 py-4 sm:px-4">
+                                        <div className="h-12 w-12 overflow-hidden rounded-lg">
+                                            {category?.thumbnailUrl ? (
+                                                <img
+                                                    src={category.thumbnailUrl}
+                                                    alt={category?.name || "Ảnh danh mục"}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                            ) : (
+                                                <div className="flex h-full w-full items-center justify-center rounded-lg bg-gray-50 text-xs text-gray-300">
+                                                    —
+                                                </div>
+                                            )}
+                                        </div>
+                                    </td>
+
+                                    <td className="truncate px-3 py-4 sm:px-4" title={category?.name || ""}>
                                         <div className="font-medium text-gray-900">
                                             {category?.name || "Chưa cập nhật"}
                                         </div>
                                     </td>
 
-                                    <td className="px-5 py-4">
-                                        <span className="rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-700">
+                                    <td className="hidden px-3 py-4 md:table-cell md:px-4">
+                                        <span className="inline-block max-w-full truncate rounded-md bg-gray-100 px-2 py-1 text-xs text-gray-700">
                                             {category?.slug || "Chưa có slug"}
                                         </span>
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td className="hidden px-3 py-4 sm:table-cell sm:px-4">
                                         {getEventCount(category)}
                                     </td>
 
-                                    <td className="px-5 py-4">
+                                    <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
                                         {formatDate(category?.createdAt)}
                                     </td>
 
-                                    <td className="px-5 py-4">
-                                        <div className="flex items-center justify-center gap-3">
+                                    <td className="px-2 py-4">
+                                        <div className="flex items-center justify-center gap-1.5">
                                             <IconButton
                                                 icon="view"
                                                 variant="view"

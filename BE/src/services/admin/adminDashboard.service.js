@@ -1,16 +1,14 @@
 const prisma = require("../../config/prisma");
 const { parseDateRange, toVnDateString } = require("../../utils/dateRange");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 class AdminDashboardService {
     /**
      * Get overview statistics for admin dashboard
      */
-    getOverview = async ({ page = 1, pageSize = 10, startDate, endDate } = {}) => {
+    getOverview = async ({ page = 1, pageSize, startDate, endDate } = {}) => {
         const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-        const currentPageSize = Math.min(
-            100,
-            Math.max(1, Math.floor(Number(pageSize) || 10))
-        );
+        const currentPageSize = await resolvePageSize(pageSize);
         const range = parseDateRange(startDate, endDate, 7);
 
         const [
@@ -105,6 +103,18 @@ class AdminDashboardService {
 
     getDashboardData = async (params) => {
         return this.getOverview(params);
+    };
+
+    getPendingCounts = async () => {
+        const [organizerRequests, events, withdrawals] = await Promise.all([
+            prisma.organizerRequest.count({ where: { status: "PENDING" } }),
+            prisma.event.count({ where: { status: "PENDING" } }),
+            prisma.withdrawRequest.count({
+                where: { status: { in: ["PENDING", "APPROVED"] } },
+            }),
+        ]);
+
+        return { organizerRequests, events, withdrawals };
     };
 }
 

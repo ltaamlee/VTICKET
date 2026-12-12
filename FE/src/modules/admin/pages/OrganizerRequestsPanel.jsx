@@ -13,11 +13,12 @@ import OrganizerRequestDetailModal from "../organizerRequests/modals/OrganizerRe
 import OrganizerRequestApproveModal from "../organizerRequests/modals/OrganizerRequestApproveModal";
 import OrganizerRequestRejectModal from "../organizerRequests/modals/OrganizerRequestRejectModal";
 import Pagination from "../../../components/common/Pagination";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import ImagePreviewModal from "../../../components/common/ImagePreviewModal";
-import { Building2, CheckCircle2, AlertCircle, X } from "lucide-react";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+import useDebouncedValue from "../../../hooks/useDebouncedValue";
 
-export default function OrganizerRequestsPage() {
+export default function OrganizerRequestsPanel({ onPendingChange }) {
     // Data states
     const [requests, setRequests] = useState([]);
     const [stats, setStats] = useState({
@@ -31,15 +32,16 @@ export default function OrganizerRequestsPage() {
     // Filter & Pagination states
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
-    const [limit] = useState(10);
+    const limit = useDefaultPageSize();
     const [statusFilter, setStatusFilter] = useState("");
-    const [keyword, setKeyword] = useState("");
     const [searchInput, setSearchInput] = useState("");
+    // Tìm kiếm tức thời: chờ người dùng ngừng gõ rồi mới gọi API.
+    const keyword = useDebouncedValue(searchInput.trim(), 400);
 
     // Loading & Alert states
     const [loading, setLoading] = useState(true);
     const [statsLoading, setStatsLoading] = useState(true);
-    const [alert, setAlert] = useState(null);
+    const { showAlert } = useAlert();
 
     // Modal states
     const [selectedRequest, setSelectedRequest] = useState(null);
@@ -61,13 +63,8 @@ export default function OrganizerRequestsPage() {
     // Zoom image modal state
     const [zoomedImage, setZoomedImage] = useState(null);
 
-    const showAlert = (variant, title, message) => {
-        setAlert({
-            variant,
-            title,
-            message,
-            icon: variant === "success" ? CheckCircle2 : AlertCircle,
-        });
+    const showAlertLocal = (variant, title, message) => {
+        showAlert(variant, message, { title });
     };
 
     // Fetch stats
@@ -77,6 +74,7 @@ export default function OrganizerRequestsPage() {
             const res = await getOrganizerRequestStats();
             if (res?.data) {
                 setStats(res.data);
+                onPendingChange?.(res.data.pending ?? 0);
             }
         } catch (err) {
             console.error("Fetch stats error:", err);
@@ -105,7 +103,7 @@ export default function OrganizerRequestsPage() {
             }
         } catch (err) {
             console.error("Fetch requests error:", err);
-            showAlert("error", "Lỗi tải dữ liệu", err.message || "Không thể tải danh sách đơn đăng ký");
+            showAlertLocal("error", "Lỗi tải dữ liệu", err.message || "Không thể tải danh sách đơn đăng ký");
         } finally {
             setLoading(false);
         }
@@ -119,16 +117,13 @@ export default function OrganizerRequestsPage() {
         fetchRequests();
     }, [fetchRequests]);
 
-    // Handle Search submit
-    const handleSearchSubmit = (e) => {
-        e.preventDefault();
-        setKeyword(searchInput.trim());
+    // Tìm kiếm tức thời: quay về trang 1 khi từ khóa thay đổi
+    useEffect(() => {
         setPage(1);
-    };
+    }, [keyword]);
 
     const handleResetFilters = () => {
         setSearchInput("");
-        setKeyword("");
         setStatusFilter("");
         setPage(1);
     };
@@ -141,7 +136,7 @@ export default function OrganizerRequestsPage() {
             const res = await getOrganizerRequestById(reqId);
             setSelectedRequest(res.data);
         } catch (err) {
-            showAlert("error", "Lỗi", err.message || "Không thể tải chi tiết đơn đăng ký");
+            showAlertLocal("error", "Lỗi", err.message || "Không thể tải chi tiết đơn đăng ký");
             setShowDetailModal(false);
         } finally {
             setDetailLoading(false);
@@ -160,7 +155,7 @@ export default function OrganizerRequestsPage() {
         setApproving(true);
         try {
             await approveOrganizerRequest(targetApproveReq.id);
-            showAlert(
+            showAlertLocal(
                 "success",
                 "Thành công",
                 `Đã phê duyệt đơn đăng ký của "${targetApproveReq.organizationName}". Tài khoản đã được nâng cấp lên Ban Tổ Chức!`
@@ -171,7 +166,7 @@ export default function OrganizerRequestsPage() {
             fetchStats();
             fetchRequests();
         } catch (err) {
-            showAlert("error", "Phê duyệt thất bại", err.message || "Đã xảy ra lỗi khi duyệt đơn");
+            showAlertLocal("error", "Phê duyệt thất bại", err.message || "Đã xảy ra lỗi khi duyệt đơn");
         } finally {
             setApproving(false);
         }
@@ -201,7 +196,7 @@ export default function OrganizerRequestsPage() {
         setRejectError("");
         try {
             await rejectOrganizerRequest(targetRejectReq.id, rejectReason.trim());
-            showAlert(
+            showAlertLocal(
                 "success",
                 "Đã từ chối đơn",
                 `Đã từ chối đơn đăng ký của "${targetRejectReq.organizationName}". Hệ thống đã gửi email giải thích lý do tới người nộp.`
@@ -220,47 +215,22 @@ export default function OrganizerRequestsPage() {
 
     return (
         <div className="space-y-6">
-            {/* HEADER TRANG */}
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2.5">
-                    <Building2 className="h-7 w-7 text-blue-600" />
-                    Xét duyệt đơn đăng ký Ban Tổ Chức
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">
-                    Kiểm tra thông tin pháp lý, hồ sơ định danh và phê duyệt tài khoản người dùng thành Ban Tổ Chức sự kiện
-                </p>
-            </div>
-
-            {/* THÔNG BÁO ALERT */}
-            {alert && (
-                <Alert
-                    variant={alert.variant}
-                    title={alert.title}
-                    icon={alert.icon}
-                    onClose={() => setAlert(null)}
-                >
-                    {alert.message}
-                </Alert>
-            )}
-
             {/* 1. THẺ THỐNG KÊ */}
             <OrganizerRequestStats stats={stats} loading={statsLoading} />
 
-            {/* 2. THANH TÌM KIẾM & BỘ LỌC */}
-            <OrganizerRequestToolbar
-                searchInput={searchInput}
-                onSearchInputChange={setSearchInput}
-                statusFilter={statusFilter}
-                onStatusFilterChange={(val) => {
-                    setStatusFilter(val);
-                    setPage(1);
-                }}
-                onSearchSubmit={handleSearchSubmit}
-                onResetFilters={handleResetFilters}
-            />
-
-            {/* 3. BẢNG DANH SÁCH & PHÂN TRANG */}
+            {/* 2. THANH TÌM KIẾM & BỘ LỌC + 3. BẢNG DANH SÁCH & PHÂN TRANG */}
             <div className="rounded-2xl border border-gray-200/80 bg-white shadow-sm overflow-hidden">
+                <OrganizerRequestToolbar
+                    searchInput={searchInput}
+                    onSearchInputChange={setSearchInput}
+                    statusFilter={statusFilter}
+                    onStatusFilterChange={(val) => {
+                        setStatusFilter(val);
+                        setPage(1);
+                    }}
+                    onResetFilters={handleResetFilters}
+                />
+
                 <OrganizerRequestTable
                     requests={requests}
                     loading={loading}

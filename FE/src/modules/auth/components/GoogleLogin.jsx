@@ -2,12 +2,14 @@ import { memo, useCallback } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 import { googleLogin } from "../services/authService";
 
 function GoogleLoginButton() {
     const { login: saveLogin } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
+    const { showAlert } = useAlert();
 
     const handleSuccess = useCallback(
         async (credentialResponse) => {
@@ -38,19 +40,20 @@ function GoogleLoginButton() {
                 }
             } catch (error) {
                 console.error("Google login error:", error);
-                alert(
+                showAlert(
+                    "error",
                     error.message ||
                     error.response?.data?.message ||
                     "Đăng nhập bằng Google thất bại."
                 );
             }
         },
-        [saveLogin, navigate, location.state]
+        [saveLogin, navigate, location.state, showAlert]
     );
 
     const handleError = useCallback(() => {
-        alert("Không thể đăng nhập bằng Google.");
-    }, []);
+        showAlert("error", "Không thể đăng nhập bằng Google.");
+    }, [showAlert]);
 
     return (
         <div className="flex justify-center">

@@ -107,8 +107,8 @@ export default function EventSeatMapTab({ seatMap }) {
             {/* Bảng giá vé theo khu vực */}
             {zones.length > 0 && (
                 <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                    <table className="w-full text-left text-xs">
-                        <thead className="bg-gray-50 text-gray-500">
+                    <table className="data-table w-full text-left text-xs">
+                        <thead className="text-xs">
                             <tr>
                                 <th className="px-4 py-3">STT</th>
                                 <th className="px-4 py-3">Khu vực</th>

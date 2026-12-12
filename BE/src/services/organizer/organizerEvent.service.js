@@ -2,6 +2,7 @@ const prisma = require("../../config/prisma");
 const { EventType } = require("@prisma/client");
 const generateSlug = require("../../utils/generateSlug");
 const { EventStatus, isValidEventStatus, getEventStatus, syncCompletedEvents } = require("../../shared/eventStatus");
+const { resolvePageSize } = require("../../shared/pageSize");
 const BaseService = require("../public/base.service");
 const organizerZoneService = require("./zone/organizerZone.service");
 
@@ -166,18 +167,26 @@ class OrganizerEventService extends BaseService {
         page = 1,
         keyword = "",
         status = "",
+        categoryId = "",
+        approvedOnly = false,
     }) {
         this.validateOrganizer(organizerId);
         await syncCompletedEvents();
 
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = 10;
+        const pageSize = await resolvePageSize();
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =
             typeof keyword === "string" ? keyword.trim() : "";
 
         const where = { organizerId };
+
+        // Chỉ sự kiện đã được duyệt mới dùng được cho check-in.
+        // (Màn check-in gọi getEvents kèm approvedOnly=true.)
+        if (approvedOnly) {
+            where.status = "APPROVED";
+        }
 
         if (searchKeyword) {
             where.OR = [
@@ -202,6 +211,10 @@ class OrganizerEventService extends BaseService {
             }
 
             where.status = status;
+        }
+
+        if (categoryId) {
+            where.categoryId = categoryId;
         }
 
         const [events, totalEvents] = await Promise.all([

@@ -11,6 +11,7 @@ import Image from "@tiptap/extension-image";
 
 import DOMPurify from "dompurify";
 
+import { useAlert } from "../../../contexts/AlertContext";
 import TextEditorToolbar from "./TextEditorToolbar";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
@@ -29,6 +30,8 @@ function TextEditor({
     const propsRef = useRef({ name, onChange });
 
     propsRef.current = { name, onChange };
+
+    const { showAlert } = useAlert();
 
     const extensions = useMemo(
         () => [
@@ -154,12 +157,12 @@ function TextEditor({
         if (!editor || !file) return;
 
         if (!file.type.startsWith("image/")) {
-            alert("Vui lòng chọn tệp hình ảnh hợp lệ.");
+            showAlert("error", "Vui lòng chọn tệp hình ảnh hợp lệ.");
             return;
         }
 
         if (file.size > MAX_IMAGE_SIZE) {
-            alert("Dung lượng ảnh không được vượt quá 5MB.");
+            showAlert("error", "Dung lượng ảnh không được vượt quá 5MB.");
             return;
         }
 
@@ -204,7 +207,7 @@ function TextEditor({
                 .run();
         } catch (error) {
             console.error("[TextEditor Image Upload]:", error);
-            alert(error.message || "Tải ảnh lên thất bại.");
+            showAlert("error", error.message || "Tải ảnh lên thất bại.");
         }
     };
 

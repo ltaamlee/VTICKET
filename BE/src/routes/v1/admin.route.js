@@ -13,11 +13,14 @@ const adminEventController = require("../../controllers/v1/admin/adminEvent.cont
 const adminSystemController = require("../../controllers/v1/admin/adminSystem.controller")
 const adminOrganizerRequestController = require("../../controllers/v1/admin/adminOrganizerRequest.controller");
 const adminForumController = require("../../controllers/v1/admin/adminForum.controller");
+const adminWithdrawController = require("../../controllers/v1/admin/adminWithdraw.controller");
+const adminSupportController = require("../../controllers/v1/admin/adminSupport.controller");
 
 router.use(authenticate);
 router.use(authorize("ADMIN"));
 
 router.get("/dashboard", adminDashboardController.getDashboardData);
+router.get("/pending-counts", adminDashboardController.getPendingCounts);
 
 // Users
 router.get("/users", adminUserController.getUsers)
@@ -66,5 +69,20 @@ router.get("/forum/posts/:id", adminForumController.getPostDetail);
 router.patch("/forum/posts/:id/status", adminForumController.updatePostStatus);
 router.get("/forum/comments", adminForumController.getComments);
 router.patch("/forum/comments/:id/status", adminForumController.updateCommentStatus);
+
+// Quản lý ví hệ thống & yêu cầu rút tiền
+router.get("/wallet", adminWithdrawController.summary);
+router.get("/withdrawals", adminWithdrawController.list);
+router.put("/withdrawals/:id/approve", adminWithdrawController.approve);
+router.put("/withdrawals/:id/paid", adminWithdrawController.markPaid);
+router.put("/withdrawals/:id/reject", adminWithdrawController.reject);
+router.get("/topups", adminWithdrawController.listTopups);
+router.post("/wallets/:userId/adjust", adminWithdrawController.adjust);
+
+// Hỗ trợ khách hàng qua email
+router.get("/support/stats", adminSupportController.stats);
+router.get("/support/emails", adminSupportController.list);
+router.get("/support/emails/:id", adminSupportController.detail);
+router.post("/support/emails", adminSupportController.send);
 
 module.exports = router;

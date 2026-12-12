@@ -1,4 +1,5 @@
 const prisma = require("../../config/prisma");
+const { resolvePageSize } = require("../../shared/pageSize");
 const ForumMapper = require("../../mappers/forum.mapper");
 const {
     BadRequestException,
@@ -93,13 +94,13 @@ class AdminForumService {
      */
     async getPosts({
         page = 1,
-        limit = 10,
+        limit,
         keyword = "",
         status = "",
         eventId = "",
     } = {}) {
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
-        const pageSize = Math.max(1, Math.min(50, parseInt(limit, 10) || 10));
+        const pageSize = await resolvePageSize(limit);
         const skip = (currentPage - 1) * pageSize;
 
         const andConditions = [];
@@ -294,13 +295,13 @@ class AdminForumService {
      */
     async getComments({
         page = 1,
-        limit = 20,
+        limit,
         keyword = "",
         status = "",
         postId = "",
     } = {}) {
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
-        const pageSize = Math.max(1, Math.min(50, parseInt(limit, 10) || 20));
+        const pageSize = await resolvePageSize(limit);
         const skip = (currentPage - 1) * pageSize;
 
         const andConditions = [];

@@ -97,18 +97,20 @@ export default function EventSessionList({
                                 {status.label}
                             </span>
 
-                            <button
-                                type="button"
-                                disabled={disabled || status.disabled}
-                                onClick={() => onSelectSession?.(session)}
-                                className={`inline-flex min-w-28 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isSelected
-                                        ? "bg-blue-600 text-white"
-                                        : "border border-blue-600 text-blue-600 hover:bg-blue-50"
-                                    }`}
-                            >
-                                {isSelected && <Check className="h-4 w-4" />}
-                                {isSelected ? "Đã chọn" : "Chọn suất"}
-                            </button>
+                            {!status.disabled && (
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => onSelectSession?.(session)}
+                                    className={`inline-flex min-w-28 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isSelected
+                                            ? "bg-blue-600 text-white"
+                                            : "border border-blue-600 text-blue-600 hover:bg-blue-50"
+                                        }`}
+                                >
+                                    {isSelected && <Check className="h-4 w-4" />}
+                                    {isSelected ? "Đã chọn" : "Chọn suất"}
+                                </button>
+                            )}
                         </li>
                     );
                 })}

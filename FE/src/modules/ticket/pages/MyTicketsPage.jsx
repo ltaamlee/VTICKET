@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket, CheckCircle, XCircle } from "lucide-react";
+import { Ticket, Repeat2 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import MyTicketCard from "../../resale/components/MyTicketCard";
 import ResaleForm from "../../resale/components/ResaleForm";
+import TicketDetailModal from "../components/TicketDetailModal";
 import { listMyOwnedTickets } from "../../resale/services/resaleService";
 
 const FILTERS = [
     { key: "all", label: "Tất cả" },
-    { key: "resellable", label: "Có thể bán lại" },
+    { key: "upcoming", label: "Sắp diễn ra" },
+    { key: "ongoing", label: "Đang diễn ra" },
+    { key: "ended", label: "Đã kết thúc" },
     { key: "onResale", label: "Đang bán lại" },
     { key: "used", label: "Đã check-in" },
 ];
@@ -24,7 +28,8 @@ export default function MyTicketsPage() {
     const [reloadKey, setReloadKey] = useState(0);
 
     const [selectedTicket, setSelectedTicket] = useState(null);
-    const [alert, setAlert] = useState(null);
+    const [viewTicket, setViewTicket] = useState(null);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         let cancelled = false;
@@ -56,8 +61,12 @@ export default function MyTicketsPage() {
 
     const filteredTickets = useMemo(() => {
         switch (filter) {
-            case "resellable":
-                return tickets.filter((t) => t.canResell);
+            case "upcoming":
+                return tickets.filter((t) => t.eventPhase === "UPCOMING");
+            case "ongoing":
+                return tickets.filter((t) => t.eventPhase === "ONGOING");
+            case "ended":
+                return tickets.filter((t) => t.eventPhase === "ENDED");
             case "onResale":
                 return tickets.filter((t) => t.isOnResale);
             case "used":
@@ -72,12 +81,7 @@ export default function MyTicketsPage() {
     const handleResellSuccess = (message) => {
         const ticketId = selectedTicket?.id;
         setSelectedTicket(null);
-        setAlert({
-            variant: "success",
-            title: "Thành công",
-            message,
-            icon: CheckCircle,
-        });
+        showAlert("success", message);
 
         // Cập nhật tại chỗ để vé chuyển sang trạng thái "đang bán lại"
         setData((prev) =>
@@ -107,29 +111,23 @@ export default function MyTicketsPage() {
 
     return (
         <div className="space-y-6">
-            {alert && (
-                <div className="fixed right-5 top-5 z-50 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={3000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             {/* Header */}
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                    Vé của tôi
-                </h1>
-                <p className="mt-1 text-sm text-gray-500">
-                    Quản lý các vé đã mua và đăng bán lại khi không tham dự.
-                </p>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        Vé của tôi
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-500">
+                        Quản lý các vé đã mua và đăng bán lại khi không tham dự.
+                    </p>
+                </div>
+                <Link
+                    to="/resales"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                >
+                    <Repeat2 className="h-3.5 w-3.5" />
+                    Bán vé
+                </Link>
             </div>
 
             {/* Bộ lọc */}
@@ -150,14 +148,11 @@ export default function MyTicketsPage() {
                 ))}
             </div>
 
-            {error && (
-                <div
-                    role="alert"
-                    className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-                >
-                    {error}
-                </div>
-            )}
+                {error && (
+                    <Alert variant="error" className="mb-4">
+                        {error}
+                    </Alert>
+                )}
 
             {/* Nội dung */}
             {loading && !data ? (
@@ -205,6 +200,7 @@ export default function MyTicketsPage() {
                             key={ticket.id}
                             ticket={ticket}
                             onResell={setSelectedTicket}
+                            onView={setViewTicket}
                         />
                     ))}
                 </div>
@@ -220,20 +216,21 @@ export default function MyTicketsPage() {
                 </div>
             )}
 
+            {/* Modal xem chi tiết vé */}
+            {viewTicket && (
+                <TicketDetailModal
+                    ticket={viewTicket}
+                    onClose={() => setViewTicket(null)}
+                />
+            )}
+
             {/* Modal đăng bán */}
             {selectedTicket && (
                 <ResaleForm
                     ticket={selectedTicket}
                     onClose={() => setSelectedTicket(null)}
                     onSuccess={handleResellSuccess}
-                    onError={(message) =>
-                        setAlert({
-                            variant: "error",
-                            title: "Thất bại",
-                            message,
-                            icon: XCircle,
-                        })
-                    }
+                    onError={(message) => showAlert("error", message)}
                 />
             )}
         </div>

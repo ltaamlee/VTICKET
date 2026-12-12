@@ -1,18 +1,17 @@
 import IconButton from "../../../../components/common/button/IconButton";
+import { Badge } from "../../../../components/common/badge/Badge";
 import { MODERATION_STATUS_BADGES } from "./forumModerationConfig";
 
 export function ModerationStatusBadge({ status }) {
     const config = MODERATION_STATUS_BADGES[status] || {
         label: status || "Không xác định",
-        className: "bg-gray-100 text-gray-600",
+        tone: "neutral",
     };
 
     return (
-        <span
-            className={`inline-flex whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${config.className}`}
-        >
+        <Badge tone={config.tone} size="md">
             {config.label}
-        </span>
+        </Badge>
     );
 }
 

@@ -1,4 +1,4 @@
-import { Lock, KeyRound, Eye, EyeOff, CheckCircle2 } from "lucide-react";
+import { Lock, KeyRound, Eye, EyeOff } from "lucide-react";
 
 import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
@@ -10,7 +10,6 @@ export default function ChangePasswordModal({
     onClose,
     pwdError,
     setPwdError,
-    pwdSuccess,
     currentPassword,
     setCurrentPassword,
     newPassword,
@@ -40,13 +39,6 @@ export default function ChangePasswordModal({
             size="sm"
             submitText="Cập nhật mật khẩu"
         >
-            {pwdSuccess && (
-                <p className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-sm font-medium text-emerald-700">
-                    <CheckCircle2 className="h-4 w-4 shrink-0" />
-                    <span>{pwdSuccess}</span>
-                </p>
-            )}
-
             {/* Mật khẩu hiện tại */}
             <div>
                 <label className={FORM_PANEL_LABEL_CLASS}>

@@ -1,5 +1,6 @@
 
 import { forwardRef, useEffect} from "react";
+import { AlertCircle, CheckCircle2, Info, TriangleAlert } from "lucide-react";
 
 const variants = {
     primary: "border-blue-200 bg-blue-50 text-blue-700",
@@ -10,12 +11,30 @@ const variants = {
     info: "border-cyan-200 bg-cyan-50 text-cyan-700",
 };
 
+const variantIcons = {
+    primary: Info,
+    secondary: Info,
+    success: CheckCircle2,
+    warning: TriangleAlert,
+    error: AlertCircle,
+    info: Info,
+};
+
+const variantTitles = {
+    primary: "Thông báo",
+    secondary: "Thông báo",
+    success: "Thành công",
+    warning: "Cảnh báo",
+    error: "Thất bại",
+    info: "Thông báo",
+};
+
 const Alert = forwardRef(function Alert(
     {
         variant = "primary",
         title,
         children,
-        icon: Icon,
+        icon,
         color,
         bgColor,
         borderColor,
@@ -26,6 +45,8 @@ const Alert = forwardRef(function Alert(
     },
     ref
 ) {
+    const Icon = icon ?? variantIcons[variant] ?? variantIcons.primary;
+    const resolvedTitle = title ?? variantTitles[variant] ?? variantTitles.primary;
 
     useEffect(() => {
         if ( !onClose || duration <=0 ) return;
@@ -64,9 +85,9 @@ const Alert = forwardRef(function Alert(
             )}
 
             <div className="min-w-0 flex-1">
-                {title && (
+                {resolvedTitle && (
                     <h5 className="mb-1 font-semibold leading-tight">
-                        {title}
+                        {resolvedTitle}
                     </h5>
                 )}
 

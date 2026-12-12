@@ -50,14 +50,16 @@ export default function EventFilterBar({
                     {totalEvents} sự kiện
                 </span>
 
-                <button
-                    type="button"
-                    onClick={onToggleSidebar}
-                    className="lg:hidden flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 shadow-xs cursor-pointer"
-                >
-                    <SlidersHorizontal className="h-3.5 w-3.5 text-gray-500" />
-                    Bộ lọc nâng cao
-                </button>
+                {onToggleSidebar && (
+                    <button
+                        type="button"
+                        onClick={onToggleSidebar}
+                        className="lg:hidden flex items-center gap-1.5 rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50 shadow-xs cursor-pointer"
+                    >
+                        <SlidersHorizontal className="h-3.5 w-3.5 text-gray-500" />
+                        Bộ lọc nâng cao
+                    </button>
+                )}
 
                 <div className="flex items-center gap-2">
                     <ArrowUpDown className="h-4 w-4 text-gray-400 hidden sm:block" />

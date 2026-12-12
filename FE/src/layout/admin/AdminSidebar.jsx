@@ -1,6 +1,7 @@
 import { NavLink } from "react-router-dom";
 import { UserRound } from "lucide-react";
 import { useSystemSettings } from "../../contexts/SystemSettingsContext";
+import { usePendingCounts } from "../../contexts/PendingCountsContext";
 
 const menuItems = [
     {
@@ -29,6 +30,7 @@ const menuItems = [
     {
         label: "Quản lý người dùng",
         path: "/admin/users",
+        badgeKey: "organizerRequests",
         icon: (
             <svg
                 className="w-6 h-6"
@@ -45,30 +47,6 @@ const menuItems = [
             </svg>
         ),
     },
-    {
-        label: "Xét duyệt Ban Tổ Chức",
-        path: "/admin/organizer-requests",
-        icon: (
-            <svg
-                className="w-5 h-5"
-                aria-hidden="true"
-                xmlns="http://www.w3.org/2000/svg"
-                width="24"
-                height="24"
-                fill="none"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5m-4 0h4"
-                />
-            </svg>
-        ),
-    },
-
     {
         label: "Quản lý danh mục",
         path: "/admin/categories",
@@ -96,6 +74,7 @@ const menuItems = [
     {
         label: "Quản lý sự kiện",
         path: "/admin/events",
+        badgeKey: "events",
         icon: (
             <svg
                 className="h-5 w-5"
@@ -192,6 +171,54 @@ const menuItems = [
         ),
     },
     {
+        label: "Ví & rút tiền",
+        path: "/admin/withdrawals",
+        badgeKey: "withdrawals",
+        icon: (
+            <svg className="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                <path
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1H5a2 2 0 0 0-2 2V7Zm0 3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7Zm14 3h.01"
+                />
+            </svg>
+        ),
+    },
+    {
+        label: "Email Support",
+        path: "/admin/support",
+        icon: (
+            <svg
+                className="h-5 w-5"
+                aria-hidden="true"
+                xmlns="http://www.w3.org/2000/svg"
+                width="24"
+                height="24"
+                fill="none"
+                viewBox="0 0 24 24"
+            >
+                <rect
+                    x="3"
+                    y="5"
+                    width="18"
+                    height="14"
+                    rx="2"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                />
+                <path
+                    d="m3 7 9 6 9-6"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                />
+            </svg>
+        ),
+    },
+    {
         label: "Hồ sơ cá nhân",
         path: "/admin/profile",
         icon: <UserRound className="h-5 w-5" aria-hidden="true" />,
@@ -200,6 +227,7 @@ const menuItems = [
 
 function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
     const { settings } = useSystemSettings();
+    const { counts } = usePendingCounts();
     return (
         <div>
             {/* Overlay mobile */}
@@ -292,27 +320,39 @@ function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
                     {/* Menu */}
 
                     <ul className="flex-1 space-y-2 font-medium">
-                        {menuItems.map((item) => (
-                            <li key={item.path}>
-                                <NavLink
-                                    to={item.path}
-                                    end
-                                    onClick={() => setSidebarOpen(false)}
-                                    className={({ isActive }) =>
-                                        `group flex items-center rounded-lg px-3 py-3 transition-colors ${isActive
-                                            ? "bg-indigo-50 text-indigo-700"
-                                            : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-                                        }`
-                                    }
-                                >
-                                    <span className="flex h-6 w-6 shrink-0 items-center justify-center">
-                                        {item.icon}
-                                    </span>
+                        {menuItems.map((item) => {
+                            const badgeCount = item.badgeKey ? counts[item.badgeKey] : 0;
+                            return (
+                                <li key={item.path}>
+                                    <NavLink
+                                        to={item.path}
+                                        end
+                                        onClick={() => setSidebarOpen(false)}
+                                        className={({ isActive }) =>
+                                            `group flex items-center rounded-lg px-3 py-3 transition-colors ${isActive
+                                                ? "bg-indigo-50 text-indigo-700"
+                                                : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
+                                            }`
+                                        }
+                                    >
+                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                                            {item.icon}
+                                        </span>
 
-                                    <span className="ml-3 text-sm">{item.label}</span>
-                                </NavLink>
-                            </li>
-                        ))}
+                                        <span className="ml-3 text-sm">{item.label}</span>
+
+                                        {badgeCount > 0 && (
+                                            <span
+                                                className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e11d48] text-[10px] font-bold leading-none text-white shadow-sm"
+                                                title={`${badgeCount} hồ sơ chờ xử lý`}
+                                            >
+                                                {badgeCount > 9 ? "9+" : badgeCount}
+                                            </span>
+                                        )}
+                                    </NavLink>
+                                </li>
+                            );
+                        })}
                     </ul>
 
                     {/* Đăng xuất */}

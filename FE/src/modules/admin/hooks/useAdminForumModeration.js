@@ -9,11 +9,15 @@ import {
     updateForumPostStatus,
 } from "../services/forumService";
 
+// Diễn đàn không phân trang ở FE: luôn lấy trang đầu với số dòng tối đa API cho phép.
+const FORUM_LIST_LIMIT = 100;
+
 export function useAdminForumModeration() {
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const pageSize = FORUM_LIST_LIMIT;
+    const { notify } = useForumNotice();
 
     const [activeTab, setActiveTab] = useState("posts");
-    const [page, setPage] = useState(1);
+    const page = 1;
     const [keyword, setKeyword] = useState("");
     const [status, setStatus] = useState("");
     const [eventId, setEventId] = useState("");
@@ -76,7 +80,7 @@ export function useAdminForumModeration() {
         if (activeTab === "comments") {
             return getForumComments({
                 page,
-                limit: 15,
+                limit: pageSize,
                 keyword,
                 status,
                 postId: postIdFilter?.id || "",
@@ -85,12 +89,12 @@ export function useAdminForumModeration() {
 
         return getForumPosts({
             page,
-            limit: 10,
+            limit: pageSize,
             keyword,
             status,
             eventId,
         });
-    }, [activeTab, page, keyword, status, eventId, postIdFilter]);
+    }, [activeTab, page, keyword, status, eventId, postIdFilter, pageSize]);
 
     const applyListResponse = useCallback(
         (data) => {
@@ -161,27 +165,22 @@ export function useAdminForumModeration() {
         setKeyword("");
         setStatus("");
         setPostIdFilter(null);
-        setPage(1);
     }, []);
 
     const handleKeywordSubmit = useCallback((nextKeyword) => {
         setKeyword(nextKeyword);
-        setPage(1);
     }, []);
 
     const handleStatusChange = useCallback((nextStatus) => {
         setStatus(nextStatus);
-        setPage(1);
     }, []);
 
     const handleEventIdChange = useCallback((nextEventId) => {
         setEventId(nextEventId);
-        setPage(1);
     }, []);
 
     const handleClearPostFilter = useCallback(() => {
         setPostIdFilter(null);
-        setPage(1);
     }, []);
 
     const handleResetFilters = useCallback(() => {
@@ -189,7 +188,6 @@ export function useAdminForumModeration() {
         setStatus("");
         setEventId("");
         setPostIdFilter(null);
-        setPage(1);
     }, []);
 
     const filterCommentsByPost = useCallback((post) => {
@@ -198,7 +196,6 @@ export function useAdminForumModeration() {
         setStatus("");
         setPostIdFilter({ id: post.id, title: post.title });
         setActiveTab("comments");
-        setPage(1);
     }, []);
 
     const loadPostDetail = useCallback(async (postId, { silent = false } = {}) => {
@@ -280,8 +277,6 @@ export function useAdminForumModeration() {
     return {
         activeTab,
         handleTabChange,
-        page,
-        setPage,
         keyword,
         status,
         eventId,
@@ -296,12 +291,9 @@ export function useAdminForumModeration() {
         statsLoading,
         posts,
         comments,
-        pagination,
         loading,
         error,
         refreshList,
-        notice,
-        dismissNotice,
         detailPostId,
         detailPost,
         detailLoading,

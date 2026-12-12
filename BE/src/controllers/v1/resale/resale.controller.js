@@ -31,6 +31,12 @@ class ResaleController {
             pageSize: req.query.pageSize,
             keyword: req.query.keyword,
             categoryId: req.query.categoryId,
+            location: req.query.location,
+            timeFrame: req.query.timeFrame,
+            startDate: req.query.startDate,
+            endDate: req.query.endDate,
+            minPrice: req.query.minPrice,
+            maxPrice: req.query.maxPrice,
             sortBy: req.query.sortBy,
             sortOrder: req.query.sortOrder,
         });
@@ -158,6 +164,8 @@ class ResaleController {
         const result = await this.resaleService.getPurchaseOrder({
             userId: req.user.id,
             orderId: req.params.orderId,
+            // Đối soát với SePay khi người dùng vừa quay lại từ cổng thanh toán.
+            sync: req.query.sync === "1" || req.query.sync === "true",
         });
 
         return sendResponse(

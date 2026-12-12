@@ -1,8 +1,9 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { User, Lock } from "lucide-react";
+import { User, Lock, Wallet } from "lucide-react";
 
 import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 import {
     getProfile,
     updateProfile,
@@ -12,22 +13,32 @@ import Tabs from "../../../components/common/Tabs";
 import PersonalInfoTab from "../components/PersonalInfoTab";
 import SecurityTab from "../components/SecurityTab";
 import ChangePasswordModal from "../components/ChangePasswordModal";
-
-const tabs = [
-    { id: "info", label: "Thông tin cá nhân", icon: User },
-    { id: "security", label: "Tài khoản & bảo mật", icon: Lock },
-];
+import WalletPage from "../../wallet/pages/WalletPage";
 
 function ProfilePage() {
     const { user: authUser, updateUser } = useAuth();
+    const { showAlert } = useAlert();
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab = searchParams.get("tab") === "security" ? "security" : "info";
+    const tabParam = searchParams.get("tab");
+
+    // Organizer đã có mục Ví ở sidebar nên không hiển thị tab ví tại hồ sơ
+    const showWalletTab = authUser?.role !== "ORGANIZER";
+
+    const tabs = [
+        { id: "info", label: "Thông tin cá nhân", icon: User },
+        ...(showWalletTab
+            ? [{ id: "wallet", label: "Ví của tôi", icon: Wallet }]
+            : []),
+        { id: "security", label: "Tài khoản & bảo mật", icon: Lock },
+    ];
+
+    const activeTab = tabs.some((tab) => tab.id === tabParam)
+        ? tabParam
+        : "info";
 
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
 
     // Form states
     const [username, setUsername] = useState("");
@@ -47,14 +58,12 @@ function ProfilePage() {
 
     const [pwdLoading, setPwdLoading] = useState(false);
     const [pwdError, setPwdError] = useState("");
-    const [pwdSuccess, setPwdSuccess] = useState("");
 
     const handleOpenPasswordModal = () => {
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
         setPwdError("");
-        setPwdSuccess("");
         setShowCurrentPassword(false);
         setShowNewPassword(false);
         setShowConfirmPassword(false);
@@ -64,7 +73,6 @@ function ProfilePage() {
     const handleChangePassword = async (e) => {
         e.preventDefault();
         setPwdError("");
-        setPwdSuccess("");
 
         if (!currentPassword) {
             setPwdError("Vui lòng nhập mật khẩu hiện tại");
@@ -114,15 +122,11 @@ function ProfilePage() {
                 confirmPassword,
             });
 
-            setPwdSuccess("Đổi mật khẩu thành công!");
+            showAlert("success", "Đổi mật khẩu thành công!");
             setCurrentPassword("");
             setNewPassword("");
             setConfirmPassword("");
-
-            setTimeout(() => {
-                setShowPasswordModal(false);
-                setPwdSuccess("");
-            }, 2000);
+            setShowPasswordModal(false);
         } catch (err) {
             setPwdError(
                 err.message ||
@@ -140,7 +144,6 @@ function ProfilePage() {
         async function fetchProfileData() {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await getProfile();
                 const data = response.data;
@@ -160,7 +163,9 @@ function ProfilePage() {
             } catch (err) {
                 if (cancelled) return;
 
-                setError(err.message || "Không thể tải thông tin hồ sơ.");
+                showAlert("error", err.message || "Không thể tải thông tin hồ sơ.", {
+                    title: "Lỗi",
+                });
             } finally {
                 if (!cancelled) setLoading(false);
             }
@@ -180,36 +185,32 @@ function ProfilePage() {
         setFullName(profile.fullName || "");
         setPhone(profile.phone || "");
         setDob(profile.dob ? profile.dob.split("T")[0] : "");
-        setError("");
-        setSuccess("");
     };
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        setError("");
-        setSuccess("");
 
         if (username.trim()) {
             const trimmedUsername = username.trim();
             if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
-                setError("Tên tài khoản phải có từ 3 đến 30 ký tự");
+                showAlert("error", "Tên tài khoản phải có từ 3 đến 30 ký tự");
                 return;
             }
             if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-                setError("Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
+                showAlert("error", "Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
                 return;
             }
         }
 
         if (!fullName.trim() || fullName.trim().length < 2) {
-            setError("Họ và tên phải có tối thiểu 2 ký tự");
+            showAlert("error", "Họ và tên phải có tối thiểu 2 ký tự");
             return;
         }
 
         if (phone.trim()) {
             const phoneRegex = /(84|0[3|5|7|8|9])+([0-9]{8})\b/;
             if (!phoneRegex.test(phone.trim())) {
-                setError("Số điện thoại không đúng định dạng (VD: 0987654321)");
+                showAlert("error", "Số điện thoại không đúng định dạng (VD: 0987654321)");
                 return;
             }
         }
@@ -225,7 +226,6 @@ function ProfilePage() {
 
             const updated = response.data;
             setProfile(updated);
-            setSuccess("Cập nhật thông tin cá nhân thành công!");
 
             // Đồng bộ vào AuthContext để cập nhật Header ngay lập tức
             updateUser({
@@ -235,9 +235,9 @@ function ProfilePage() {
                 phone: updated.phone,
             });
 
-            setTimeout(() => setSuccess(""), 4000);
+            showAlert("success", "Cập nhật thông tin cá nhân thành công!");
         } catch (err) {
-            setError(err.message || "Cập nhật thất bại. Vui lòng thử lại");
+            showAlert("error", err.message || "Cập nhật thất bại. Vui lòng thử lại");
         } finally {
             setSaving(false);
         }
@@ -267,19 +267,6 @@ function ProfilePage() {
                 }
             />
 
-            {/* Thông báo trạng thái */}
-            {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
-                </div>
-            )}
-
-            {success && (
-                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-                    {success}
-                </div>
-            )}
-
             {/* TAB 1: THÔNG TIN CÁ NHÂN */}
             {activeTab === "info" && (
                 <PersonalInfoTab
@@ -299,6 +286,9 @@ function ProfilePage() {
                 />
             )}
 
+            {/* TAB: VÍ ĐIỆN TỬ */}
+            {activeTab === "wallet" && <WalletPage embedded />}
+
             {/* TAB 2: TÀI KHOẢN & BẢO MẬT */}
             {activeTab === "security" && (
                 <SecurityTab
@@ -313,7 +303,6 @@ function ProfilePage() {
                 onClose={() => setShowPasswordModal(false)}
                 pwdError={pwdError}
                 setPwdError={setPwdError}
-                pwdSuccess={pwdSuccess}
                 currentPassword={currentPassword}
                 setCurrentPassword={setCurrentPassword}
                 newPassword={newPassword}

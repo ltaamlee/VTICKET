@@ -1,12 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { apiRequest } from "../services/api";
+import { applyBrandTheme } from "../utils/brandTheme";
+import { DEFAULT_BRAND_COLOR } from "../utils/brandColor";
 
 const DEFAULT_SETTINGS = {
     title: "VTicket",
     logoUrl: "",
-    supportEmail: "",
     theme: "light",
-    primaryColor: "#2563EB",
+    primaryColor: DEFAULT_BRAND_COLOR,
     defaultPageSize: 10,
     defaultLanguage: "vi",
 };
@@ -62,10 +63,11 @@ export function SystemSettingsProvider({ children }) {
 
     useEffect(() => {
         document.title = settings.title || "VTicket";
-        document.documentElement.style.setProperty(
-            "--primary-color",
-            settings.primaryColor || "#2563EB"
-        );
+
+        // Ghi lai toan bo bien --color-* cua Tailwind de mau chu dao
+        // ap dung cho moi class dang ton tai (bg-blue-600, text-indigo-500...)
+        applyBrandTheme(settings.primaryColor || DEFAULT_BRAND_COLOR);
+
         applyThemeToDocument(settings.theme || "light");
 
         if (settings.theme === "system") {

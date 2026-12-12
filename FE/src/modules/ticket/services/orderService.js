@@ -24,3 +24,15 @@ export function listOrders(page = 1) {
 export function createCheckout(id) {
     return apiRequest(`/orders/${encodeURIComponent(id)}/checkout`, { method: "POST" });
 }
+
+export function payOrderWithWallet(id) {
+    return apiRequest(`/orders/${encodeURIComponent(id)}/pay-with-wallet`, { method: "POST" });
+}
+
+export function createPayosCheckout(id) {
+    return apiRequest(`/orders/${encodeURIComponent(id)}/payos/checkout`, { method: "POST" });
+}
+
+export function syncPayosOrder(id) {
+    return apiRequest(`/orders/${encodeURIComponent(id)}/payos/sync`, { method: "POST" });
+}
