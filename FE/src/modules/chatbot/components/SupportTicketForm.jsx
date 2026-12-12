@@ -95,17 +95,17 @@ export default function SupportTicketForm({ supportInfo, onClose, onSuccess }) {
 
   if (doneInfo) {
     return (
-      <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs space-y-1.5">
-        <div className="flex items-center justify-between">
+      <div className="fixed top-5 right-5 z-[60] max-w-sm p-3.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs shadow-lg space-y-1">
+        <div className="flex items-center justify-between gap-3">
           <span className="font-semibold flex items-center gap-1.5">
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            Đã gửi phiếu hỗ trợ
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            Đã gửi phiếu hỗ trợ thành công
           </span>
           <button onClick={onClose} className="text-emerald-700 hover:text-emerald-900">
             <X className="w-3.5 h-3.5" />
           </button>
         </div>
-        <p>
+        <p className="text-emerald-800">
           {doneInfo.routedTo === "ORGANIZER"
             ? "Yêu cầu của bạn đã được chuyển tới Ban Tổ Chức sự kiện để xử lý."
             : "Bộ phận CSKH sẽ phản hồi qua email của bạn sớm nhất."}
