@@ -5,7 +5,7 @@ export async function apiRequest(endpoint, options = {}) {
     const token = localStorage.getItem("token");
     const isFormData = options.body instanceof FormData;
 
-    const response = await fetch(`${API_URL}/api/v1${endpoint}`, {
+    const response = await fetch(`${API_URL}${endpoint}`, {
         ...options,
         headers: {
             ...(isFormData ? {} : { "Content-Type": "application/json" }),

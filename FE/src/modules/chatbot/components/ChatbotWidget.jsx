@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { MessageCircle, X, Send, RotateCcw, Headset, Sparkles } from "lucide-react";
+import { MessageCircle, X, Send, RotateCcw, Headset } from "lucide-react";
 import { useChatbot } from "../hooks/useChatbot";
 import ChatEventCard from "./ChatEventCard";
 import SupportTicketForm from "./SupportTicketForm";
@@ -114,7 +114,12 @@ export default function ChatbotWidget() {
           {/* Header */}
           <div className="px-4 py-3 bg-indigo-600 text-white flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-full bg-white flex items-center justify-center shadow-sm overflow-hidden p-1">
+                <img
+                  src="/vticket-logo.png"
+                  alt="VTICKET"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div>
                 <h3 className="text-sm font-semibold leading-tight">Trợ lý AI VTICKET</h3>
@@ -209,7 +214,7 @@ export default function ChatbotWidget() {
                 key={qr}
                 type="button"
                 onClick={() => handleQuickReply(qr)}
-                className="text-[11px] px-2.5 py-1 rounded-full border border-slate-200 text-slate-600 hover:bg-slate-100 whitespace-nowrap transition-colors"
+                className="text-[11px] px-2.5 py-1 rounded-full bg-[#ff5757] hover:bg-[#e64949] text-white whitespace-nowrap transition-colors"
               >
                 {qr}
               </button>
