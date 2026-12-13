@@ -25,18 +25,17 @@ export default function OrganizerBasicInfoForm({
     <>
       {/* PHẦN 1: LOẠI HÌNH TỔ CHỨC */}
       <div className="mb-8">
-        <label className="text-xs font-semibold uppercase text-gray-600 block mb-3">
+        <label className="text-xm font-semibold uppercase text-black block mb-3">
           1. Chọn loại hình tổ chức <span className="text-red-500">*</span>
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Cá nhân */}
           <label
             onClick={() => setOrganizerType("INDIVIDUAL")}
-            className={`flex items-start gap-3.5 rounded-2xl border-2 p-4 cursor-pointer transition ${
-              organizerType === "INDIVIDUAL"
-                ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                : "border-gray-200 hover:border-gray-300"
-            }`}
+            className={`flex items-start gap-3.5 rounded-2xl border-2 p-4 cursor-pointer transition ${organizerType === "INDIVIDUAL"
+              ? "border-blue-600 bg-blue-50/50 shadow-sm"
+              : "border-gray-200 hover:border-gray-300"
+              }`}
           >
             <input
               type="radio"
@@ -59,11 +58,10 @@ export default function OrganizerBasicInfoForm({
           {/* Doanh nghiệp */}
           <label
             onClick={() => setOrganizerType("BUSINESS")}
-            className={`flex items-start gap-3.5 rounded-2xl border-2 p-4 cursor-pointer transition ${
-              organizerType === "BUSINESS"
-                ? "border-blue-600 bg-blue-50/50 shadow-sm"
-                : "border-gray-200 hover:border-gray-300"
-            }`}
+            className={`flex items-start gap-3.5 rounded-2xl border-2 p-4 cursor-pointer transition ${organizerType === "BUSINESS"
+              ? "border-blue-600 bg-blue-50/50 shadow-sm"
+              : "border-gray-200 hover:border-gray-300"
+              }`}
           >
             <input
               type="radio"
@@ -87,13 +85,13 @@ export default function OrganizerBasicInfoForm({
 
       {/* PHẦN 2: THÔNG TIN CƠ BẢN */}
       <div className="mb-8">
-        <label className="text-xs font-semibold uppercase text-gray-600 block mb-3">
+        <label className="text-xm font-semibold uppercase text-black block mb-3">
           2. Thông tin liên hệ cơ bản
         </label>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Tên tổ chức */}
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Tên tổ chức / Thương hiệu BTC <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -113,7 +111,7 @@ export default function OrganizerBasicInfoForm({
 
           {/* Email liên hệ */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Email liên hệ chính thức <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -133,7 +131,7 @@ export default function OrganizerBasicInfoForm({
 
           {/* Số điện thoại */}
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Số điện thoại liên hệ <span className="text-red-500">*</span>
             </label>
             <div className="relative">
@@ -153,7 +151,7 @@ export default function OrganizerBasicInfoForm({
 
           {/* Địa chỉ */}
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Địa chỉ văn phòng / trụ sở
             </label>
             <div className="relative">
@@ -172,7 +170,7 @@ export default function OrganizerBasicInfoForm({
 
           {/* Website / Fanpage */}
           <div className="sm:col-span-2">
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Website / Trang Fanpage Facebook chính thức
             </label>
             <div className="relative">

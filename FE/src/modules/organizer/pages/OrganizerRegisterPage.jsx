@@ -224,10 +224,7 @@ function OrganizerRegisterPage() {
             <Header />
 
             <main className="flex-1 pb-16">
-                {/* 1. HERO BANNER */}
-                <OrganizerHeroBanner />
-
-                {/* 2. CONTAINER CHÍNH */}
+                {/* CONTAINER CHÍNH */}
                 <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 mt-8 sm:mt-10">
                     {/* Thông báo Error */}
                     {error && (
@@ -250,13 +247,10 @@ function OrganizerRegisterPage() {
                     {/* 4. FORM ĐĂNG KÝ LÀM BAN TỔ CHỨC */}
                     {showForm && (
                         <form onSubmit={handleSubmit} className="rounded-3xl border border-gray-200/80 bg-white p-6 shadow-xl sm:p-10">
-                            <div className="border-b border-gray-100 pb-6 mb-8">
-                                <h2 className="text-xl font-bold text-gray-900">
+                            <div className="border-b border-gray-100 pb-6 mb-8 text-center">
+                                <h2 className="text-2xl font-bold uppercase text-gray-900">
                                     {isEditing ? "Cập nhật đơn đăng ký Ban Tổ Chức" : "Thông tin đăng ký Ban Tổ Chức"}
                                 </h2>
-                                <p className="text-xs text-gray-500 mt-1">
-                                    Vui lòng cung cấp đầy đủ thông tin bên dưới để Ban quản trị VTicket xét duyệt tài khoản của bạn.
-                                </p>
                             </div>
 
                             {/* Phần 1 & 2: Loại hình & Thông tin liên hệ cơ bản */}
