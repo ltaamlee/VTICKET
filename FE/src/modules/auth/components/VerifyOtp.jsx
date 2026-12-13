@@ -1,6 +1,8 @@
 import { Link , useLocation, useNavigate} from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, X } from "lucide-react";
 import { verifyOtp, resendOtp } from "../services/authService";
+import OtpInput from "./OtpInput";
 
 function VerifyOtp() {
   const location = useLocation();
@@ -13,6 +15,12 @@ function VerifyOtp() {
 
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
+
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(""), 4000);
+    return () => clearTimeout(timer);
+  }, [success]);
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
@@ -69,19 +77,34 @@ function VerifyOtp() {
 
   return (
     <form onSubmit={handleVerifyOtp} className="space-y-5">
-        <div className="mt-6">
+        {success && (
+          <div className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-medium text-green-700 shadow-lg">
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
+            <span>{success}</span>
+            <button
+              type="button"
+              onClick={() => setSuccess("")}
+              aria-label="Đóng thông báo"
+              className="ml-1 text-gray-400 hover:text-gray-600"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        <div className="mt-4">
           <label className="mb-2 block text-sm font-medium text-gray-700">
             Mã OTP
           </label>
 
-          <input
-            type="text"
+          <OtpInput
             value={otp}
-            onChange={(e) => setOtp(e.target.value)}
-            maxLength={6}
-            inputMode="numeric"
-            placeholder="Nhập mã OTP"
-            className="w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-lg tracking-[0.5em] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200"
+            onChange={(val) => {
+              setOtp(val);
+              setError("");
+            }}
+            disabled={loading}
+            autoFocus
           />
         </div>
 
@@ -89,13 +112,6 @@ function VerifyOtp() {
         {error && (
           <p className="mb-4 text-sm text-red-500">
             {error}
-          </p>
-        )}
-
-        {/* Success */}
-        {success && (
-          <p className="mb-4 text-sm text-green-600">
-            {success}
           </p>
         )}
 

@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import { logoutApi } from "../modules/auth/services/authService";
 
 const AuthContext = createContext(null);
 
@@ -17,6 +18,31 @@ export function AuthProvider({ children }) {
         () => localStorage.getItem("token") || null
     );
 
+    useEffect(() => {
+        const handleTokenRefreshed = (event) => {
+            const { token: newToken, user: refreshedUser } = event.detail || {};
+            if (newToken) {
+                setToken(newToken);
+            }
+            if (refreshedUser) {
+                setUser(refreshedUser);
+            }
+        };
+
+        const handleSessionExpired = () => {
+            setToken(null);
+            setUser(null);
+        };
+
+        window.addEventListener("auth:token-refreshed", handleTokenRefreshed);
+        window.addEventListener("auth:session-expired", handleSessionExpired);
+
+        return () => {
+            window.removeEventListener("auth:token-refreshed", handleTokenRefreshed);
+            window.removeEventListener("auth:session-expired", handleSessionExpired);
+        };
+    }, []);
+
     const login = (data) => {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
@@ -25,7 +51,8 @@ export function AuthProvider({ children }) {
         setUser(data.user);
     }
 
-    const logout =() => {
+    const logout = () => {
+        logoutApi().catch(() => {});
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 

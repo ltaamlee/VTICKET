@@ -4,6 +4,7 @@ const JwtUtils = require('../../utils/jwtUtils');
 const UserMapper = require('../../mappers/user.mapper');
 const otpService = require('../../shared/otp.service');
 const emailService = require('../../shared/email.service');
+const refreshTokenService = require('../../shared/refreshToken.service');
 const {
     BadRequestException,
     UnauthorizedException,
@@ -269,7 +270,15 @@ class AuthService {
             throw new ForbiddenException('Tài khoản chưa được kích hoạt. Vui lòng xác thực mã OTP trước khi đăng nhập.');
         }
 
-        // 4. Generate JWT Token
+        // 4. Issue Access Token + Refresh Token
+        return this.issueAuthTokens(user);
+    }
+
+    /**
+     * Issue access token and store refresh token in Redis
+     * @param {Object} user
+     */
+    async issueAuthTokens(user) {
         const tokenPayload = {
             id: user.id,
             email: user.email,
@@ -277,10 +286,76 @@ class AuthService {
             status: user.status,
         };
 
-        const token = JwtUtils.generateToken(tokenPayload);
+        const accessToken = JwtUtils.generateToken(tokenPayload);
+        const {
+            token: refreshToken,
+            jti,
+            ttlSeconds,
+        } = JwtUtils.generateRefreshToken({ id: user.id });
 
-        // 5. Map and return safe response
-        return UserMapper.toAuthResponse(user, token);
+        await refreshTokenService.store(user.id, jti, ttlSeconds);
+
+        return {
+            authResponse: UserMapper.toAuthResponse(user, accessToken),
+            refreshToken,
+            refreshTtlSeconds: ttlSeconds,
+        };
+    }
+
+    /**
+     * Rotate refresh token and issue a new access token
+     * @param {string} refreshToken
+     */
+    async refreshToken(refreshToken) {
+        if (!refreshToken) {
+            throw new UnauthorizedException('Không tìm thấy refresh token');
+        }
+
+        let decoded;
+        try {
+            decoded = JwtUtils.verifyRefreshToken(refreshToken);
+        } catch {
+            throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc đã hết hạn');
+        }
+
+        const isStored = await refreshTokenService.exists(decoded.id, decoded.jti);
+        if (!isStored) {
+            throw new UnauthorizedException('Phiên đăng nhập đã hết hạn hoặc đã bị thu hồi');
+        }
+
+        const user = await prisma.user.findUnique({
+            where: { id: decoded.id },
+            include: {
+                role: true,
+                profile: true,
+            },
+        });
+
+        if (!user || user.status !== 'ACTIVE' || !user.isVerified) {
+            await refreshTokenService.revoke(decoded.id, decoded.jti);
+            throw new UnauthorizedException('Tài khoản không khả dụng hoặc đã bị khóa');
+        }
+
+        // Token rotation: revoke old refresh token and issue a new pair
+        await refreshTokenService.revoke(decoded.id, decoded.jti);
+        return this.issueAuthTokens(user);
+    }
+
+    /**
+     * Revoke refresh token on logout
+     * @param {string|null} refreshToken
+     */
+    async logout(refreshToken) {
+        if (!refreshToken) return;
+
+        try {
+            const decoded = JwtUtils.verifyRefreshToken(refreshToken);
+            if (decoded?.id && decoded?.jti) {
+                await refreshTokenService.revoke(decoded.id, decoded.jti);
+            }
+        } catch {
+            // Ignore invalid/expired token during logout
+        }
     }
 
     /**
@@ -350,19 +425,42 @@ class AuthService {
         };
     }
 
-    /**
-     * Handle Reset Password with OTP
-     * @param {Object} param - { email, otp, password, confirmPassword }
-     */
-    async resetPassword({ email, otp, password, confirmPassword }) {
+    async verifyForgotPasswordOtp(email, otp) {
         if (!email || typeof email !== 'string') {
             throw new BadRequestException('Vui lòng cung cấp địa chỉ email');
         }
-
         if (!otp || typeof otp !== 'string') {
             throw new BadRequestException('Vui lòng cung cấp mã OTP');
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await prisma.user.findUnique({
+            where: { email: normalizedEmail },
+        });
+
+        if (!user) {
+            throw new NotFoundException('Tài khoản không tồn tại trong hệ thống');
+        }
+
+        await otpService.verifyOtp(normalizedEmail, otp.trim());
+
+        const resetToken = JwtUtils.generateResetPasswordToken({
+            id: user.id,
+            email: normalizedEmail,
+            purpose: 'reset-password',
+        });
+
+        return {
+            email: normalizedEmail,
+            resetToken,
+        };
+    }
+
+    /**
+     * Handle Reset Password with resetToken or OTP
+     * @param {Object} param - { resetToken, email, otp, password, confirmPassword }
+     */
+    async resetPassword({ resetToken, email, otp, password, confirmPassword }) {
         if (!password || typeof password !== 'string' || password.length < 8) {
             throw new BadRequestException('Mật khẩu mới phải có tối thiểu 8 ký tự');
         }
@@ -371,7 +469,31 @@ class AuthService {
             throw new BadRequestException('Mật khẩu và xác nhận mật khẩu không khớp');
         }
 
-        const normalizedEmail = email.trim().toLowerCase();
+        let normalizedEmail;
+
+        if (resetToken) {
+            let decoded;
+            try {
+                decoded = JwtUtils.verifyResetPasswordToken(resetToken);
+            } catch {
+                throw new UnauthorizedException('Phiên đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Vui lòng thực hiện lại');
+            }
+
+            if (decoded?.purpose !== 'reset-password' || !decoded?.email) {
+                throw new UnauthorizedException('Token đặt lại mật khẩu không hợp lệ');
+            }
+            normalizedEmail = decoded.email;
+        } else {
+            if (!email || typeof email !== 'string') {
+                throw new BadRequestException('Vui lòng cung cấp địa chỉ email');
+            }
+
+            if (!otp || typeof otp !== 'string') {
+                throw new BadRequestException('Vui lòng cung cấp mã OTP');
+            }
+
+            normalizedEmail = email.trim().toLowerCase();
+        }
 
         // 1. Kiểm tra tài khoản tồn tại
         const user = await prisma.user.findUnique({
@@ -382,8 +504,10 @@ class AuthService {
             throw new NotFoundException('Tài khoản không tồn tại trong hệ thống');
         }
 
-        // 2. Xác thực OTP
-        await otpService.verifyOtp(normalizedEmail, otp);
+        // 2. Xác thực OTP nếu không dùng resetToken
+        if (!resetToken) {
+            await otpService.verifyOtp(normalizedEmail, otp.trim());
+        }
 
         // 3. Hash mật khẩu mới và cập nhật
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -395,6 +519,8 @@ class AuthService {
                 isVerified: true,
             },
         });
+
+        await refreshTokenService.revokeAllForUser(user.id);
 
         return {
             email: normalizedEmail,
@@ -494,14 +620,7 @@ class AuthService {
             });
         }
 
-        const token = JwtUtils.generateToken({
-            id: user.id,
-            email: user.email,
-            role: user.role.roleName,
-            status: user.status,
-        });
-
-        return UserMapper.toAuthResponse(user, token);
+        return this.issueAuthTokens(user);
     }
 }
 

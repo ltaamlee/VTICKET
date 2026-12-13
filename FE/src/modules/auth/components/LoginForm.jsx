@@ -3,10 +3,12 @@ import { login } from "../services/authService";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
 import GoogleLoginButton from "./GoogleLogin";
+import { Eye, EyeOff } from "lucide-react";
 
 function LoginForm() {
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
+	const [showPassword, setShowPassword] = useState(false);
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 
@@ -97,15 +99,29 @@ function LoginForm() {
 					</Link>
 				</div>
 
-				<input
-					id="password"
-					type="password"
-					value={password}
-					onChange={(e) => setPassword(e.target.value)}
-					placeholder="Mật khẩu"
-					className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-					required
-				/>
+				<div className="relative">
+					<input
+						id="password"
+						type={showPassword ? "text" : "password"}
+						value={password}
+						onChange={(e) => setPassword(e.target.value)}
+						placeholder="Mật khẩu"
+						className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-11 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+						required
+					/>
+					<button
+						type="button"
+						onClick={() => setShowPassword((prev) => !prev)}
+						aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+						className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+					>
+						{showPassword ? (
+							<EyeOff className="h-5 w-5" />
+						) : (
+							<Eye className="h-5 w-5" />
+						)}
+					</button>
+				</div>
 			</div>
 
 			{/* Error */}

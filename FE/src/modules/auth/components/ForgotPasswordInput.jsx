@@ -1,15 +1,22 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { forgotPassword, resetPassword } from "../services/authService";
-import { Mail, Lock, Eye, EyeOff, KeyRound, ArrowLeft, CheckCircle2 } from "lucide-react";
+import {
+  forgotPassword,
+  verifyForgotPasswordOtp,
+  resetPassword,
+} from "../services/authService";
+import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle2, X } from "lucide-react";
+import OtpInput from "./OtpInput";
 
 function ForgotPasswordInput() {
   const navigate = useNavigate();
+  const passwordInputRef = useRef(null);
 
-  // Step 1: Nhập email, Step 2: Nhập OTP & Mật khẩu mới
+  // Step 1: Nhập email | Step 2: Nhập OTP | Step 3: Đặt lại mật khẩu mới
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
+  const [resetToken, setResetToken] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -20,7 +27,6 @@ function ForgotPasswordInput() {
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
-  // Countdown timer for resend OTP
   const [countdown, setCountdown] = useState(0);
   const [resending, setResending] = useState(false);
 
@@ -32,7 +38,19 @@ function ForgotPasswordInput() {
     return () => clearTimeout(timer);
   }, [countdown]);
 
-  // Step 1: Gửi OTP đến email
+  useEffect(() => {
+    if (!success) return;
+    const timer = setTimeout(() => setSuccess(""), 4000);
+    return () => clearTimeout(timer);
+  }, [success]);
+
+  useEffect(() => {
+    if (step === 3) {
+      passwordInputRef.current?.focus();
+    }
+  }, [step]);
+
+  // Bước 1: Gửi OTP đến email
   const handleSendEmail = async (e) => {
     e.preventDefault();
     setError("");
@@ -52,6 +70,8 @@ function ForgotPasswordInput() {
     setLoading(true);
     try {
       await forgotPassword(email.trim());
+      setOtp("");
+      setResetToken("");
       setSuccess("Mã OTP đã được gửi đến email của bạn.");
       setStep(2);
       setCountdown(60);
@@ -71,6 +91,7 @@ function ForgotPasswordInput() {
 
     try {
       await forgotPassword(email.trim());
+      setOtp("");
       setSuccess("Đã gửi lại mã OTP mới đến email của bạn.");
       setCountdown(60);
     } catch (err) {
@@ -80,21 +101,35 @@ function ForgotPasswordInput() {
     }
   };
 
-  // Step 2: Xác thực OTP và đặt lại mật khẩu mới
-  const handleResetPassword = async (e) => {
+  // Bước 2: Xác thực OTP để nhận resetToken
+  const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError("");
     setSuccess("");
 
-    if (!otp.trim()) {
-      setError("Vui lòng nhập mã OTP 6 số");
+    if (!/^\d{6}$/.test(otp.trim())) {
+      setError("Vui lòng nhập đủ 6 chữ số OTP");
       return;
     }
 
-    if (!/^\d{6}$/.test(otp.trim())) {
-      setError("Mã OTP phải bao gồm 6 chữ số");
-      return;
+    setLoading(true);
+    try {
+      const response = await verifyForgotPasswordOtp(email.trim(), otp.trim());
+      setResetToken(response?.data?.resetToken || "");
+      setSuccess("Xác thực OTP thành công.");
+      setStep(3);
+    } catch (err) {
+      setError(err.message || "Mã OTP không đúng hoặc đã hết hạn");
+    } finally {
+      setLoading(false);
     }
+  };
+
+  // Bước 3: Đặt lại mật khẩu mới bằng resetToken
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setError("");
+    setSuccess("");
 
     if (!password) {
       setError("Vui lòng nhập mật khẩu mới");
@@ -129,16 +164,15 @@ function ForgotPasswordInput() {
     setLoading(true);
     try {
       await resetPassword({
-        email: email.trim(),
-        otp: otp.trim(),
+        resetToken,
         password,
         confirmPassword,
       });
 
-      setSuccess("Đặt lại mật khẩu thành công! Đang chuyển hướng về trang đăng nhập...");
+      setSuccess("Đặt lại mật khẩu thành công! Đang chuyển về trang đăng nhập...");
       setTimeout(() => {
         navigate("/login", { replace: true });
-      }, 2000);
+      }, 1500);
     } catch (err) {
       setError(err.message || "Đặt lại mật khẩu thất bại. Vui lòng thử lại");
     } finally {
@@ -148,28 +182,35 @@ function ForgotPasswordInput() {
 
   return (
     <div>
+      {success && (
+        <div className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-medium text-green-700 shadow-lg">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
+          <span>{success}</span>
+          <button
+            type="button"
+            onClick={() => setSuccess("")}
+            aria-label="Đóng thông báo"
+            className="ml-1 text-gray-400 hover:text-gray-600"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Thông báo lỗi */}
       {error && (
-        <div className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-600 border border-red-200">
+        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
           {error}
         </div>
       )}
 
-      {/* Thông báo thành công */}
-      {success && (
-        <div className="mb-4 flex items-center gap-2 rounded-lg bg-green-50 p-3 text-sm text-green-700 border border-green-200">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-          <span>{success}</span>
-        </div>
-      )}
-
-      {step === 1 ? (
+      {step === 1 && (
         /* ================= BƯỚC 1: NHẬP EMAIL ================= */
         <form onSubmit={handleSendEmail} noValidate className="space-y-4">
           <div>
             <h2 className="text-xl font-bold text-gray-900">Quên mật khẩu</h2>
             <p className="mt-1 text-sm text-gray-500">
-              Nhập email đăng ký tài khoản của bạn để nhận mã OTP đặt lại mật khẩu.
+              Nhập email để nhận mã OTP đặt lại mật khẩu.
             </p>
           </div>
 
@@ -190,6 +231,7 @@ function ForgotPasswordInput() {
                 }}
                 placeholder="example@vticket.com"
                 disabled={loading}
+                autoFocus
                 className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-4 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
               />
             </div>
@@ -203,18 +245,20 @@ function ForgotPasswordInput() {
             {loading ? "Đang gửi mã..." : "Gửi mã xác thực"}
           </button>
         </form>
-      ) : (
-        /* ================= BƯỚC 2: NHẬP OTP VÀ MẬT KHẨU MỚI ================= */
-        <form onSubmit={handleResetPassword} noValidate className="space-y-4">
+      )}
+
+      {step === 2 && (
+        /* ================= BƯỚC 2: NHẬP & XÁC THỰC OTP ================= */
+        <form onSubmit={handleVerifyOtp} noValidate className="space-y-5">
           <div>
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-900">Đặt lại mật khẩu</h2>
+              <h2 className="text-xl font-bold text-gray-900">Nhập mã OTP</h2>
               <button
                 type="button"
                 onClick={() => {
                   setStep(1);
+                  setOtp("");
                   setError("");
-                  setSuccess("");
                 }}
                 className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800"
               >
@@ -222,17 +266,13 @@ function ForgotPasswordInput() {
                 Đổi email
               </button>
             </div>
-            <p className="mt-1 text-sm text-gray-500">
-              Mã xác thực đã được gửi tới{" "}
-              <strong className="text-gray-800">{email}</strong>
-            </p>
+            <p className="mt-1 text-xs text-gray-500">{email}</p>
           </div>
 
-          {/* Ô nhập OTP */}
           <div>
-            <div className="flex items-center justify-between mb-1">
+            <div className="mb-2 flex items-center justify-between">
               <label className="text-sm font-medium text-gray-700">
-                Mã xác thực OTP (6 chữ số)
+                Mã OTP
               </label>
               <button
                 type="button"
@@ -247,26 +287,35 @@ function ForgotPasswordInput() {
                   : "Gửi lại OTP"}
               </button>
             </div>
-            <div className="relative">
-              <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                <KeyRound className="h-5 w-5 text-gray-400" />
-              </div>
-              <input
-                type="text"
-                maxLength={6}
-                value={otp}
-                onChange={(e) => {
-                  setOtp(e.target.value.replace(/\D/g, ""));
-                  setError("");
-                }}
-                placeholder="Ví dụ: 123456"
-                disabled={loading}
-                className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-4 text-center text-lg font-semibold tracking-widest outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-100"
-              />
-            </div>
+            <OtpInput
+              value={otp}
+              onChange={(val) => {
+                setOtp(val);
+                setError("");
+              }}
+              disabled={loading}
+              autoFocus
+            />
           </div>
 
-          {/* Mật khẩu mới */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center rounded-lg bg-blue-600 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
+          >
+            {loading ? "Đang xác thực..." : "Xác nhận OTP"}
+          </button>
+        </form>
+      )}
+
+      {step === 3 && (
+        /* ================= BƯỚC 3: ĐẶT LẠI MẬT KHẨU ================= */
+        <form onSubmit={handleResetPassword} noValidate className="space-y-4">
+          <div>
+            <h2 className="text-xl font-bold text-gray-900">Đặt lại mật khẩu</h2>
+            <p className="mt-1 text-xs text-gray-500">{email}</p>
+          </div>
+
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Mật khẩu mới
@@ -276,6 +325,7 @@ function ForgotPasswordInput() {
                 <Lock className="h-5 w-5 text-gray-400" />
               </div>
               <input
+                ref={passwordInputRef}
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => {
@@ -289,6 +339,7 @@ function ForgotPasswordInput() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                 className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
               >
                 {showPassword ? (
@@ -300,7 +351,6 @@ function ForgotPasswordInput() {
             </div>
           </div>
 
-          {/* Xác nhận mật khẩu mới */}
           <div>
             <label className="mb-1 block text-sm font-medium text-gray-700">
               Xác nhận mật khẩu mới
@@ -323,6 +373,7 @@ function ForgotPasswordInput() {
               <button
                 type="button"
                 onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                aria-label={showConfirmPassword ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
                 className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
               >
                 {showConfirmPassword ? (

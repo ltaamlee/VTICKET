@@ -3,6 +3,7 @@ import LoginPage from "../modules/auth/pages/LoginPage";
 import RegisterPage from "../modules/auth/pages/RegisterPage";
 import ForgotPasswordPage from "../modules/auth/pages/ForgotPasswordPage";
 import VerifyOtpPage from "../modules/auth/pages/VerifyOtpPage";
+import PrivacyPolicyPage from "../modules/auth/pages/PrivacyPolicyPage";
 import HomePage from "../modules/home/pages/HomePage";
 
 import ProtectedRoute from "../routes/ProtectedRoute";
@@ -55,6 +56,7 @@ function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-otp" element={<VerifyOtpPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
         <Route path="/403" element={<Page403 />} />
         <Route path="/404" element={<Page404 />} />
