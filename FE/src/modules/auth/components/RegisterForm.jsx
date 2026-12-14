@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { register } from "../services/authService";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff, AlertCircle } from "lucide-react";
+import { Alert } from "../../../components/common/Arlet";
 
 function RegisterForm() {
 	const navigate = useNavigate();
@@ -195,9 +196,9 @@ function RegisterForm() {
 
 			{/* Error */}
 			{error && (
-				<p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-600">
+				<Alert variant="error" icon={AlertCircle} duration={0}>
 					{error}
-				</p>
+				</Alert>
 			)}
 
 			{/* Submit Button */}

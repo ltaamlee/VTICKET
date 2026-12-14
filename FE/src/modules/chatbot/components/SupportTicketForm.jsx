@@ -100,7 +100,6 @@ export default function SupportTicketForm({ supportInfo, onClose, onSuccess }) {
         variant="success"
         icon={CheckCircle2}
         title="Đã gửi phiếu hỗ trợ thành công"
-        duration={3500}
         onClose={onClose}
         className="fixed top-5 right-5 z-[60] max-w-sm shadow-lg"
       >

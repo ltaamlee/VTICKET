@@ -1,13 +1,16 @@
-import { memo, useCallback } from "react";
+import { memo, useCallback, useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { useLocation, useNavigate } from "react-router-dom";
+import { AlertCircle } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
 import { googleLogin } from "../services/authService";
+import { Alert } from "../../../components/common/Arlet";
 
 function GoogleLoginButton() {
     const { login: saveLogin } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
+    const [error, setError] = useState("");
 
     const handleSuccess = useCallback(
         async (credentialResponse) => {
@@ -38,7 +41,7 @@ function GoogleLoginButton() {
                 }
             } catch (error) {
                 console.error("Google login error:", error);
-                alert(
+                setError(
                     error.message ||
                     error.response?.data?.message ||
                     "Đăng nhập bằng Google thất bại."
@@ -49,20 +52,32 @@ function GoogleLoginButton() {
     );
 
     const handleError = useCallback(() => {
-        alert("Không thể đăng nhập bằng Google.");
+        setError("Không thể đăng nhập bằng Google.");
     }, []);
 
     return (
-        <div className="flex justify-center">
-            <GoogleLogin
-                onSuccess={handleSuccess}
-                onError={handleError}
-                text="continue_with"
-                shape="rectangular"
-                width="320"
-                locale="vi"
-            />
-        </div>
+        <>
+            {error && (
+                <Alert
+                    variant="error"
+                    icon={AlertCircle}
+                    onClose={() => setError("")}
+                    className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+                >
+                    {error}
+                </Alert>
+            )}
+            <div className="flex justify-center">
+                <GoogleLogin
+                    onSuccess={handleSuccess}
+                    onError={handleError}
+                    text="continue_with"
+                    shape="rectangular"
+                    width="320"
+                    locale="vi"
+                />
+            </div>
+        </>
     );
 }
 

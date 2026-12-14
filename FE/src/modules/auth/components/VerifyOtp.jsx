@@ -1,8 +1,9 @@
 import { Link , useLocation, useNavigate} from "react-router-dom";
 import { useEffect, useState } from "react";
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, AlertCircle } from "lucide-react";
 import { verifyOtp, resendOtp } from "../services/authService";
 import OtpInput from "./OtpInput";
+import { Alert } from "../../../components/common/Arlet";
 
 function VerifyOtp() {
   const location = useLocation();
@@ -78,18 +79,14 @@ function VerifyOtp() {
   return (
     <form onSubmit={handleVerifyOtp} className="space-y-5">
         {success && (
-          <div className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-medium text-green-700 shadow-lg">
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-            <span>{success}</span>
-            <button
-              type="button"
-              onClick={() => setSuccess("")}
-              aria-label="Đóng thông báo"
-              className="ml-1 text-gray-400 hover:text-gray-600"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+          <Alert
+            variant="success"
+            icon={CheckCircle2}
+            onClose={() => setSuccess("")}
+            className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+          >
+            {success}
+          </Alert>
         )}
 
         <div className="mt-4">
@@ -110,9 +107,9 @@ function VerifyOtp() {
 
         {/* Error */}
         {error && (
-          <p className="mb-4 text-sm text-red-500">
+          <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
             {error}
-          </p>
+          </Alert>
         )}
 
         <button

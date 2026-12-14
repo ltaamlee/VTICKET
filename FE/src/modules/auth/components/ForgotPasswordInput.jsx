@@ -5,8 +5,9 @@ import {
   verifyForgotPasswordOtp,
   resetPassword,
 } from "../services/authService";
-import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle2, X } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
 import OtpInput from "./OtpInput";
+import { Alert } from "../../../components/common/Arlet";
 
 function ForgotPasswordInput() {
   const navigate = useNavigate();
@@ -183,25 +184,21 @@ function ForgotPasswordInput() {
   return (
     <div>
       {success && (
-        <div className="fixed top-4 right-4 z-50 flex max-w-sm items-center gap-2.5 rounded-xl border border-green-200 bg-white px-4 py-3 text-sm font-medium text-green-700 shadow-lg">
-          <CheckCircle2 className="h-5 w-5 shrink-0 text-green-600" />
-          <span>{success}</span>
-          <button
-            type="button"
-            onClick={() => setSuccess("")}
-            aria-label="Đóng thông báo"
-            className="ml-1 text-gray-400 hover:text-gray-600"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <Alert
+          variant="success"
+          icon={CheckCircle2}
+          onClose={() => setSuccess("")}
+          className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+        >
+          {success}
+        </Alert>
       )}
 
       {/* Thông báo lỗi */}
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600">
+        <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
           {error}
-        </div>
+        </Alert>
       )}
 
       {step === 1 && (
