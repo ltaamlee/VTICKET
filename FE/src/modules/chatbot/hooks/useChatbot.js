@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { chatbotService } from "../services/chatbot.service";
 
 const GUEST_STORAGE_KEY = "vticket_guest_chat_history";
@@ -17,6 +17,7 @@ export function useChatbot() {
   const [sessionId, setSessionId] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [showSupportForm, setShowSupportForm] = useState(false);
+  const skipAutoLoadRef = useRef(false);
   const [supportInfo, setSupportInfo] = useState({
     email: "hinatasann832024@gmail.com",
     hotline: "1900 1234",
@@ -66,7 +67,7 @@ export function useChatbot() {
       return;
     }
 
-    if (sessionId) return;
+    if (sessionId || skipAutoLoadRef.current) return;
 
     chatbotService
       .getSessions()
@@ -164,6 +165,7 @@ export function useChatbot() {
   );
 
   const resetChat = useCallback(() => {
+    skipAutoLoadRef.current = true;
     setSessionId(null);
     setMessages([WELCOME_MESSAGE]);
     setShowSupportForm(false);
