@@ -17,7 +17,7 @@ function renderFormattedText(text) {
   return parts.map((part, idx) => {
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
-        <strong key={idx} className="font-semibold">
+        <strong key={idx} className="font-bold text-slate-900">
           {part.slice(2, -2)}
         </strong>
       );
