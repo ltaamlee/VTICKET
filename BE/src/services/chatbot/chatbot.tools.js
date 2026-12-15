@@ -166,8 +166,15 @@ async function executeTool(name, args = {}, user = null) {
   switch (name) {
     case 'searchEvents': {
       const limit = Math.min(Math.max(Number(args.limit) || 5, 1), 10);
+      const now = new Date();
       const where = {
         status: 'APPROVED',
+        endAt: { gte: now },
+        sessions: {
+          some: {
+            startAt: { gte: now },
+          },
+        },
       };
 
       if (args.keyword) {
@@ -185,8 +192,8 @@ async function executeTool(name, args = {}, user = null) {
 
       const events = await prisma.event.findMany({
         where,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
+        take: Math.max(limit * 2, 10),
+        orderBy: { startAt: 'asc' },
         select: {
           id: true,
           name: true,
@@ -195,8 +202,10 @@ async function executeTool(name, args = {}, user = null) {
           thumbnailUrl: true,
           location: true,
           eventType: true,
+          startAt: true,
           category: { select: { name: true } },
           sessions: {
+            where: { startAt: { gte: now } },
             take: 1,
             orderBy: { startAt: 'asc' },
             select: { startAt: true, endAt: true },
@@ -206,11 +215,23 @@ async function executeTool(name, args = {}, user = null) {
             orderBy: { price: 'asc' },
             take: 1,
           },
+          _count: {
+            select: { tickets: true },
+          },
         },
       });
 
+      // Ưu tiên sự kiện sắp diễn ra gần nhất, sau đó xếp theo độ hot (số vé đã bán)
+      const ranked = events
+        .sort((a, b) => {
+          const soldDiff = (b._count?.tickets || 0) - (a._count?.tickets || 0);
+          if (soldDiff !== 0) return soldDiff;
+          return new Date(a.startAt || 0) - new Date(b.startAt || 0);
+        })
+        .slice(0, limit);
+
       return {
-        events: events.map((ev) => ({
+        events: ranked.map((ev) => ({
           id: ev.id,
           title: ev.name,
           slug: ev.slug,
@@ -218,7 +239,7 @@ async function executeTool(name, args = {}, user = null) {
           location: ev.location,
           eventType: ev.eventType,
           category: ev.category?.name || null,
-          startTime: ev.sessions?.[0]?.startAt || null,
+          startTime: ev.sessions?.[0]?.startAt || ev.startAt || null,
           minPrice: ev.ticketTypes?.[0]?.price ?? null,
         })),
       };
@@ -276,7 +297,11 @@ async function executeTool(name, args = {}, user = null) {
           },
         },
       });
-      return { orders };
+      return {
+        orders,
+        count: orders.length,
+        note: orders.length === 0 ? 'Người dùng hiện chưa có đơn hàng nào.' : undefined,
+      };
     }
 
     case 'getMyTickets': {
