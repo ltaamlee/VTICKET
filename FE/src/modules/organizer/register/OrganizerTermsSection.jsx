@@ -11,7 +11,7 @@ export default function OrganizerTermsSection({
     <>
       {/* PHẦN 4: ĐIỀU KHOẢN & QUY ĐỊNH DÀNH CHO BAN TỔ CHỨC */}
       <div className="mb-8">
-        <label className="text-xs font-semibold uppercase text-gray-600 block mb-2">
+        <label className="text-xm font-semibold uppercase text-black block mb-3">
           4. Điều khoản & Quy định dành cho Ban Tổ Chức (VTicket Partner Terms)
         </label>
 
@@ -86,7 +86,6 @@ export default function OrganizerTermsSection({
             </>
           ) : (
             <>
-              <ShieldCheck className="h-4 w-4" />
               {isEditing ? "Lưu thay đổi hồ sơ" : "Gửi hồ sơ đăng ký Ban Tổ Chức"}
             </>
           )}

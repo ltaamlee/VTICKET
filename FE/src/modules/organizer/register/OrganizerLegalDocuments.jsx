@@ -25,7 +25,7 @@ export default function OrganizerLegalDocuments({
 
   return (
     <div className="mb-8">
-      <label className="text-xs font-semibold uppercase text-gray-600 block mb-3">
+      <label className="text-xm font-semibold uppercase text-black block mb-3">
         3. Thông tin pháp lý & Tài liệu xác minh
       </label>
 
@@ -33,7 +33,7 @@ export default function OrganizerLegalDocuments({
         /* Form dành cho CÁ NHÂN */
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Số CCCD / Hộ chiếu cá nhân <span className="text-red-500">*</span>
             </label>
             <input
@@ -49,7 +49,7 @@ export default function OrganizerLegalDocuments({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {/* Mặt trước CCCD */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">
                 Ảnh CCCD mặt trước
               </label>
               {idFrontImage ? (
@@ -106,7 +106,7 @@ export default function OrganizerLegalDocuments({
 
             {/* Mặt sau CCCD */}
             <div>
-              <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+              <label className="mb-1.5 block text-sm font-semibold text-gray-700">
                 Ảnh CCCD mặt sau
               </label>
               {idBackImage ? (
@@ -166,7 +166,7 @@ export default function OrganizerLegalDocuments({
         /* Form dành cho DOANH NGHIỆP */
         <div className="space-y-4">
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Mã số thuế doanh nghiệp (MST) <span className="text-red-500">*</span>
             </label>
             <input
@@ -180,7 +180,7 @@ export default function OrganizerLegalDocuments({
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+            <label className="mb-1.5 block text-sm font-semibold text-gray-700">
               Ảnh Giấy phép đăng ký kinh doanh (GPKD)
             </label>
             {businessLicense ? (
@@ -240,7 +240,7 @@ export default function OrganizerLegalDocuments({
 
       {/* Giới thiệu đơn vị */}
       <div className="mt-4">
-        <label className="mb-1.5 block text-xs font-semibold text-gray-700">
+        <label className="mb-1.5 block text-sm font-semibold text-gray-700">
           Giới thiệu kinh nghiệm tổ chức sự kiện & Kế hoạch sắp tới
         </label>
         <textarea

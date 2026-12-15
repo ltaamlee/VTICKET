@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { SlidersHorizontal, ArrowUpDown } from "lucide-react";
 
 /**
@@ -12,13 +13,64 @@ export default function EventFilterBar({
     totalEvents = 0,
     onToggleSidebar,
 }) {
+    const scrollRef = useRef(null);
+    const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, moved: false });
+
+    const handleMouseDown = (e) => {
+        const el = scrollRef.current;
+        if (!el) return;
+        dragState.current = {
+            isDown: true,
+            startX: e.pageX - el.offsetLeft,
+            scrollLeft: el.scrollLeft,
+            moved: false,
+        };
+    };
+
+    const handleMouseMove = (e) => {
+        if (!dragState.current.isDown) return;
+        const el = scrollRef.current;
+        if (!el) return;
+        const x = e.pageX - el.offsetLeft;
+        const walk = x - dragState.current.startX;
+        if (Math.abs(walk) > 4) {
+            dragState.current.moved = true;
+        }
+        el.scrollLeft = dragState.current.scrollLeft - walk;
+    };
+
+    const handleMouseUpOrLeave = () => {
+        dragState.current.isDown = false;
+    };
+
+    const handleWheel = (e) => {
+        const el = scrollRef.current;
+        if (!el) return;
+        if (e.deltaY !== 0) {
+            el.scrollLeft += e.deltaY;
+        }
+    };
+
+    const handleSelectCategory = (id) => {
+        if (dragState.current.moved) return;
+        onCategoryChange(id);
+    };
+
     return (
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-gray-200">
             {/* Thanh chọn nhanh Danh mục (dạng tab ngang) */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 scrollbar-none">
+            <div
+                ref={scrollRef}
+                onMouseDown={handleMouseDown}
+                onMouseMove={handleMouseMove}
+                onMouseUp={handleMouseUpOrLeave}
+                onMouseLeave={handleMouseUpOrLeave}
+                onWheel={handleWheel}
+                className="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 cursor-grab active:cursor-grabbing select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
                 <button
                     type="button"
-                    onClick={() => onCategoryChange("")}
+                    onClick={() => handleSelectCategory("")}
                     className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
                         !selectedCategory
                             ? "bg-blue-600 text-white shadow-xs"
@@ -32,7 +84,7 @@ export default function EventFilterBar({
                     <button
                         key={cat.id}
                         type="button"
-                        onClick={() => onCategoryChange(cat.id)}
+                        onClick={() => handleSelectCategory(cat.id)}
                         className={`shrink-0 rounded-xl px-4 py-2 text-xs font-semibold transition cursor-pointer ${
                             selectedCategory === cat.id
                                 ? "bg-blue-600 text-white shadow-xs"
