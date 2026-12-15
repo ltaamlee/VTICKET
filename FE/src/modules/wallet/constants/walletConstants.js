@@ -39,7 +39,7 @@ export const WALLET_TX_FILTERS = [
 // PENDING = vừa tạo, đang gửi chi trả; PROCESSING = cổng chi trả đang xử lý
 // (hoặc chờ đối soát khi timeout); PAID = chi trả thành công.
 export const WITHDRAW_STATUS_META = {
-    PENDING: { label: "Chờ chi trả", tone: "warning" },
+    PENDING: { label: "Chờ xử lý", tone: "warning" },
     PROCESSING: { label: "Đang chi trả", tone: "info" },
     APPROVED: { label: "Đang chuyển khoản", tone: "info" },
     PAID: { label: "Hoàn tất", tone: "success" },
@@ -53,7 +53,7 @@ export const WITHDRAW_ACTIVE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
 
 export const WITHDRAW_FILTERS = [
     { key: "all", label: "Tất cả" },
-    { key: "PENDING", label: "Chờ chi trả" },
+    { key: "PENDING", label: "Chờ xử lý" },
     { key: "PROCESSING", label: "Đang chi trả" },
     { key: "PAID", label: "Hoàn tất" },
     { key: "REJECTED", label: "Bị từ chối" },

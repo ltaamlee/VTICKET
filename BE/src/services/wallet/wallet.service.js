@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Wallet Service - Ví điện tử dùng chung.
  *
  * Thiết kế:
@@ -223,11 +223,16 @@ function generateTopupReference(now = new Date()) {
     return `NPT-${stamp}-${random}`;
 }
 
+const TOPUP_PROVIDER_LABELS = {
+    SEPAY: "SePay",
+    PAYOS: "PayOS",
+};
+
 /**
  * Tạo lượt nạp tiền vào ví (chờ thanh toán qua cổng).
- * Trả về thông tin lượt nạp để controller dựng form thanh toán SePay.
+ * Trả về thông tin lượt nạp để controller dựng form thanh toán hoặc link cổng tương ứng.
  */
-async function createTopup(userId, amount) {
+async function createTopup(userId, amount, { provider = "SEPAY" } = {}) {
     const value = roundVnd(amount);
     if (!Number.isSafeInteger(value) || value < MIN_TOPUP_AMOUNT) {
         throw new BadRequestException(
@@ -238,11 +243,13 @@ async function createTopup(userId, amount) {
         throw new BadRequestException("Số tiền nạp vượt quá hạn mức cho phép");
     }
 
-    // Tôn trọng công tắc bật/tắt SePay trong System Setting của Admin.
+    //  công tắc bật/tắt cổng thanh toán trong System Setting của Admin.
+    const normalizedProvider = String(provider || "SEPAY").toUpperCase();
     const adminSystem = require("../admin/adminSystem.service");
     const paymentSetting = await adminSystem.getSetting("payment");
-    if (paymentSetting?.providers?.SEPAY?.enabled !== true) {
-        throw new ConflictException("Cổng thanh toán SePay hiện đã bị tạm khoá");
+    if (paymentSetting?.providers?.[normalizedProvider]?.enabled !== true) {
+        const label = TOPUP_PROVIDER_LABELS[normalizedProvider] || normalizedProvider;
+        throw new ConflictException(`Cổng thanh toán ${label} hiện đã bị tạm khoá`);
     }
 
     const wallet = await ensureWallet(userId);
@@ -345,9 +352,15 @@ async function getWalletOverview(userId, { page = 1, platform = false, type } = 
         payos: paymentSetting?.providers?.PAYOS?.enabled === true,
     };
 
-    const where = { walletId: wallet.id, amount: { not: 0 } };
+    const where = {
+        walletId: wallet.id,
+        OR: [
+            { amount: { not: 0 } },
+            { type: "WITHDRAW", status: "PENDING" },
+        ],
+    };
     if (typeof type === "string" && type.trim() && type !== "all") where.type = type.trim();
-    const [transactions, total] = await Promise.all([
+    const [rawTransactions, total] = await Promise.all([
         prisma.walletTransaction.findMany({
             where,
             orderBy: { createdAt: "desc" },
@@ -356,6 +369,29 @@ async function getWalletOverview(userId, { page = 1, platform = false, type } = 
         }),
         prisma.walletTransaction.count({ where }),
     ]);
+
+    // Bổ sung số tiền và trạng thái yêu cầu rút cho các giao dịch WITHDRAW đang chờ duyệt/chi trả (amount = 0).
+    const pendingWithdrawIds = rawTransactions
+        .filter((tx) => tx.type === "WITHDRAW" && tx.referenceType === "WITHDRAW_REQUEST" && tx.referenceId)
+        .map((tx) => tx.referenceId);
+    const withdrawMap = new Map();
+    if (pendingWithdrawIds.length) {
+        const withdrawRows = await prisma.withdrawRequest.findMany({
+            where: { id: { in: pendingWithdrawIds } },
+            select: { id: true, amount: true, status: true, requestCode: true },
+        });
+        withdrawRows.forEach((row) => withdrawMap.set(row.id, row));
+    }
+    const transactions = rawTransactions.map((tx) => {
+        const req = tx.referenceId ? withdrawMap.get(tx.referenceId) : null;
+        if (!req) return tx;
+        return {
+            ...tx,
+            withdrawStatus: req.status,
+            withdrawAmount: req.amount,
+            requestCode: req.requestCode,
+        };
+    });
 
     return {
         wallet: {

@@ -565,6 +565,12 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
 
     const walletService = require("./wallet.service");
 
+    const requester = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { role: { select: { roleName: true } } },
+    });
+    const roleName = requester?.role?.roleName || "USER";
+
     let request;
     try {
         request = await runTransaction(async (tx) => {
@@ -639,6 +645,15 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
         throw error;
     }
 
+    // Ban tổ chức (ORGANIZER) rút tiền phải chờ Admin duyệt trước khi chi trả;
+    // Khách hàng (USER) rút tiền tự động qua payout adapter.
+    if (roleName === "ORGANIZER") {
+        return {
+            request: sanitizeForOwner(request),
+            requiresApproval: true,
+        };
+    }
+
     // Tiền đã giữ an toàn trong ví; giờ mới gọi payout. Lỗi payout được xử lý
     // bên trong processPayout (không ném ra ngoài để yêu cầu không bị kẹt).
     const payout = await processPayout(request.id, { adapter });
@@ -649,6 +664,72 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
         request: sanitizeForOwner(fresh || request),
         payout,
     };
+}
+
+/**
+ * Admin duyệt yêu cầu rút tiền của Ban tổ chức (PENDING -> APPROVED -> processPayout).
+ */
+async function approveWithdraw(requestId, adminId, { adapter } = {}) {
+    const existing = await prisma.withdrawRequest.findUnique({ where: { id: requestId } });
+    if (!existing) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
+
+    const claimed = await prisma.withdrawRequest.updateMany({
+        where: { id: requestId, status: "PENDING" },
+        data: {
+            status: "APPROVED",
+            processedBy: adminId,
+            processedAt: new Date(),
+        },
+    });
+    if (!claimed.count) {
+        throw new ConflictException("Yêu cầu rút tiền không ở trạng thái chờ duyệt");
+    }
+
+    const payout = await processPayout(requestId, { adapter });
+    const fresh = await prisma.withdrawRequest.findUnique({ where: { id: requestId } });
+    return { request: fresh || existing, payout };
+}
+
+/**
+ * Admin từ chối yêu cầu rút tiền đang chờ duyệt -> giải phóng tiền giữ.
+ */
+async function rejectWithdraw(requestId, adminId, { reason } = {}) {
+    const cleanReason =
+        typeof reason === "string" && reason.trim()
+            ? reason.trim().slice(0, 255)
+            : "Bị quản trị viên từ chối";
+
+    const updated = await runTransaction(async (tx) => {
+        const request = await tx.withdrawRequest.findUnique({ where: { id: requestId } });
+        if (!request) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
+
+        const changed = await tx.withdrawRequest.updateMany({
+            where: { id: requestId, status: "PENDING" },
+            data: {
+                status: "REJECTED",
+                processedBy: adminId,
+                processedAt: new Date(),
+                releasedAt: new Date(),
+                note: cleanReason,
+            },
+        });
+        if (!changed.count) {
+            throw new ConflictException("Yêu cầu rút tiền không ở trạng thái chờ duyệt");
+        }
+
+        await releaseFunds(tx, request, "REJECTED");
+
+        notifyWithdrawal(
+            request,
+            "WITHDRAW_REJECTED",
+            "Yêu cầu rút tiền bị từ chối",
+            `Yêu cầu ${request.requestCode} đã bị từ chối (${cleanReason}). Toàn bộ tiền đã được hoàn lại vào ví của bạn.`
+        );
+
+        return tx.withdrawRequest.findUnique({ where: { id: requestId } });
+    });
+
+    return { request: updated };
 }
 
 /** Bỏ các trường nội bộ khi trả yêu cầu cho chính chủ. */
@@ -842,6 +923,8 @@ module.exports = {
     listWithdrawRequests,
     getWithdrawRequest,
     cancelWithdraw,
+    approveWithdraw,
+    rejectWithdraw,
     processPayout,
     reconcileWithdrawal,
     listAllWithdrawRequests,

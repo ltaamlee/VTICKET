@@ -72,10 +72,12 @@ router.patch("/forum/posts/:id/status", adminForumController.updatePostStatus);
 router.get("/forum/comments", adminForumController.getComments);
 router.patch("/forum/comments/:id/status", adminForumController.updateCommentStatus);
 
-// Quản lý ví hệ thống & yêu cầu rút tiền (chỉ giám sát/đối soát)
+// Quản lý ví hệ thống & yêu cầu rút tiền (duyệt yêu cầu của Organizer / đối soát)
 router.get("/wallet", adminWithdrawController.summary);
 router.get("/withdrawals", adminWithdrawController.list);
 router.get("/withdrawals/:id", adminWithdrawController.detail);
+router.post("/withdrawals/:id/approve", adminWithdrawController.approve);
+router.post("/withdrawals/:id/reject", adminWithdrawController.reject);
 router.post("/withdrawals/:id/reconcile", adminWithdrawController.reconcile);
 router.get("/topups", adminWithdrawController.listTopups);
 

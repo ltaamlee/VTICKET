@@ -25,17 +25,28 @@ function isTrustedGateway(url) {
  * Modal nạp tiền vào ví qua cổng thanh toán.
  * Sau khi thanh toán, cổng chuyển về /wallet?topup=<reference> để ví tự đối soát.
  */
-export default function TopupWalletModal({ onClose, onSuccess, payosEnabled = false }) {
+export default function TopupWalletModal({
+    onClose,
+    onSuccess,
+    sepayEnabled = true,
+    payosEnabled = false,
+}) {
     const [amount, setAmount] = useState("");
-    const [method, setMethod] = useState("SEPAY");
+    const [method, setMethod] = useState(sepayEnabled ? "SEPAY" : payosEnabled ? "PAYOS" : "");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
+    const noGatewayAvailable = !sepayEnabled && !payosEnabled;
     const numericAmount = Number(String(amount).replace(/[^\d]/g, "")) || 0;
 
     const handleSubmit = async (event) => {
         event.preventDefault();
         setError("");
+
+        if (noGatewayAvailable || !method) {
+            setError("Hiện chưa có cổng thanh toán nào khả dụng");
+            return;
+        }
 
         if (numericAmount < MIN_AMOUNT) {
             setError(`Số tiền nạp tối thiểu là ${formatVnd(MIN_AMOUNT)}`);
@@ -139,30 +150,38 @@ export default function TopupWalletModal({ onClose, onSuccess, payosEnabled = fa
 
                     <div>
                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Cổng thanh toán</label>
-                        <div className="grid gap-2">
-                            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
-                                <input
-                                    type="radio"
-                                    name="topupMethod"
-                                    checked={method === "SEPAY"}
-                                    onChange={() => setMethod("SEPAY")}
-                                    className="h-4 w-4 accent-emerald-600"
-                                />
-                                Chuyển khoản ngân hàng (SePay)
-                            </label>
-                            {payosEnabled && (
-                                <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
-                                    <input
-                                        type="radio"
-                                        name="topupMethod"
-                                        checked={method === "PAYOS"}
-                                        onChange={() => setMethod("PAYOS")}
-                                        className="h-4 w-4 accent-emerald-600"
-                                    />
-                                    Cổng PayOS (QR / thẻ)
-                                </label>
-                            )}
-                        </div>
+                        {noGatewayAvailable ? (
+                            <Alert variant="warning">
+                                Tất cả cổng thanh toán hiện đang tạm khóa. Vui lòng thử lại sau.
+                            </Alert>
+                        ) : (
+                            <div className="grid gap-2">
+                                {sepayEnabled && (
+                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+                                        <input
+                                            type="radio"
+                                            name="topupMethod"
+                                            checked={method === "SEPAY"}
+                                            onChange={() => setMethod("SEPAY")}
+                                            className="h-4 w-4 accent-emerald-600"
+                                        />
+                                        Chuyển khoản ngân hàng (SePay)
+                                    </label>
+                                )}
+                                {payosEnabled && (
+                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
+                                        <input
+                                            type="radio"
+                                            name="topupMethod"
+                                            checked={method === "PAYOS"}
+                                            onChange={() => setMethod("PAYOS")}
+                                            className="h-4 w-4 accent-emerald-600"
+                                        />
+                                        Cổng PayOS (QR / thẻ)
+                                    </label>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     {error && <Alert variant="error">{error}</Alert>}
@@ -183,7 +202,7 @@ export default function TopupWalletModal({ onClose, onSuccess, payosEnabled = fa
                     </button>
                     <button
                         type="submit"
-                        disabled={submitting}
+                        disabled={submitting || noGatewayAvailable}
                         className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
                     >
                         {submitting ? "Đang chuyển..." : "Nạp tiền"}

@@ -58,8 +58,13 @@ async function createUniqueIndex(collection, field) {
     }
 }
 
+let indexesReadyPromise = null;
+
 async function ensurePaymentIndexes() {
-    for (const [collection, field] of REQUIRED_INDEXES) {
+    if (indexesReadyPromise) return indexesReadyPromise;
+
+    indexesReadyPromise = (async () => {
+        for (const [collection, field] of REQUIRED_INDEXES) {
         let indexes = [];
 
         try {
@@ -119,7 +124,13 @@ async function ensurePaymentIndexes() {
         }
     }
 
-    console.log("[Payment Index] All required indexes are ready.");
+        console.log("[Payment Index] All required indexes are ready.");
+    })().catch((error) => {
+        indexesReadyPromise = null;
+        throw error;
+    });
+
+    return indexesReadyPromise;
 }
 
 module.exports = ensurePaymentIndexes;
