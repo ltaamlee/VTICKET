@@ -1,3 +1,5 @@
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+
 export default function StatCard({
     label,
     value,
@@ -8,6 +10,7 @@ export default function StatCard({
     loading = false,
     formatValue,
     detail,
+    growth,
     className = "",
 }) {
     const displayValue = loading
@@ -15,6 +18,11 @@ export default function StatCard({
         : formatValue
           ? formatValue(value ?? 0)
           : (value ?? 0).toLocaleString("vi-VN");
+
+    const hasGrowth = growth !== undefined && growth !== null;
+    const growthPositive = hasGrowth && growth > 0;
+    const growthNegative = hasGrowth && growth < 0;
+    const GrowthIcon = growthPositive ? ArrowUpRight : growthNegative ? ArrowDownRight : Minus;
 
     return (
         <div
@@ -44,9 +52,27 @@ export default function StatCard({
 
             {/* Value */}
             <div className="mt-2">
-                <p className="truncate font-sans text-2xl font-semibold leading-none tracking-tight text-black">
-                    {displayValue}
-                </p>
+                <div className="flex flex-wrap items-baseline gap-2">
+                    <p className="truncate font-sans text-2xl font-semibold leading-none tracking-tight text-black">
+                        {displayValue}
+                    </p>
+
+                    {hasGrowth && !loading && (
+                        <span
+                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
+                                growthPositive
+                                    ? "bg-emerald-50 text-emerald-700"
+                                    : growthNegative
+                                      ? "bg-rose-50 text-rose-700"
+                                      : "bg-slate-100 text-slate-500"
+                            }`}
+                            title="So với kỳ trước"
+                        >
+                            <GrowthIcon size={12} aria-hidden="true" />
+                            {Math.abs(growth).toLocaleString("vi-VN")}%
+                        </span>
+                    )}
+                </div>
 
                 {detail && (
                     <p className="mt-1 truncate text-[11px] text-slate-500" title={String(detail)}>

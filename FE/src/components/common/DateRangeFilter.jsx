@@ -71,6 +71,14 @@ export default function DateRangeFilter({ value, onChange }) {
             <div className="flex flex-wrap items-center gap-1.5">
                 <button
                     type="button"
+                    onClick={() => handlePreset(1)}
+                    className={buttonClass(isActive(1))}
+                >
+                    Hôm nay
+                </button>
+
+                <button
+                    type="button"
                     onClick={() => handlePreset(7)}
                     className={buttonClass(isActive(7))}
                 >

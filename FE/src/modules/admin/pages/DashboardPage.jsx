@@ -1,69 +1,66 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+    CalendarDays,
     CircleAlert,
     ClipboardList,
     DollarSign,
+    RefreshCw,
     UserRound,
-    CalendarDays,
 } from "lucide-react";
-import {
-    Area,
-    AreaChart,
-    CartesianGrid,
-    ResponsiveContainer,
-    Tooltip,
-    XAxis,
-    YAxis,
-} from "recharts";
 
-import { StatusBadge } from "../../../components/common/badge/Badge";
-import { TableStateContent } from "../../../components/common/table/TableState";
-import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
-import { EVENT_STATUS_META } from "../../../constants/eventStatus";
-import StatCard from "../../../components/common/stats/StatCard";
-import Pagination from "../../../components/common/Pagination";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
-import { getDashboardData } from "../services/dashboardService";
-import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+import StatCard from "../../../components/common/stats/StatCard";
+import { EVENT_STATUS_META, getEventStatusMeta } from "../../../constants/eventStatus";
+import { getDashboardData, getRecentActivities } from "../services/dashboardService";
+import DashboardPanel, { PanelEmpty, PanelSkeleton } from "../dashboard/DashboardPanel";
+import {
+    EventStatusChart,
+    EventsChart,
+    RevenueChart,
+} from "../dashboard/DashboardCharts";
+import { ActivityItem } from "../dashboard/DashboardFeed";
 
 const currency = new Intl.NumberFormat("vi-VN", {
     style: "currency",
     currency: "VND",
     maximumFractionDigits: 0,
 });
-const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
-    day: "2-digit",
-    month: "2-digit",
-});
-const compactNumber = new Intl.NumberFormat("vi-VN", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
+
+function mapStatusCounts(rows, labels) {
+    return (rows || []).map((row) => ({
+        status: row.status,
+        count: row.count,
+        label: labels?.[row.status] || getEventStatusMeta(row.status).label,
+    }));
+}
 
 function AdminDashboardPage() {
-    const PAGE_SIZE = useDefaultPageSize();
     const [dateRange, setDateRange] = useState(() => getDefaultDateRange(7));
     const [dashboard, setDashboard] = useState(null);
-    const [page, setPage] = useState(1);
+    const [activities, setActivities] = useState([]);
+    const [reloadKey, setReloadKey] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
+
+    const refresh = () => setReloadKey((key) => key + 1);
 
     useEffect(() => {
         let cancelled = false;
         setLoading(true);
 
-        getDashboardData({ page, pageSize: PAGE_SIZE, ...dateRange })
-            .then((response) => {
-                if (!cancelled) {
-                    setDashboard(response.data);
-                    setError("");
-                }
+        Promise.all([
+            getDashboardData({ startDate: dateRange.startDate, endDate: dateRange.endDate }),
+            getRecentActivities({ limit: 5 }),
+        ])
+            .then(([dataResponse, activityResponse]) => {
+                if (cancelled) return;
+                setDashboard(dataResponse.data);
+                setActivities(activityResponse.data || []);
+                setError("");
             })
             .catch((requestError) => {
                 if (!cancelled) {
-                    setError(
-                        requestError.message || "Không thể tải dashboard."
-                    );
+                    setError(requestError.message || "Không thể tải dashboard.");
                 }
             })
             .finally(() => {
@@ -73,12 +70,36 @@ function AdminDashboardPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, dateRange, PAGE_SIZE]);
+    }, [dateRange, reloadKey]);
+
+    const kpis = dashboard?.kpis || {};
+    const charts = dashboard?.charts || {};
+
+    const eventStatusData = useMemo(
+        () =>
+            mapStatusCounts(
+                charts.eventStatus,
+                Object.fromEntries(
+                    Object.entries(EVENT_STATUS_META).map(([key, meta]) => [key, meta.label])
+                )
+            ),
+        [charts.eventStatus]
+    );
+    const hasEventStatusData = eventStatusData.some((row) => row.count > 0);
 
     if (loading && !dashboard) {
         return (
-            <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                Đang tải dashboard...
+            <div className="space-y-6">
+                <div className="h-9 w-56 animate-pulse rounded-lg bg-slate-200/70" />
+                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    {[0, 1, 2, 3].map((key) => (
+                        <div key={key} className="h-36 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                    ))}
+                </div>
+                <div className="grid gap-4 lg:grid-cols-3">
+                    <div className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white lg:col-span-2" />
+                    <div className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+                </div>
             </div>
         );
     }
@@ -90,284 +111,137 @@ function AdminDashboardPage() {
                 className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700"
             >
                 <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                <div>
+                <div className="min-w-0 flex-1">
                     <p className="font-semibold">Không tải được dữ liệu</p>
                     <p className="mt-1">{error}</p>
+                    <button
+                        type="button"
+                        onClick={refresh}
+                        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-red-700"
+                    >
+                        <RefreshCw size={13} /> Thử lại
+                    </button>
                 </div>
             </div>
         );
     }
 
-    const stats = dashboard?.statistics || {};
-    const revenueByDay = dashboard?.revenueByDay || [];
-    const recentEvents = dashboard?.recentEvents || [];
-    const totalPages = dashboard?.pagination?.totalPages || 1;
+    const rangeLabel = `${dateRange.startDate} → ${dateRange.endDate}`;
 
     return (
         <div className="space-y-6">
+            {/* Header */}
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <h1 className="text-2xl font-bold text-slate-900">
-                        Tổng quan
-                    </h1>
+                    <h1 className="text-2xl font-bold text-slate-900">Tổng quan</h1>
+                    <p className="mt-1 text-sm text-slate-500">
+                        Bức tranh toàn cảnh hoạt động của VTICKET.
+                    </p>
                 </div>
-                <DateRangeFilter
-                    value={dateRange}
-                    onChange={(nextRange) => {
-                        setPage(1);
-                        setDateRange(nextRange);
-                    }}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                    <DateRangeFilter value={dateRange} onChange={setDateRange} />
+                    <button
+                        type="button"
+                        onClick={refresh}
+                        disabled={loading}
+                        title="Làm mới"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:text-blue-600 disabled:opacity-50"
+                    >
+                        <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+                    </button>
+                </div>
             </div>
 
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {error && (
+                <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+                    {error}
+                </div>
+            )}
+
+            {/* KPI Cards */}
+            <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <StatCard
-                    label="Doanh thu theo kỳ"
-                    value={stats.totalRevenue ?? 0}
-                    detail={`${dateRange.startDate} → ${dateRange.endDate}`}
-                    icon={DollarSign}
-                    bg="bg-white"
-                    iconBg="bg-emerald-600"
-                    formatValue={currency.format}
-                    loading={loading}
-                />
-                <StatCard
-                    label="Người dùng"
-                    value={stats.totalUsers ?? 0}
-                    detail="Tài khoản trên hệ thống"
+                    label="Tổng người dùng"
+                    value={kpis.users?.total}
                     icon={UserRound}
-                    bg="bg-white"
-                    iconBg="bg-navy-600"
+                    iconBg="bg-blue-600"
+                    growth={kpis.users?.growth}
                     loading={loading}
                 />
                 <StatCard
-                    label="Sự kiện"
-                    value={stats.totalEvents ?? 0}
-                    detail="Tất cả trạng thái"
+                    label="Tổng sự kiện"
+                    value={kpis.events?.total}
                     icon={CalendarDays}
-                    bg="bg-white"
                     iconBg="bg-violet-600"
                     loading={loading}
                 />
                 <StatCard
-                    label="Đơn hàng theo kỳ"
-                    value={stats.totalOrders ?? 0}
-                    detail={`${dateRange.startDate} → ${dateRange.endDate}`}
+                    label="Tổng đơn hàng"
+                    value={kpis.orders?.total}
                     icon={ClipboardList}
-                    bg="bg-white"
-                    iconBg="bg-amber-600"
+                    iconBg="bg-cyan-600"
+                    loading={loading}
+                />
+                <StatCard
+                    label="Doanh thu thực tế"
+                    value={kpis.revenue?.total}
+                    icon={DollarSign}
+                    iconBg="bg-emerald-600"
+                    formatValue={currency.format}
+                    growth={kpis.revenue?.growth}
                     loading={loading}
                 />
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="mb-5">
-                    <h2 className="font-semibold text-slate-900">
-                        Biểu đồ doanh thu ({dateRange.startDate} → {dateRange.endDate})
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Tổng hợp từ các giao dịch thanh toán thành công.
-                    </p>
-                </div>
-                {revenueByDay.length ? (
-                    <div className="h-72">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart
-                                data={revenueByDay}
-                                margin={{ top: 8, right: 12, left: 8, bottom: 0 }}
-                            >
-                                <defs>
-                                    <linearGradient
-                                        id="adminRevenue"
-                                        x1="0"
-                                        y1="0"
-                                        x2="0"
-                                        y2="1"
-                                    >
-                                        <stop
-                                            offset="0%"
-                                            stopColor="#10b981"
-                                            stopOpacity={0.22}
-                                        />
-                                        <stop
-                                            offset="95%"
-                                            stopColor="#10b981"
-                                            stopOpacity={0}
-                                        />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid
-                                    stroke="#e2e8f0"
-                                    vertical={false}
-                                    strokeDasharray="4 4"
-                                />
-                                <XAxis
-                                    dataKey="date"
-                                    tickFormatter={(value) =>
-                                        dateFormatter.format(new Date(`${value}T00:00:00`))
-                                    }
-                                    tickLine={false}
-                                    axisLine={false}
-                                    tick={{ fill: "#64748b", fontSize: 12 }}
-                                />
-                                <YAxis
-                                    tickFormatter={(value) =>
-                                        compactNumber.format(value)
-                                    }
-                                    tickLine={false}
-                                    axisLine={false}
-                                    width={42}
-                                    tick={{ fill: "#64748b", fontSize: 12 }}
-                                />
-                                <Tooltip
-                                    formatter={(value) => [
-                                        currency.format(Number(value)),
-                                        "Doanh thu",
-                                    ]}
-                                    labelFormatter={(value) =>
-                                        dateFormatter.format(
-                                            new Date(`${value}T00:00:00`)
-                                        )
-                                    }
-                                />
-                                <Area
-                                    type="monotone"
-                                    dataKey="revenue"
-                                    stroke="#10b981"
-                                    strokeWidth={2.5}
-                                    fill="url(#adminRevenue)"
-                                    isAnimationActive={false}
-                                />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    </div>
-                ) : (
-                    <p className="py-12 text-center text-sm text-slate-500">
-                        Chưa có dữ liệu doanh thu trong khoảng thời gian này.
-                    </p>
-                )}
-            </section>
-
-            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <div className="border-b border-slate-200 px-5 py-4">
-                    <h2 className="font-semibold text-slate-900">
-                        Sự kiện mới nhất
-                    </h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Các sự kiện mới được tạo trên hệ thống.
-                    </p>
-                </div>
-                <DataCardList
-                    items={recentEvents}
-                    emptyTitle="Chưa có sự kiện"
-                    emptyDescription="Các sự kiện mới tạo sẽ xuất hiện tại đây."
-                    className="p-4"
-                    renderItem={(event, index) => (
-                        <DataCard
-                            key={event.id}
-                            index={(page - 1) * PAGE_SIZE + index + 1}
-                            title={event.name}
-                            subtitle={
-                                event.organizer?.profile?.fullName ||
-                                event.organizer?.email ||
-                                "—"
-                            }
-                            badges={
-                                <StatusBadge
-                                    status={event.status}
-                                    meta={EVENT_STATUS_META}
-                                    size="md"
-                                />
-                            }
-                            fields={[
-                                {
-                                    key: "startAt",
-                                    label: "Ngày diễn ra",
-                                    value: event.startAt
-                                        ? new Date(event.startAt).toLocaleDateString("vi-VN")
-                                        : "—",
-                                },
-                                {
-                                    key: "tickets",
-                                    label: "Vé",
-                                    value: event._count?.tickets ?? 0,
-                                },
-                            ]}
-                        />
+            {/* Analytics */}
+            <section className="grid gap-4 lg:grid-cols-3">
+                <DashboardPanel
+                    className="lg:col-span-2"
+                    title="Doanh thu theo ngày"
+                    description={`Vé đã thanh toán + đơn bán lại · ${rangeLabel}`}
+                    bodyClassName="flex p-4 sm:p-5"
+                >
+                    {charts.revenueByDay?.length ? (
+                        <RevenueChart data={charts.revenueByDay} fill />
+                    ) : (
+                        <PanelEmpty>Chưa có dữ liệu doanh thu trong khoảng thời gian này.</PanelEmpty>
                     )}
-                />
+                </DashboardPanel>
 
-                <div className="hidden w-full min-w-0 overflow-x-auto md:block">
-                    <table className="admin-table w-full min-w-[620px] table-fixed text-left text-sm text-gray-900">
-                        <thead className="text-xs">
-                            <tr>
-                                <th className="w-12 px-3 py-3 sm:px-4">STT</th>
-                                <th className="px-3 py-3 sm:px-4">Sự kiện</th>
-                                <th className="hidden px-3 py-3 md:table-cell md:w-48 md:px-4">Ban tổ chức</th>
-                                <th className="hidden w-28 px-3 py-3 sm:table-cell sm:px-4">Ngày diễn ra</th>
-                                <th className="hidden w-16 px-3 py-3 lg:table-cell lg:px-4">Vé</th>
-                                <th className="w-28 px-3 py-3 sm:px-4">Trạng thái</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100">
-                            {recentEvents.length ? (
-                                recentEvents.map((event, index) => (
-                                    <tr key={event.id} className="hover:bg-slate-50">
-                                        <td className="px-3 py-4 text-slate-500 sm:px-4">
-                                            {(page - 1) * PAGE_SIZE + index + 1}
-                                        </td>
-                                        <td className="truncate px-3 py-4 font-medium text-slate-800 sm:px-4" title={event.name}>
-                                            {event.name}
-                                        </td>
-                                        <td className="hidden truncate px-3 py-4 text-slate-600 md:table-cell md:px-4">
-                                            {event.organizer?.profile?.fullName ||
-                                                event.organizer?.email ||
-                                                "—"}
-                                        </td>
-                                        <td className="hidden px-3 py-4 text-slate-600 sm:table-cell sm:px-4">
-                                            {event.startAt
-                                                ? new Date(
-                                                    event.startAt
-                                                ).toLocaleDateString("vi-VN")
-                                                : "—"}
-                                        </td>
-                                        <td className="hidden px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
-                                            {event._count?.tickets ?? 0}
-                                        </td>
-                                        <td className="px-3 py-4 sm:px-4">
-                                            <StatusBadge
-                                                status={event.status}
-                                                meta={EVENT_STATUS_META}
-                                                size="md"
-                                            />
-                                        </td>
-                                    </tr>
-                                ))
-                            ) : (
-                                <tr>
-                                    <td
-                                        colSpan={6}
-                                        className="px-5 py-12 text-center text-slate-500"
-                                    >
-                                        <TableStateContent
-                                            state="empty"
-                                            title="Chưa có sự kiện"
-                                            description="Các sự kiện mới tạo sẽ xuất hiện tại đây."
-                                        />
-                                    </td>
-                                </tr>
-                            )}
-                        </tbody>
-                    </table>
-                </div>
-                <Pagination
-                    page={page}
-                    totalPages={totalPages}
-                    onPageChange={(nextPage) => {
-                        setLoading(true);
-                        setPage(nextPage);
-                    }}
-                />
+                {/* Recent activities */}
+                <DashboardPanel title="Hoạt động gần đây" description="Mới nhất trên toàn hệ thống">
+                    {loading && !activities.length ? (
+                        <PanelSkeleton rows={5} />
+                    ) : activities.length ? (
+                        <ul className="-mx-2 divide-y divide-slate-100">
+                            {activities.map((activity) => (
+                                <ActivityItem key={activity.id} activity={activity} />
+                            ))}
+                        </ul>
+                    ) : (
+                        <PanelEmpty>Chưa có hoạt động nào.</PanelEmpty>
+                    )}
+                </DashboardPanel>
+
+                <DashboardPanel
+                    className="lg:col-span-2"
+                    title="Sự kiện tạo mới theo ngày"
+                    description={`Số sự kiện được tạo · ${rangeLabel}`}
+                >
+                    {charts.eventsByDay?.length ? (
+                        <EventsChart data={charts.eventsByDay} height={210} />
+                    ) : (
+                        <PanelEmpty>Chưa có dữ liệu.</PanelEmpty>
+                    )}
+                </DashboardPanel>
+
+                <DashboardPanel title="Phân bổ sự kiện" description="Theo trạng thái trên toàn hệ thống">
+                    {hasEventStatusData ? (
+                        <EventStatusChart data={eventStatusData} height={210} />
+                    ) : (
+                        <PanelEmpty>Chưa có sự kiện nào.</PanelEmpty>
+                    )}
+                </DashboardPanel>
             </section>
         </div>
     );

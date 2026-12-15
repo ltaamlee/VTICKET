@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { getUsers } from "../../services/userService";
 
-import UserStats from "./UserStats";
 import UserToolbar from "./UserToolbar";
 import UserTable from "./UserTable";
 import Pagination from "../../../../components/common/Pagination";
@@ -101,8 +100,6 @@ function UserAccountsPanel() {
 
     return (
         <div className="space-y-6">
-            <UserStats />
-
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <UserToolbar
                     keyword={keyword}

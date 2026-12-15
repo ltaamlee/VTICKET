@@ -20,6 +20,8 @@ router.use(authenticate);
 router.use(authorize("ADMIN"));
 
 router.get("/dashboard", adminDashboardController.getDashboardData);
+router.get("/dashboard/activities", adminDashboardController.getRecentActivities);
+router.get("/dashboard/alerts", adminDashboardController.getSystemAlerts);
 router.get("/pending-counts", adminDashboardController.getPendingCounts);
 
 // Users

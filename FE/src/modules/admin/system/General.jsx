@@ -532,12 +532,6 @@ function General({ onAlert }) {
                             <Palette size={20} />
                             Giao diện website
                         </h3>
-
-                        <p className="mt-1 text-sm text-gray-500">
-                            Tùy chỉnh chủ đề và màu sắc nhận diện của VTICKET.
-                            Màu chủ đạo được áp dụng cho toàn bộ nút, liên kết và
-                            điểm nhấn trên hệ thống.
-                        </p>
                     </div>
 
                     {/* Che do giao dien */}
@@ -670,10 +664,6 @@ function General({ onAlert }) {
                             <List size={20} />
                             Cấu hình phân trang
                         </h3>
-
-                        <p className="mt-1 text-sm text-gray-500">
-                            Thiết lập số lượng bản ghi mặc định trên mỗi trang.
-                        </p>
                     </div>
 
                     <div className="max-w-xs">

@@ -13,6 +13,18 @@ export function getDashboardData({ page = 1, pageSize = 10, startDate, endDate }
     });
 }
 
+// Hoạt động gần đây (đăng ký, tạo sự kiện, thanh toán, nạp/rút ví...)
+export function getRecentActivities({ limit = 10 } = {}) {
+    return apiRequest(`/admin/dashboard/activities?limit=${limit}`, {
+        method: "GET",
+    });
+}
+
+// Cảnh báo hệ thống (chỉ trả về cảnh báo có dữ liệu thực tế)
+export function getSystemAlerts() {
+    return apiRequest("/admin/dashboard/alerts", { method: "GET" });
+}
+
 // Số lượng hồ sơ đang chờ xử lý (badge sidebar)
 export function getPendingCounts() {
     return apiRequest("/admin/pending-counts", { method: "GET" });

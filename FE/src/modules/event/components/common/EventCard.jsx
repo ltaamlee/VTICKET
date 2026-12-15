@@ -35,17 +35,17 @@ export default function EventCard({ event }) {
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-gray-200/80 shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-blue-300">
-            {/* Ảnh đại diện sự kiện */}
-            <Link to={eventUrl} className="relative block h-48 w-full overflow-hidden bg-gray-100">
-                {event.thumbnailUrl || event.bannerUrl ? (
+            {/* Ảnh đại diện sự kiện - dùng thumbnail, hiển thị trọn ảnh (không cắt) */}
+            <Link to={eventUrl} className="relative block w-full overflow-hidden bg-gray-100">
+                {event.thumbnailUrl ? (
                     <img
-                        src={event.thumbnailUrl || event.bannerUrl}
+                        src={event.thumbnailUrl}
                         alt={event.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="mx-auto block h-auto max-h-72 w-full object-contain transition duration-500 group-hover:scale-105"
                         loading="lazy"
                     />
                 ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 text-blue-400 font-semibold text-sm">
+                    <div className="flex h-48 w-full items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 text-blue-400 font-semibold text-sm">
                         VTICKET EVENT
                     </div>
                 )}

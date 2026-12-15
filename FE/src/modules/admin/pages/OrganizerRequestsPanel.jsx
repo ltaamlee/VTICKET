@@ -6,7 +6,6 @@ import {
     approveOrganizerRequest,
     rejectOrganizerRequest,
 } from "../services/organizerRequestService";
-import OrganizerRequestStats from "../organizerRequests/components/OrganizerRequestStats";
 import OrganizerRequestToolbar from "../organizerRequests/components/OrganizerRequestToolbar";
 import OrganizerRequestTable from "../organizerRequests/components/OrganizerRequestTable";
 import OrganizerRequestDetailModal from "../organizerRequests/modals/OrganizerRequestDetailModal";
@@ -18,16 +17,9 @@ import ImagePreviewModal from "../../../components/common/ImagePreviewModal";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 
-export default function OrganizerRequestsPanel({ onPendingChange }) {
+export default function OrganizerRequestsPanel({ onPendingChange, onStatsChange }) {
     // Data states
     const [requests, setRequests] = useState([]);
-    const [stats, setStats] = useState({
-        total: 0,
-        pending: 0,
-        approved: 0,
-        rejected: 0,
-        cancelled: 0,
-    });
 
     // Filter & Pagination states
     const [page, setPage] = useState(1);
@@ -40,7 +32,6 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
 
     // Loading & Alert states
     const [loading, setLoading] = useState(true);
-    const [statsLoading, setStatsLoading] = useState(true);
     const { showAlert } = useAlert();
 
     // Modal states
@@ -73,18 +64,18 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
     // Fetch stats
     const fetchStats = useCallback(async () => {
         try {
-            setStatsLoading(true);
+            onStatsChange?.({ loading: true });
             const res = await getOrganizerRequestStats();
             if (res?.data) {
-                setStats(res.data);
+                onStatsChange?.({ stats: res.data });
                 onPendingChange?.(res.data.pending ?? 0);
             }
         } catch (err) {
             console.error("Fetch stats error:", err);
         } finally {
-            setStatsLoading(false);
+            onStatsChange?.({ loading: false });
         }
-    }, [onPendingChange]);
+    }, [onPendingChange, onStatsChange]);
 
     // Fetch requests list
     const fetchRequests = useCallback(async () => {
@@ -220,10 +211,6 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
 
     return (
         <div className="space-y-6">
-            {/* 1. THẺ THỐNG KÊ */}
-            <OrganizerRequestStats stats={stats} loading={statsLoading} />
-
-            {/* 2. THANH TÌM KIẾM & BỘ LỌC + 3. BẢNG DANH SÁCH & PHÂN TRANG */}
             <div className="rounded-2xl border border-gray-200/80 bg-white shadow-sm overflow-hidden">
                 <OrganizerRequestToolbar
                     searchInput={searchInput}
