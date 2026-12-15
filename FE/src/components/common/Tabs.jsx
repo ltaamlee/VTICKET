@@ -36,6 +36,14 @@ function Tabs({ tabs, defaultTab, activeTab: controlledTab, onChange }) {
                         >
                             {Icon && <Icon size={16} strokeWidth={1.8} />}
                             <span>{tab.label}</span>
+                            {tab.badge != null && Number(tab.badge) > 0 && (
+                                <span
+                                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e11d48] text-[10px] font-bold leading-none text-white shadow-sm"
+                                    title={`${tab.badge} hồ sơ chờ xử lý`}
+                                >
+                                    {Number(tab.badge) > 9 ? "9+" : tab.badge}
+                                </span>
+                            )}
                         </button>
                     );
                 })}

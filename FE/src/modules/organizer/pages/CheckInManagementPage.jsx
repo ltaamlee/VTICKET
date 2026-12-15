@@ -3,18 +3,18 @@ import jsQR from "jsqr";
 import {
     Camera,
     CameraOff,
-    Check,
-    CheckCircle2,
     CircleAlert,
     LoaderCircle,
     QrCode,
     Search,
-    Ticket,
-    Users,
 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
-import StatCard from "../../../components/common/stats/StatCard";
+import { TableStateRow } from "../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
+import { Alert } from "../../../components/common/Arlet";
+import DonutStatCard from "../../../components/common/stats/DonutStatCard";
+import IconButton from "../../../components/common/button/IconButton";
 import { getEvents } from "../services/eventService";
 import {
     checkInByQr,
@@ -24,7 +24,7 @@ import {
     getEventTicketStats,
 } from "../services/ticketService";
 
-const PAGE_SIZE = 20;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const CHECKIN_FILTERS = [
     { value: "", label: "Tất cả vé" },
@@ -42,6 +42,7 @@ function formatDateTime(value) {
 }
 
 function CheckInManagementPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [events, setEvents] = useState([]);
     const [eventId, setEventId] = useState("");
     const [eventsLoading, setEventsLoading] = useState(true);
@@ -49,12 +50,11 @@ function CheckInManagementPage() {
     const [sessionId, setSessionId] = useState("");
     const [sessionsLoading, setSessionsLoading] = useState(false);
 
-    const [qrToken, setQrToken] = useState("");
+    const [, setQrToken] = useState("");
     const [scanning, setScanning] = useState(false);
     const [scanResult, setScanResult] = useState(null);
     const [cameraActive, setCameraActive] = useState(false);
     const [cameraError, setCameraError] = useState("");
-    const qrInputRef = useRef(null);
     const videoRef = useRef(null);
     const canvasRef = useRef(null);
     const streamRef = useRef(null);
@@ -79,7 +79,7 @@ function CheckInManagementPage() {
         async function loadEvents() {
             setEventsLoading(true);
             try {
-                const firstResponse = await getEvents({ page: 1 });
+                const firstResponse = await getEvents({ page: 1, approvedOnly: true });
                 const firstData = firstResponse.data;
                 const firstEvents = firstData?.events;
                 if (!Array.isArray(firstEvents)) {
@@ -92,7 +92,7 @@ function CheckInManagementPage() {
                 );
                 const remainingPages = await Promise.all(
                     Array.from({ length: totalEventPages - 1 }, (_, index) =>
-                        getEvents({ page: index + 2 })
+                        getEvents({ page: index + 2, approvedOnly: true })
                     )
                 );
                 const allEvents = [
@@ -168,7 +168,7 @@ function CheckInManagementPage() {
             totalPages: ticketResponse.data?.pagination?.totalPages || 1,
             stats: statsResponse.data,
         };
-    }, [eventId, page, keyword, status, sessionId, sessions.length]);
+    }, [eventId, page, keyword, status, sessionId, sessions.length, PAGE_SIZE]);
 
     useEffect(() => {
         if (!eventId || sessionsLoading) return;
@@ -322,8 +322,8 @@ function CheckInManagementPage() {
                         err.name === "NotAllowedError"
                             ? "Bạn đã từ chối quyền truy cập camera."
                             : err.name === "NotFoundError"
-                              ? "Không tìm thấy thiết bị camera."
-                              : "Không thể mở camera để quét mã QR."
+                                ? "Không tìm thấy thiết bị camera."
+                                : "Không thể mở camera để quét mã QR."
                     );
                     setCameraActive(false);
                 }
@@ -341,12 +341,6 @@ function CheckInManagementPage() {
             }
         };
     }, [cameraActive, submitQrToken]);
-
-    const handleQrCheckIn = async (event) => {
-        event.preventDefault();
-        await submitQrToken(qrToken);
-        qrInputRef.current?.focus();
-    };
 
     const handleRowCheckIn = async (ticket) => {
         setProcessingTicketId(ticket.id);
@@ -455,36 +449,36 @@ function CheckInManagementPage() {
             {eventId && (
                 <>
                     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <StatCard
+                        <DonutStatCard
                             label="Tổng vé"
                             value={totalCount}
-                            icon={Ticket}
-                            bg="bg-sky-50"
-                            iconBg="bg-sky-500"
+                            detail="Toàn bộ sức chứa sự kiện"
+                            percent={totalCount ? 100 : 0}
+                            color="#0ea5e9"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Đã check-in"
                             value={checkedInCount}
-                            icon={CheckCircle2}
-                            bg="bg-emerald-50"
-                            iconBg="bg-emerald-500"
+                            detail={`Trên ${totalCount.toLocaleString("vi-VN")} vé`}
+                            percent={checkInRate}
+                            color="#10b981"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Chưa check-in"
                             value={issuedCount}
-                            icon={Users}
-                            bg="bg-amber-50"
-                            iconBg="bg-amber-500"
+                            detail={`Đã phát hành ${issuedCount.toLocaleString("vi-VN")}`}
+                            percent={totalCount ? Math.round((issuedCount / totalCount) * 100) : 0}
+                            color="#f59e0b"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Tỷ lệ check-in"
                             value={`${checkInRate}%`}
-                            icon={QrCode}
-                            bg="bg-indigo-50"
-                            iconBg="bg-indigo-500"
+                            detail="Đã check-in / tổng vé"
+                            percent={checkInRate}
+                            color="#6366f1"
                             loading={loading}
                         />
                     </section>
@@ -500,11 +494,10 @@ function CheckInManagementPage() {
                             <button
                                 type="button"
                                 onClick={() => setCameraActive((prev) => !prev)}
-                                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
-                                    cameraActive
-                                        ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                        : "bg-indigo-600 text-white hover:bg-indigo-700"
-                                }`}
+                                className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${cameraActive
+                                    ? "bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                    : "bg-indigo-600 text-white hover:bg-indigo-700"
+                                    }`}
                             >
                                 {cameraActive ? (
                                     <>
@@ -553,28 +546,17 @@ function CheckInManagementPage() {
                         )}
 
                         {scanResult && (
-                            <div
-                                role="alert"
-                                className={`mt-4 flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
-                                    scanResult.ok
-                                        ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                                        : "border-rose-200 bg-rose-50 text-rose-700"
-                                }`}
+                            <Alert
+                                variant={scanResult.ok ? "success" : "error"}
+                                className="mt-4"
                             >
-                                {scanResult.ok ? (
-                                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                                ) : (
-                                    <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
+                                <p className="font-semibold">{scanResult.message}</p>
+                                {scanResult.ticket?.checkInAt && (
+                                    <p className="mt-0.5 text-xs">
+                                        Thời gian check-in: {formatDateTime(scanResult.ticket.checkInAt)}
+                                    </p>
                                 )}
-                                <div>
-                                    <p className="font-semibold">{scanResult.message}</p>
-                                    {scanResult.ticket?.checkInAt && (
-                                        <p className="mt-0.5 text-xs">
-                                            Thời gian check-in: {formatDateTime(scanResult.ticket.checkInAt)}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
+                            </Alert>
                         )}
                     </section>
 
@@ -632,18 +614,89 @@ function CheckInManagementPage() {
                             </div>
                         )}
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[780px] text-left text-sm">
-                                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                        <DataCardList
+                            items={tickets}
+                            loading={loading}
+                            loadingTitle="Đang tải danh sách..."
+                            emptyTitle="Không có vé phù hợp"
+                            emptyDescription="Thử thay đổi từ khóa hoặc bộ lọc."
+                            className="px-4"
+                            renderItem={(ticket, index) => (
+                                <DataCard
+                                    key={ticket.id}
+                                    index={(page - 1) * PAGE_SIZE + index + 1}
+                                    title={ticket.ticketCode}
+                                    subtitle={getTicketOwner(ticket)}
+                                    badges={
+                                        <span
+                                            className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === "CHECKED_IN"
+                                                ? "bg-indigo-50 text-indigo-700"
+                                                : ticket.status === "ISSUED"
+                                                    ? "bg-emerald-50 text-emerald-700"
+                                                    : "bg-slate-100 text-slate-600"
+                                                }`}
+                                        >
+                                            {ticket.status === "CHECKED_IN"
+                                                ? "Đã check-in"
+                                                : ticket.status === "ISSUED"
+                                                    ? "Chưa check-in"
+                                                    : ticket.status}
+                                        </span>
+                                    }
+                                    fields={[
+                                        {
+                                            key: "type",
+                                            label: "Loại vé",
+                                            value: ticket.ticketType?.name || "—",
+                                        },
+                                        {
+                                            key: "seat",
+                                            label: "Chỗ ngồi",
+                                            value: ticket.seat
+                                                ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
+                                                : "Không chọn ghế",
+                                        },
+                                        {
+                                            key: "checkInAt",
+                                            label: "Thời gian check-in",
+                                            value: formatDateTime(ticket.checkInAt),
+                                            className: "col-span-2",
+                                        },
+                                    ]}
+                                    actions={
+                                        ticket.status === "ISSUED" ? (
+                                            processingTicketId === ticket.id ? (
+                                                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                                                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                                                </span>
+                                            ) : (
+                                                <IconButton
+                                                    icon="approve"
+                                                    variant="approve"
+                                                    title="Check-in vé"
+                                                    onClick={() => handleRowCheckIn(ticket)}
+                                                />
+                                            )
+                                        ) : (
+                                            <span className="text-xs text-slate-400">—</span>
+                                        )
+                                    }
+                                />
+                            )}
+                        />
+
+                        <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                            <table className="data-table w-full min-w-[820px] table-fixed text-left text-sm">
+                                <thead className="text-xs">
                                     <tr>
-                                        <th className="px-5 py-3 font-semibold">STT</th>
-                                        <th className="px-5 py-3 font-semibold">Mã vé</th>
-                                        <th className="px-5 py-3 font-semibold">Khách hàng</th>
-                                        <th className="px-5 py-3 font-semibold">Loại vé</th>
-                                        <th className="px-5 py-3 font-semibold">Chỗ ngồi</th>
-                                        <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                                        <th className="px-5 py-3 font-semibold">Thời gian check-in</th>
-                                        <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
+                                        <th className="w-[6%] px-3 py-3 font-semibold sm:px-4">STT</th>
+                                        <th className="w-[16%] px-3 py-3 font-semibold sm:px-4">Mã vé</th>
+                                        <th className="w-[20%] px-3 py-3 font-semibold sm:px-4">Khách hàng</th>
+                                        <th className="hidden w-[12%] px-3 py-3 font-semibold md:table-cell md:px-4">Loại vé</th>
+                                        <th className="hidden w-[14%] px-3 py-3 font-semibold lg:table-cell lg:px-4">Chỗ ngồi</th>
+                                        <th className="w-[12%] px-3 py-3 font-semibold sm:px-4">Trạng thái</th>
+                                        <th className="hidden w-[12%] px-3 py-3 font-semibold xl:table-cell xl:px-4">Thời gian check-in</th>
+                                        <th className="w-[8%] px-3 py-3 text-right font-semibold sm:px-4">Thao tác</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -660,73 +713,71 @@ function CheckInManagementPage() {
                                     ) : tickets.length ? (
                                         tickets.map((ticket, index) => (
                                             <tr key={ticket.id} className="hover:bg-slate-50">
-                                                <td className="px-5 py-4 text-slate-500">
+                                                <td className="px-3 py-4 text-slate-500 sm:px-4">
                                                     {(page - 1) * PAGE_SIZE + index + 1}
                                                 </td>
-                                                <td className="px-5 py-4 font-mono font-semibold text-slate-900">
+                                                <td className="truncate px-3 py-4 font-mono font-semibold text-slate-900 sm:px-4" title={ticket.ticketCode}>
                                                     {ticket.ticketCode}
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-700">
+                                                <td className="truncate px-3 py-4 text-slate-700 sm:px-4" title={getTicketOwner(ticket)}>
                                                     {getTicketOwner(ticket)}
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-700">
+                                                <td className="hidden truncate px-3 py-4 text-slate-700 md:table-cell md:px-4" title={ticket.ticketType?.name || ""}>
                                                     {ticket.ticketType?.name || "—"}
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-600">
+                                                <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
                                                     {ticket.seat
                                                         ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
                                                         : "Không chọn ghế"}
                                                 </td>
-                                                <td className="px-5 py-4">
+                                                <td className="px-3 py-4 sm:px-4">
                                                     <span
-                                                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                            ticket.status === "CHECKED_IN"
-                                                                ? "bg-indigo-50 text-indigo-700"
-                                                                : ticket.status === "ISSUED"
-                                                                  ? "bg-emerald-50 text-emerald-700"
-                                                                  : "bg-slate-100 text-slate-600"
-                                                        }`}
+                                                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${ticket.status === "CHECKED_IN"
+                                                            ? "bg-indigo-50 text-indigo-700"
+                                                            : ticket.status === "ISSUED"
+                                                                ? "bg-emerald-50 text-emerald-700"
+                                                                : "bg-slate-100 text-slate-600"
+                                                            }`}
                                                     >
                                                         {ticket.status === "CHECKED_IN"
                                                             ? "Đã check-in"
                                                             : ticket.status === "ISSUED"
-                                                              ? "Chưa check-in"
-                                                              : ticket.status}
+                                                                ? "Chưa check-in"
+                                                                : ticket.status}
                                                     </span>
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-600">
+                                                <td className="hidden truncate px-3 py-4 text-slate-600 xl:table-cell xl:px-4">
                                                     {formatDateTime(ticket.checkInAt)}
                                                 </td>
-                                                <td className="px-5 py-4 text-right">
-                                                    {ticket.status === "ISSUED" ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleRowCheckIn(ticket)}
-                                                            disabled={processingTicketId === ticket.id}
-                                                            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-60"
-                                                        >
-                                                            {processingTicketId === ticket.id ? (
-                                                                <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                                                <td className="px-3 py-4 text-right sm:px-4">
+                                                    <div className="flex justify-end">
+                                                        {ticket.status === "ISSUED" ? (
+                                                            processingTicketId === ticket.id ? (
+                                                                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
+                                                                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                                                                </span>
                                                             ) : (
-                                                                <Check className="h-3.5 w-3.5" />
-                                                            )}
-                                                            Check-in
-                                                        </button>
-                                                    ) : (
-                                                        <span className="text-xs text-slate-400">—</span>
-                                                    )}
+                                                                <IconButton
+                                                                    icon="approve"
+                                                                    variant="approve"
+                                                                    title="Check-in vé"
+                                                                    onClick={() => handleRowCheckIn(ticket)}
+                                                                />
+                                                            )
+                                                        ) : (
+                                                            <span className="text-xs text-slate-400">—</span>
+                                                        )}
+                                                    </div>
                                                 </td>
                                             </tr>
                                         ))
                                     ) : (
-                                        <tr>
-                                            <td
-                                                colSpan={8}
-                                                className="px-5 py-12 text-center text-slate-500"
-                                            >
-                                                Không có vé phù hợp.
-                                            </td>
-                                        </tr>
+                                        <TableStateRow
+                                            colSpan={8}
+                                            state="empty"
+                                            title="Không có vé phù hợp"
+                                            description="Thử thay đổi từ khóa hoặc bộ lọc."
+                                        />
                                     )}
                                 </tbody>
                             </table>

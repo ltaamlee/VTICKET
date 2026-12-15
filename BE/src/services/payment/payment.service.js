@@ -74,6 +74,31 @@ function checkoutFields(order, options = {}) {
     };
 }
 
+/**
+ * Đánh dấu đơn đã thanh toán + phát hành vé + ghi Payment + xếp hàng email.
+ * Dùng chung cho mọi cổng (SePay, PayOS, ví) bên trong một transaction.
+ * Trả về order đã cập nhật.
+ */
+async function fulfillPaidOrder(tx, { order, method, transactionCode, now = new Date() }) {
+    const updated = await tx.order.updateMany({
+        where: { id: order.id, status: "PENDING_PAYMENT", expiresAt: { gt: now } },
+        data: { status: "PAID" },
+    });
+    if (!updated.count) throw new AppException("Không thể xác nhận trạng thái đơn hàng", 503);
+    for (const item of order.orderItems) {
+        const issued = await tx.ticket.updateMany({
+            where: { orderItemId: item.id, status: "RESERVED" },
+            data: { status: "ISSUED", issuedAt: now },
+        });
+        if (issued.count !== item.quantity) throw new AppException("Không thể phát hành đầy đủ vé", 503);
+    }
+    await tx.payment.create({
+        data: { orderId: order.id, transactionCode, amount: order.totalAmount, method, status: "SUCCESS", paidAt: now },
+    });
+    await tx.ticketEmailDelivery.create({ data: { orderId: order.id } });
+    return tx.order.findUnique({ where: { id: order.id } });
+}
+
 function authenticateIpn(secret) {
     if (!process.env.SEPAY_IPN_SECRET) {
         throw new AppException("Thiếu cấu hình xác thực IPN SePay", 503);
@@ -144,7 +169,7 @@ async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amoun
             // Link tới trang chi tiết đơn hàng: route FE dùng ObjectId của order
             // (không phải mã đơn "VTK-..."), nên ưu tiên orderId.
             link: orderId ? `/orders/${orderId}` : "/my-tickets",
-            metadata: { orderCode, orderId, eventId, amount },
+            metadata: { orderCode, orderId, eventId, eventTitle, amount },
         });
     } catch (error) {
         console.error("[Notification] Gửi thông báo thanh toán lỗi:", error.code || error.name || error.message);
@@ -199,8 +224,8 @@ async function processOrderPaid(payload) {    if (payload?.notification_type !==
     try {
         let paidContext = null;
         let notifyContext = null;
-        const result = await prisma.$transaction(async (tx) => {
-            const existing = await tx.sePayNotification.findUnique({ where: { transactionId } });
+        let topupContext = null;
+        const result = await prisma.$transaction(async (tx) => {            const existing = await tx.sePayNotification.findUnique({ where: { transactionId } });
             if (existing) {
                 if (existing.invoiceNumber !== invoiceNumber) {
                     throw new BadRequestException("Mã giao dịch SePay không khớp đơn hàng");
@@ -227,6 +252,30 @@ async function processOrderPaid(payload) {    if (payload?.notification_type !==
                     notifyContext = { resaleOrderId: resaleOrder.id };
                 }
                 return result;
+            }
+            // Nạp tiền vào ví điện tử (mã tham chiếu NPT-...)
+            const walletTopup = await tx.walletTopup.findUnique({ where: { reference: invoiceNumber } });
+            if (walletTopup) {
+                try {
+                    validatePaidIpn(payload, { orderCode: walletTopup.reference, totalAmount: walletTopup.amount });
+                } catch (error) {
+                    if (!(error instanceof BadRequestException)) throw error;
+                    receipt.reason = "PAYMENT_MISMATCH";
+                    return tx.sePayNotification.create({ data: receipt });
+                }
+                // Lượt nạp đã quá hạn nhưng cổng vẫn xác nhận đã thu tiền: vẫn cộng
+                // vào ví để khách không bị mất tiền (completeTopup nhận cả EXPIRED).
+                const walletService = require("../wallet/wallet.service");
+                const credited = await walletService.completeTopup(tx, { topup: walletTopup, transactionId });
+                if (!credited) {
+                    // Lượt nạp đã được xử lý (PAID/CANCELLED) bởi thông báo trước đó.
+                    receipt.reason = "ORDER_NOT_PAYABLE";
+                    return tx.sePayNotification.create({ data: receipt });
+                }
+                topupContext = { userId: walletTopup.userId, amount: walletTopup.amount, reference: walletTopup.reference };
+                receipt.outcome = "APPLIED";
+                receipt.reason = null;
+                return tx.sePayNotification.create({ data: receipt });
             }
             const reservation = await tx.bookingReservation.findUnique({ where: { reference: invoiceNumber } });
             if (reservation) {
@@ -290,39 +339,21 @@ async function processOrderPaid(payload) {    if (payload?.notification_type !==
                 });
                 return tx.sePayNotification.create({ data: receipt });
             }
-            const validReservations = await hasValidReservation(tx, order);
-            if (validReservations) {
-                paidContext = {
-                    eventId: order.orderItems?.[0]?.ticketType?.eventId || null,
-                    userId: order.userId,
-                    amount: order.totalAmount,
-                    orderCode: order.orderCode,
-                    orderId: order.id,
-                };
-            }
-            if (!validReservations) {
+            if (!await hasValidReservation(tx, order)) {
                 receipt.reason = "INVALID_RESERVATION";
                 await tx.payment.create({
                     data: { orderId: order.id, transactionCode: transactionId, amount: order.totalAmount, method: "SEPAY", status: "REVIEW_REQUIRED" },
                 });
                 return tx.sePayNotification.create({ data: receipt });
             }
-            const updated = await tx.order.updateMany({
-                where: { id: order.id, status: "PENDING_PAYMENT", expiresAt: { gt: now } },
-                data: { status: "PAID" },
-            });
-            if (!updated.count) throw new AppException("Không thể xác nhận trạng thái đơn hàng", 503);
-            for (const item of order.orderItems) {
-                const issued = await tx.ticket.updateMany({
-                    where: { orderItemId: item.id, status: "RESERVED" },
-                    data: { status: "ISSUED", issuedAt: now },
-                });
-                if (issued.count !== item.quantity) throw new AppException("Không thể phát hành đầy đủ vé", 503);
-            }
-            await tx.payment.create({
-                data: { orderId: order.id, transactionCode: transactionId, amount: order.totalAmount, method: "SEPAY", status: "SUCCESS", paidAt: now },
-            });
-            await tx.ticketEmailDelivery.create({ data: { orderId: order.id } });
+            await fulfillPaidOrder(tx, { order, method: "SEPAY", transactionCode: transactionId, now });
+            paidContext = {
+                eventId: order.orderItems?.[0]?.ticketType?.eventId || null,
+                userId: order.userId,
+                amount: order.totalAmount,
+                orderCode: order.orderCode,
+                orderId: order.id,
+            };
             receipt.outcome = "APPLIED";
             receipt.reason = null;
             return tx.sePayNotification.create({ data: receipt });
@@ -342,6 +373,22 @@ async function processOrderPaid(payload) {    if (payload?.notification_type !==
                 eventId: paidContext.eventId,
                 amount: paidContext.amount,
             });
+        }
+        // Nạp tiền ví: thông báo realtime sau khi commit.
+        if (topupContext?.userId) {
+            try {
+                const notificationService = require("../notification/notification.service");
+                await notificationService.notify({
+                    type: "WALLET_TOPUP_SUCCESS",
+                    userId: topupContext.userId,
+                    title: "Nạp tiền thành công",
+                    body: `Ví của bạn đã được cộng ${new Intl.NumberFormat("vi-VN").format(topupContext.amount)} đ.`,
+                    link: "/wallet",
+                    metadata: { reference: topupContext.reference, amount: topupContext.amount },
+                });
+            } catch (error) {
+                console.error("[Notification] Gửi thông báo nạp tiền lỗi:", error.code || error.name || error.message);
+            }
         }
         // Giao dịch bán lại: thông báo người mua/người bán (sau khi commit).
         if (notifyContext?.resaleOrderId) {
@@ -410,4 +457,4 @@ async function syncOrderWithSePay(invoiceNumber) {
     });
 }
 
-module.exports = { checkoutFields, authenticateIpn, validatePaidIpn, handleIpn, syncOrderWithSePay };
+module.exports = { checkoutFields, authenticateIpn, validatePaidIpn, handleIpn, syncOrderWithSePay, fulfillPaidOrder };

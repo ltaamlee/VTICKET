@@ -4,12 +4,12 @@ import {
     RefreshCw,
     Save,
     LoaderCircle,
-    CheckCircle,
     Percent,
     Landmark,
 } from "lucide-react";
 
 import Button from "../../../components/common/button/Button";
+import { Alert } from "../../../components/common/Arlet";
 
 import {
     getSettings,
@@ -29,13 +29,11 @@ const providers = [
     {
         key: "SEPAY",
         name: "SePay",
-        description: "Cổng ngân hàng dùng để thanh toán đơn mua vé bán lại.",
         logo: null,
     },
     {
         key: "PAYOS",
         name: "PayOS",
-        description: "Thanh toán bằng mã QR ngân hàng.",
         logo: "/images/payment/payos.png",
     },
 ];
@@ -137,9 +135,7 @@ function PaymentSetting({ onAlert }) {
 
             onAlert?.({
                 variant: "success",
-                title: "Thành công",
                 message: "Cập nhật cấu hình thanh toán thành công.",
-                icon: CheckCircle,
             });
         } catch (err) {
             setError(err.message || "Không thể lưu cấu hình thanh toán.");
@@ -160,9 +156,7 @@ function PaymentSetting({ onAlert }) {
     return (
         <div className="space-y-6">
             {error && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
 
             <form onSubmit={handleSave} className="space-y-6">
@@ -273,9 +267,6 @@ function PaymentSetting({ onAlert }) {
                             <CreditCard size={20} />
                             Cổng thanh toán
                         </h3>
-                        <p className="mt-1 text-sm text-gray-500">
-                            Bật hoặc tắt các cổng thanh toán được hỗ trợ.
-                        </p>
                     </div>
 
                     <div className="divide-y divide-gray-100">

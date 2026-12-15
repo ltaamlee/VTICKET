@@ -17,6 +17,7 @@ import { useAuth } from "../../../contexts/AuthContext";
 import { createOrder } from "../../ticket/services/orderService";
 import useBookingSession, { resetBookingOnEventPage } from "../../ticket/services/useBookingSession";
 import BookingCountdown from "../../ticket/components/BookingCountdown";
+import { useAlert } from "../../../contexts/AlertContext";
 import { Alert } from "../../../components/common/Arlet";
 
 
@@ -41,8 +42,17 @@ export default function EventDetailPage({ booking = false }) {
     const [buying, setBuying] = useState(false);
     const buyingRef = useRef(false);
     const [bookingError, setBookingError] = useState("");
-    const [showTicketLimit, setShowTicketLimit] = useState(false);
-    const closeTicketLimit = useCallback(() => setShowTicketLimit(false), []);
+    const { showAlert } = useAlert();
+    const showTicketLimit = useCallback(
+        (maxTickets) => {
+            showAlert(
+                "warning",
+                `Mỗi đơn được mua tối đa ${maxTickets} vé.`,
+                { title: "Giới hạn số lượng vé" }
+            );
+        },
+        [showAlert]
+    );
     const [now, setNow] = useState(() => Date.now());
     const bookingSession = useBookingSession(booking ? event?.id : null, user?.id, now);
 
@@ -141,7 +151,7 @@ export default function EventDetailPage({ booking = false }) {
             }));
         const maxTickets = Math.min(event.maxTicketsPerOrder ?? 10, 10);
         if (items.reduce((sum, item) => sum + item.quantity, 0) > maxTickets) {
-            setShowTicketLimit(true);
+            showTicketLimit(maxTickets);
             return;
         }
         buyingRef.current = true;
@@ -234,7 +244,7 @@ export default function EventDetailPage({ booking = false }) {
         }
         const type = ticketTypes.find((entry) => entry.id === ticketTypeId);
         if (!isSelected && total >= maxTickets) {
-            setShowTicketLimit(true);
+            showTicketLimit(maxTickets);
             return;
         }
         if (!isSelected && current.length >= (type?.remainingQuantity || 0)) {
@@ -321,14 +331,6 @@ export default function EventDetailPage({ booking = false }) {
         return (
             <div className="min-h-screen flex flex-col">
                 <Header />
-                {showTicketLimit && (
-                    <div className="fixed right-5 top-5 z-[60] w-[calc(100%-2.5rem)] max-w-sm">
-                        <Alert variant="warning" title="Giới hạn số lượng vé" icon={AlertCircle}
-                            duration={5000} onClose={closeTicketLimit} className="shadow-lg">
-                            Mỗi đơn được mua tối đa {maxTickets} vé.
-                        </Alert>
-                    </div>
-                )}
                 {bookingSession.orderStatus !== "PAID" && <BookingCountdown expiresAt={bookingSession.session.expiresAt} now={bookingSession.clockNow + bookingSession.session.offset} />}
                 <EventBookingWorkspace key={`${event.id}-${selectedSessionId || "event"}-${seatRefreshKey}-${bookingSession.expired}`}
                     event={event} eventPath={`/events/${encodeURIComponent(idOrSlug)}`}
@@ -338,13 +340,12 @@ export default function EventDetailPage({ booking = false }) {
                         setQuantities({});
                         setSelectedSeats({});
                         setBookingError("");
-                        setShowTicketLimit(false);
                     }}
                     ticketTypes={ticketTypes} quantities={bookingSession.expired ? {} : quantities} selectedSeats={bookingSession.expired ? {} : selectedSeats}
                     onQuantityChange={(id, quantity) => {
                         const total = Object.values(quantities).reduce((sum, value) => sum + value, 0);
                         if (total - (quantities[id] || 0) + quantity > maxTickets) {
-                            setShowTicketLimit(true);
+                            showTicketLimit(maxTickets);
                             return;
                         }
                         setQuantities((current) => ({ ...current, [id]: quantity }));
@@ -373,9 +374,9 @@ export default function EventDetailPage({ booking = false }) {
         <div className="min-h-screen bg-gray-50 flex flex-col">
             <Header />
 
-            {resetError && <div role="alert" className="mx-auto mt-4 w-full max-w-7xl px-4 text-sm text-rose-700">
+            {resetError && <Alert variant="error" className="mx-auto mt-4 w-full max-w-7xl px-4">
                 Không thể hủy lượt mua trước đó: {resetError}. <button type="button" className="font-semibold underline" onClick={() => setDetailRefreshKey((value) => value + 1)}>Thử lại</button>
-            </div>}
+            </Alert>}
             <EventDetailHeader event={event} onBuyClick={handleBuyClick} canBuy={canBuy} blocked={Boolean(resetError)} />
 
             {/* Thanh Tab điều hướng nội dung */}

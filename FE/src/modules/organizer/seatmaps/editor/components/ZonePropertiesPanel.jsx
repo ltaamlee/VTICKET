@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { X, Trash2, Copy, Lock, Trash, Grid3x3, Shuffle } from "lucide-react";
+import { X, Trash2, Copy, Lock, Trash, Grid3x3 } from "lucide-react";
 
 import CurrencyInput from "../../../../../components/common/form/CurrencyInput";
 import {

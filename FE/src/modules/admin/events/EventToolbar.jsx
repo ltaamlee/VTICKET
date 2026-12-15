@@ -1,59 +1,71 @@
-import { Search, RotateCcw } from "lucide-react";
+import Toolbar from "../../../components/common/toolbar/Toolbar";
+import SearchInput from "../../../components/common/toolbar/SearchInput";
+import SelectFilter from "../../../components/common/toolbar/SelectFilter";
 
-const statuses = [
-    { value: "", label: "Tất cả trạng thái" },
+const STATUS_OPTIONS = [
     { value: "PENDING", label: "Chờ duyệt" },
     { value: "APPROVED", label: "Đã duyệt" },
     { value: "REJECTED", label: "Bị từ chối" },
     { value: "SUSPENDED", label: "Đang bị khóa" },
     { value: "CANCELLED", label: "Đã hủy" },
-    { value: "COMPLETED", label: "Đã hoàn thành" },
+    { value: "COMPLETED", label: "Đã kết thúc" },
 ];
 
 export default function EventToolbar({
     keyword,
     status,
+    categoryId,
+    organizerId,
+    categories = [],
+    organizers = [],
     onKeywordChange,
     onStatusChange,
+    onCategoryChange,
+    onOrganizerChange,
     onReset,
 }) {
+    const categoryOptions = categories.map((category) => ({
+        value: category.id,
+        label: category.name,
+    }));
+
+    const organizerOptions = organizers.map((organizer) => ({
+        value: organizer.id,
+        label:
+            organizer.organizerProfile?.organizationName ||
+            organizer.profile?.fullName ||
+            organizer.username ||
+            organizer.email,
+    }));
+
     return (
-        <div className="flex flex-col gap-3 border-b border-gray-100 p-4 md:flex-row">
-            <div className="relative flex-1">
-                <Search
-                    size={18}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                />
+        <Toolbar onReset={onReset}>
+            <SearchInput
+                value={keyword}
+                onChange={onKeywordChange}
+                placeholder="Tìm theo tên sự kiện, địa điểm..."
+            />
 
-                <input
-                    type="text"
-                    value={keyword}
-                    onChange={(e) => onKeywordChange(e.target.value)}
-                    placeholder="Tìm theo tên sự kiện, địa điểm..."
-                    className="w-full rounded-lg border border-gray-200 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-blue-500"
-                />
-            </div>
-
-            <select
+            <SelectFilter
                 value={status}
-                onChange={(e) => onStatusChange(e.target.value)}
-                className="rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-            >
-                {statuses.map((item) => (
-                    <option key={item.value} value={item.value}>
-                        {item.label}
-                    </option>
-                ))}
-            </select>
+                onChange={onStatusChange}
+                options={STATUS_OPTIONS}
+                placeholder="Tất cả trạng thái"
+            />
 
-            <button
-                type="button"
-                onClick={onReset}
-                className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 px-4 py-2.5 text-sm hover:bg-gray-50"
-            >
-                <RotateCcw size={16} />
-                Đặt lại
-            </button>
-        </div>
+            <SelectFilter
+                value={categoryId}
+                onChange={onCategoryChange}
+                options={categoryOptions}
+                placeholder="Tất cả danh mục"
+            />
+
+            <SelectFilter
+                value={organizerId}
+                onChange={onOrganizerChange}
+                options={organizerOptions}
+                placeholder="Tất cả ban tổ chức"
+            />
+        </Toolbar>
     );
 }

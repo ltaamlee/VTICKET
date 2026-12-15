@@ -8,9 +8,11 @@ import {
 import { useAuthRedirect } from "./useAuthRedirect";
 import { useForumNotice } from "./useForumNotice";
 
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+
 export function useForumPosts({
     page = 1,
-    limit = 10,
+    limit: requestedLimit,
     keyword = "",
     eventId = "",
     mine = false,
@@ -19,6 +21,8 @@ export function useForumPosts({
     enabled = true,
     onTotalChange,
 } = {}) {
+    const defaultPageSize = useDefaultPageSize();
+    const limit = requestedLimit ?? defaultPageSize;
     const { isAuthenticated } = useAuth();
     const redirectToLogin = useAuthRedirect();
 
@@ -30,7 +34,7 @@ export function useForumPosts({
     });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const { notify } = useForumNotice();
     const [reactingPostId, setReactingPostId] = useState(null);
     const [deletingPost, setDeletingPost] = useState(null);
     const [deletingLoading, setDeletingLoading] = useState(false);
@@ -155,9 +159,7 @@ export function useForumPosts({
         pagination,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reactingPostId,
         deletingPost,
         setDeletingPost,

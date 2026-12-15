@@ -1,6 +1,7 @@
 const prisma = require("../../config/prisma");
 
 const BaseService = require("../public/base.service");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 const TICKET_STATUSES = [
     "AVAILABLE",
@@ -132,7 +133,7 @@ class OrganizerTicketService extends BaseService {
         eventId,
         organizerId,
         page = 1,
-        pageSize = 20,
+        pageSize,
         keyword = "",
         status = "",
         sessionId = "",
@@ -140,10 +141,7 @@ class OrganizerTicketService extends BaseService {
         await this.findOwnedEvent({ eventId, organizerId });
 
         const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-        const currentPageSize = Math.min(
-            100,
-            Math.max(1, Math.floor(Number(pageSize) || 20))
-        );
+        const currentPageSize = await resolvePageSize(pageSize);
         const searchKeyword =
             typeof keyword === "string" ? keyword.trim() : "";
         const where = { eventId };

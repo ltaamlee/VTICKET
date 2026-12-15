@@ -108,6 +108,8 @@ function CategorySection() {
         };
     }, [categories, copyCount]);
 
+    const [isDragging, setIsDragging] = useState(false);
+
     // Kéo slider bằng chuột
     const handlePointerDown = (e) => {
         if (e.pointerType !== "mouse" || e.button !== 0) return;
@@ -121,6 +123,7 @@ function CategorySection() {
             startScrollLeft: slider.scrollLeft,
             moved: false,
         };
+        setIsDragging(true);
 
         pauseRef.current = true;
     };
@@ -145,6 +148,7 @@ function CategorySection() {
     const handlePointerUp = () => {
         dragRef.current.isDragging = false;
         pauseRef.current = false;
+        setIsDragging(false);
     };
 
     const handleClickCapture = (e) => {
@@ -161,6 +165,7 @@ function CategorySection() {
         const categoryName = category.name || "Danh mục";
 
         const image =
+            category.thumbnailUrl ||
             category.image ||
             category.imageUrl ||
             category.thumbnail ||
@@ -194,7 +199,7 @@ function CategorySection() {
                             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
                     ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gray-100 text-4xl transition-transform duration-500 group-hover:scale-110">
+                        <div className="flex h-full w-full items-center justify-center text-4xl transition-transform duration-500 group-hover:scale-110">
                             {category.icon || "🎟️"}
                         </div>
                     )}
@@ -236,7 +241,7 @@ function CategorySection() {
                     onTouchEnd={() => {
                         pauseRef.current = false;
                     }}
-                    className={`flex gap-8 overflow-x-auto pb-3 ${dragRef.current.isDragging ? "cursor-grabbing" : "cursor-grab"
+                    className={`flex gap-8 overflow-x-auto pb-3 ${isDragging ? "cursor-grabbing" : "cursor-grab"
                         }`}
                     style={{
                         scrollbarWidth: "none",

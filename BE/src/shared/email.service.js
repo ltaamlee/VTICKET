@@ -1,4 +1,9 @@
 const nodemailer = require('nodemailer');
+const {
+    escapeHtml,
+    renderEmailLayout,
+    renderButton,
+} = require('./emailTemplates');
 
 class EmailService {
     constructor() {
@@ -44,21 +49,18 @@ class EmailService {
      */
     async sendOtpEmail(toEmail, otp, fullName = 'Quý khách') {
         const subject = '[VTicket] Mã xác thực đăng ký tài khoản';
-        const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
-        <h2 style="color: #4F46E5; text-align: center;">VTicket - Nền Tảng Vé Điện Tử</h2>
-        <p>Xin chào <strong>${fullName}</strong>,</p>
-        <p>Cảm ơn bạn đã đăng ký tài khoản tại VTicket. Mã xác thực (OTP) của bạn là:</p>
-        <div style="text-align: center; margin: 25px 0;">
-          <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #4F46E5; background-color: #EEF2FF; padding: 10px 24px; border-radius: 6px; display: inline-block;">
-            ${otp}
-          </span>
-        </div>
-        <p style="color: #6B7280; font-size: 14px;">Mã OTP này có hiệu lực trong vòng <strong>5 phút</strong>. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
-        <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-        <p style="font-size: 12px; color: #9CA3AF; text-align: center;">Đội ngũ hỗ trợ VTicket</p>
-      </div>
-    `;
+        const htmlContent = renderEmailLayout({
+            title: 'Xác thực tài khoản VTicket',
+            preheader: 'Mã OTP đăng ký tài khoản của bạn có hiệu lực trong 5 phút.',
+            contentHtml: `
+                <p style="margin:0 0 12px;font-size:14px;color:#334155;">Xin chào <strong>${escapeHtml(fullName)}</strong>,</p>
+                <p style="margin:0 0 8px;font-size:14px;color:#334155;">Cảm ơn bạn đã đăng ký tài khoản tại VTicket. Mã xác thực (OTP) của bạn là:</p>
+                <p style="margin:20px 0;text-align:center;">
+                    <span style="display:inline-block;padding:14px 28px;font-size:30px;font-weight:700;letter-spacing:8px;color:#1D4ED8;background:#EFF6FF;border:1px solid #DBEAFE;border-radius:8px;">${escapeHtml(otp)}</span>
+                </p>
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#64748B;">Mã OTP có hiệu lực trong vòng <strong>5 phút</strong>. Vui lòng không chia sẻ mã này cho bất kỳ ai.</p>
+            `,
+        });
 
         console.log(`[Email Service] OTP sent to ${toEmail}: ${otp} (Expires in 5 minutes)`);
 
@@ -84,23 +86,19 @@ class EmailService {
      */
     async sendForgotPasswordEmail(toEmail, otp, fullName = 'Quý khách') {
         const subject = '[VTicket] Mã xác thực đặt lại mật khẩu';
-        const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
-        <h2 style="color: #4F46E5; text-align: center;">VTicket - Nền Tảng Vé Điện Tử</h2>
-        <p>Xin chào <strong>${fullName}</strong>,</p>
-        <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản VTicket của bạn.</p>
-        <p>Mã xác thực (OTP) của bạn là:</p>
-        <div style="text-align: center; margin: 25px 0;">
-          <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #DC2626; background-color: #FEF2F2; padding: 10px 24px; border-radius: 6px; display: inline-block;">
-            ${otp}
-          </span>
-        </div>
-        <p style="color: #6B7280; font-size: 14px;">Mã OTP này có hiệu lực trong vòng <strong>5 phút</strong>. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.</p>
-        <p style="color: #6B7280; font-size: 14px;">Nếu bạn không gửi yêu cầu này, vui lòng bỏ qua email và mật khẩu của bạn vẫn được giữ nguyên an toàn.</p>
-        <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-        <p style="font-size: 12px; color: #9CA3AF; text-align: center;">Đội ngũ hỗ trợ VTicket</p>
-      </div>
-    `;
+        const htmlContent = renderEmailLayout({
+            title: 'Đặt lại mật khẩu',
+            preheader: 'Mã OTP đặt lại mật khẩu của bạn có hiệu lực trong 5 phút.',
+            contentHtml: `
+                <p style="margin:0 0 12px;font-size:14px;color:#334155;">Xin chào <strong>${escapeHtml(fullName)}</strong>,</p>
+                <p style="margin:0 0 8px;font-size:14px;color:#334155;">Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản VTicket của bạn. Mã xác thực (OTP) của bạn là:</p>
+                <p style="margin:20px 0;text-align:center;">
+                    <span style="display:inline-block;padding:14px 28px;font-size:30px;font-weight:700;letter-spacing:8px;color:#B91C1C;background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;">${escapeHtml(otp)}</span>
+                </p>
+                <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#64748B;">Mã OTP có hiệu lực trong vòng <strong>5 phút</strong>. Tuyệt đối không chia sẻ mã này cho bất kỳ ai.</p>
+                <p style="margin:0;font-size:13px;line-height:1.6;color:#64748B;">Nếu bạn không gửi yêu cầu này, hãy bỏ qua email và mật khẩu của bạn vẫn được giữ nguyên an toàn.</p>
+            `,
+        });
 
         console.log(`[Email Service] Forgot password OTP sent to ${toEmail}: ${otp} (Expires in 5 minutes)`);
 
@@ -125,9 +123,11 @@ class EmailService {
      * @param {string} params.title - Tiêu đề thông báo
      * @param {string} params.body - Nội dung thông báo
      * @param {string} [params.link] - Link điều hướng
+     * @param {Array<[string, string]>} [params.details] - Các dòng chi tiết (nhãn, giá trị)
+     * @param {{ label: string, value: string, tone?: string }} [params.highlight] - Khối nổi bật
      * @returns {Promise<Object>} Kết quả gửi mail
      */
-    async sendNotificationEmail({ to, title, body, link }) {
+    async sendNotificationEmail({ to, title, body, link, details = [], highlight = null }) {
         if (!this.transporter) {
             const error = new Error("Chưa cấu hình SMTP để gửi thông báo");
             error.code = "SMTP_NOT_CONFIGURED";
@@ -135,24 +135,88 @@ class EmailService {
         }
 
         const appUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-        const linkHtml = link
-            ? `<p style="margin: 24px 0;"><a href="${appUrl}${link.startsWith("/") ? link : `/${link}`}" style="display: inline-block; background: #4F46E5; color: #ffffff; text-decoration: none; padding: 12px 22px; border-radius: 8px; font-weight: 600;">Xem chi tiết</a></p>`
+        const targetUrl = link
+            ? `${appUrl}${link.startsWith("/") ? link : `/${link}`}`
+            : "";
+        const linkHtml = targetUrl
+            ? renderButton({ href: targetUrl, label: "Xem chi tiết" })
             : "";
 
-        const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
-        <h2 style="color: #4F46E5; margin-top: 0;">${title}</h2>
-        <p style="color: #4B5563; font-size: 14px; line-height: 1.6;">${body}</p>
-        ${linkHtml}
-        <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-        <p style="font-size: 12px; color: #9CA3AF; text-align: center;">Đội ngũ hỗ trợ VTicket</p>
-      </div>
-    `;
+        const highlightHtml = highlight
+            ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;">
+                 <tr>
+                   <td style="padding:16px 18px;">
+                     <div style="font-size:11px;letter-spacing:0.6px;text-transform:uppercase;color:#94A3B8;">${escapeHtml(highlight.label)}</div>
+                     <div style="margin-top:4px;font-size:22px;font-weight:800;color:${highlight.tone || "#0F172A"};">${escapeHtml(highlight.value)}</div>
+                   </td>
+                 </tr>
+               </table>`
+            : "";
+
+        const detailsHtml = details.length
+            ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;background:#ffffff;border:1px solid #E2E8F0;border-radius:12px;">
+                 <tr>
+                   <td style="padding:6px 18px;">
+                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                       ${details.map(([label, value]) => `<tr>
+                         <td style="padding:10px 0;font-size:12px;color:#64748B;vertical-align:top;width:40%;border-bottom:1px solid #F1F5F9;">${escapeHtml(label)}</td>
+                         <td style="padding:10px 0 10px 12px;font-size:13px;font-weight:600;color:#0F172A;text-align:right;vertical-align:top;border-bottom:1px solid #F1F5F9;">${value}</td>
+                       </tr>`).join("")}
+                     </table>
+                   </td>
+                 </tr>
+               </table>`
+            : "";
+
+        const htmlContent = renderEmailLayout({
+            title,
+            preheader: body,
+            contentHtml: `
+                <p style="margin:0 0 20px;font-size:14px;line-height:1.7;color:#334155;">${escapeHtml(body)}</p>
+                ${highlightHtml}
+                ${detailsHtml}
+                ${linkHtml}
+                <p style="margin:20px 0 0;font-size:14px;color:#334155;">Trân trọng,</p>
+                <p style="margin:2px 0 0;font-size:14px;font-weight:700;color:#0F172A;">Đội ngũ VTicket</p>
+            `,
+        });
 
         return this.transporter.sendMail({
             from: `"VTicket" <${process.env.EMAIL_USER}>`,
             to,
             subject: `[VTicket] ${title}`,
+            html: htmlContent,
+        });
+    }
+
+    /**
+     * Gửi email hỗ trợ do Admin soạn cho người dùng.
+     * Nội dung là HTML do Admin nhập (đã sanitize ở tầng controller).
+     */
+    async sendSupportEmail({ to, subject, contentHtml, adminName = "Đội ngũ VTicket" }) {
+        if (!this.transporter) {
+            const error = new Error("Chưa cấu hình SMTP để gửi email hỗ trợ");
+            error.code = "SMTP_NOT_CONFIGURED";
+            throw error;
+        }
+
+        const htmlContent = renderEmailLayout({
+            title: subject,
+            preheader: "Phản hồi từ bộ phận hỗ trợ VTicket.",
+            contentHtml: `
+                <p style="margin:0 0 16px;font-size:14px;color:#334155;">Xin chào,</p>
+                <div style="margin:0 0 20px;font-size:14px;line-height:1.7;color:#334155;">${contentHtml}</div>
+                <p style="margin:20px 0 0;font-size:14px;color:#334155;">Trân trọng,</p>
+                <p style="margin:2px 0 0;font-size:14px;font-weight:700;color:#0F172A;">${escapeHtml(adminName)}</p>
+                <p style="margin:2px 0 0;font-size:13px;color:#64748B;">Bộ phận hỗ trợ khách hàng VTicket</p>
+            `,
+            footerNote: "Nếu cần hỗ trợ thêm, bạn hãy phản hồi lại email này.",
+        });
+
+        return this.transporter.sendMail({
+            from: `"VTicket Support" <${process.env.EMAIL_USER}>`,
+            to,
+            subject: `[VTicket] ${subject}`,
             html: htmlContent,
         });
     }
@@ -164,21 +228,26 @@ class EmailService {
      * @param {string} fullName 
      */
     async sendOrganizerApprovedEmail(toEmail, organizationName, fullName = 'Quý khách') {
-        const subject = '[VTicket] Chúc mừng! Yêu cầu đăng ký Ban Tổ Chức đã được phê duyệt';
-        const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
-        <h2 style="color: #10B981; text-align: center;">VTicket - Chúc Mừng Bạn!</h2>
-        <p>Xin chào <strong>${fullName}</strong>,</p>
-        <p>Chúng tôi vui mừng thông báo rằng yêu cầu đăng ký trở thành <strong>Ban Tổ Chức</strong> của bạn cho đơn vị <strong>${organizationName}</strong> đã được Quản trị viên VTicket <strong>phê duyệt thành công</strong>.</p>
-        <div style="background-color: #ECFDF5; border-left: 4px solid #10B981; padding: 15px; margin: 20px 0; border-radius: 4px;">
-          <p style="margin: 0; color: #065F46; font-weight: bold;">Tài khoản của bạn hiện đã được nâng cấp quyền ORGANIZER.</p>
-          <p style="margin: 8px 0 0 0; color: #047857; font-size: 14px;">Bạn có thể bắt đầu đăng tải sự kiện, quản lý vé và sơ đồ chỗ ngồi ngay bây giờ.</p>
-        </div>
-        <p style="color: #4B5563; font-size: 14px;">Vui lòng đăng nhập lại vào hệ thống VTicket để trải nghiệm bảng điều khiển dành riêng cho Ban Tổ Chức.</p>
-        <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-        <p style="font-size: 12px; color: #9CA3AF; text-align: center;">Đội ngũ hỗ trợ đối tác VTicket</p>
-      </div>
-    `;
+        const subject = '[VTicket] Yêu cầu đăng ký Ban Tổ Chức đã được phê duyệt';
+        const htmlContent = renderEmailLayout({
+            title: 'Yêu cầu Ban Tổ Chức đã được phê duyệt',
+            preheader: `Đơn vị ${organizationName} đã được cấp quyền Ban Tổ Chức trên VTicket.`,
+            contentHtml: `
+                <p style="margin:0 0 12px;font-size:14px;color:#334155;">Xin chào <strong>${escapeHtml(fullName)}</strong>,</p>
+                <p style="margin:0 0 16px;font-size:14px;line-height:1.7;color:#334155;">
+                    Yêu cầu đăng ký trở thành <strong>Ban Tổ Chức</strong> cho đơn vị <strong>${escapeHtml(organizationName)}</strong> đã được Quản trị viên VTicket phê duyệt.
+                </p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ECFDF5;border-left:4px solid #10B981;border-radius:6px;">
+                    <tr>
+                        <td style="padding:14px 16px;">
+                            <p style="margin:0;font-size:14px;font-weight:700;color:#065F46;">Tài khoản của bạn đã được nâng cấp quyền Ban Tổ Chức.</p>
+                            <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#047857;">Bạn có thể bắt đầu đăng tải sự kiện, quản lý vé và sơ đồ chỗ ngồi ngay bây giờ.</p>
+                        </td>
+                    </tr>
+                </table>
+                <p style="margin:0;font-size:14px;line-height:1.7;color:#334155;">Vui lòng đăng nhập lại vào VTicket để sử dụng bảng điều khiển dành cho Ban Tổ Chức.</p>
+            `,
+        });
 
         console.log(`[Email Service] Organizer Approval Email sent to ${toEmail}`);
 
@@ -205,21 +274,26 @@ class EmailService {
      */
     async sendOrganizerRejectedEmail(toEmail, organizationName, fullName = 'Quý khách', rejectReason = '') {
         const subject = '[VTicket] Thông báo về yêu cầu đăng ký Ban Tổ Chức';
-        const htmlContent = `
-      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eaeaea; border-radius: 8px;">
-        <h2 style="color: #EF4444; text-align: center;">VTicket - Thông Báo Xét Duyệt</h2>
-        <p>Xin chào <strong>${fullName}</strong>,</p>
-        <p>Cảm ơn bạn đã quan tâm và gửi yêu cầu đăng ký trở thành <strong>Ban Tổ Chức</strong> tại VTicket cho đơn vị <strong>${organizationName}</strong>.</p>
-        <p>Sau khi xem xét hồ sơ, chúng tôi rất tiếc phải thông báo rằng yêu cầu của bạn <strong>chưa được phê duyệt</strong> vào thời điểm này.</p>
-        <div style="background-color: #FEF2F2; border-left: 4px solid #EF4444; padding: 15px; margin: 20px 0; border-radius: 4px;">
-          <p style="margin: 0; color: #991B1B; font-weight: bold;">Lý do từ chối:</p>
-          <p style="margin: 8px 0 0 0; color: #B91C1C; font-size: 14px;">${rejectReason || 'Hồ sơ cung cấp chưa đủ thông tin hoặc chưa đáp ứng tiêu chuẩn của VTicket.'}</p>
-        </div>
-        <p style="color: #4B5563; font-size: 14px;">Bạn có thể cập nhật lại thông tin hồ sơ và gửi lại yêu cầu mới trên trang cá nhân của mình.</p>
-        <hr style="border: none; border-top: 1px solid #eaeaea; margin: 20px 0;" />
-        <p style="font-size: 12px; color: #9CA3AF; text-align: center;">Đội ngũ hỗ trợ đối tác VTicket</p>
-      </div>
-    `;
+        const htmlContent = renderEmailLayout({
+            title: 'Kết quả xét duyệt yêu cầu Ban Tổ Chức',
+            preheader: `Yêu cầu đăng ký Ban Tổ Chức cho đơn vị ${organizationName} chưa được phê duyệt.`,
+            contentHtml: `
+                <p style="margin:0 0 12px;font-size:14px;color:#334155;">Xin chào <strong>${escapeHtml(fullName)}</strong>,</p>
+                <p style="margin:0 0 16px;font-size:14px;line-height:1.7;color:#334155;">
+                    Cảm ơn bạn đã gửi yêu cầu đăng ký trở thành <strong>Ban Tổ Chức</strong> tại VTicket cho đơn vị <strong>${escapeHtml(organizationName)}</strong>.
+                    Sau khi xem xét hồ sơ, yêu cầu của bạn <strong>chưa được phê duyệt</strong> vào thời điểm này.
+                </p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#FEF2F2;border-left:4px solid #EF4444;border-radius:6px;">
+                    <tr>
+                        <td style="padding:14px 16px;">
+                            <p style="margin:0;font-size:13px;font-weight:700;color:#991B1B;">Lý do từ chối</p>
+                            <p style="margin:6px 0 0;font-size:13px;line-height:1.6;color:#B91C1C;">${escapeHtml(rejectReason || 'Hồ sơ cung cấp chưa đủ thông tin hoặc chưa đáp ứng tiêu chuẩn của VTicket.')}</p>
+                        </td>
+                    </tr>
+                </table>
+                <p style="margin:0;font-size:14px;line-height:1.7;color:#334155;">Bạn có thể cập nhật lại hồ sơ và gửi yêu cầu mới trên trang cá nhân của mình.</p>
+            `,
+        });
 
         console.log(`[Email Service] Organizer Rejection Email sent to ${toEmail}`);
 
