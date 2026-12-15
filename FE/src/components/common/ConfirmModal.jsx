@@ -34,6 +34,7 @@ function ConfirmModal({
     title = "Xác nhận",
     message,
     description,
+    children,
     variant = "info",
     confirmText = "Xác nhận",
     cancelText = "Hủy",
@@ -82,6 +83,8 @@ function ConfirmModal({
                                 {description}
                             </div>
                         )}
+
+                        {children}
                     </div>
                 </div>
 

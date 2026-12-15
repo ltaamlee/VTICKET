@@ -1,17 +1,14 @@
-
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
     User,
     LayoutDashboard,
-    Calendar,
     LogOut,
     ChevronDown,
     Shield,
     Ticket,
     Building2,
     Search,
-    Repeat2,
 } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -45,12 +42,6 @@ const MENU_ITEMS = {
             path: "/profile",
             icon: User,
             color: "text-blue-500",
-        },
-        {
-            label: "Vé của tôi",
-            path: "/my-tickets",
-            icon: Ticket,
-            color: "text-emerald-500",
         },
         {
             label: "Quản lý sự kiện",

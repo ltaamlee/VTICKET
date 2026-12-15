@@ -159,8 +159,6 @@ export default function CanvasArrangeToolbar({
     onFitSeats,
     onAlert,
 }) {
-    const hasMulti = selectedCount >= 2;
-
     // --------------------------------------------------------
     // HELPERS
     // --------------------------------------------------------

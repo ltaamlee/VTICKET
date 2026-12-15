@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -9,7 +9,8 @@ import {
     cancelOrganizerRequest,
     uploadVerificationDocument,
 } from "../services/organizerService";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useAlert } from "../../../contexts/AlertContext";
+import { Alert } from "../../../components/common/Arlet";
 
 import OrganizerHeroBanner from "../register/OrganizerHeroBanner";
 import OrganizerStatusCards from "../register/OrganizerStatusCards";
@@ -24,7 +25,7 @@ function OrganizerRegisterPage() {
     const [, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
+    const { showAlert } = useAlert();
 
     // Existing request data
     const [existingStatus, setExistingStatus] = useState(null);
@@ -54,11 +55,7 @@ function OrganizerRegisterPage() {
     // Terms agreement
     const [agreedTerms, setAgreedTerms] = useState(false);
 
-    useEffect(() => {
-        fetchMyRequest();
-    }, []);
-
-    const fetchMyRequest = async () => {
+    const fetchMyRequest = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -86,7 +83,11 @@ function OrganizerRegisterPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [authUser]);
+
+    useEffect(() => {
+        fetchMyRequest();
+    }, [fetchMyRequest]);
 
     // Upload image handler
     const handleUploadFile = async (e, type) => {
@@ -128,7 +129,6 @@ function OrganizerRegisterPage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
         setError("");
-        setSuccess("");
 
         if (!organizationName.trim() || organizationName.trim().length < 2) {
             setError("Tên tổ chức / Đơn vị tổ chức phải có tối thiểu 2 ký tự");
@@ -180,10 +180,10 @@ function OrganizerRegisterPage() {
 
             if (isEditing && existingStatus?.latestRequest?.id) {
                 await updateOrganizerRequest(existingStatus.latestRequest.id, payload);
-                setSuccess("Cập nhật đơn đăng ký Ban Tổ Chức thành công!");
+                showAlert("success", "Cập nhật đơn đăng ký Ban Tổ Chức thành công!");
             } else {
                 await registerOrganizer(payload);
-                setSuccess("Gửi đơn đăng ký Ban Tổ Chức thành công! Ban quản trị sẽ sớm xét duyệt.");
+                showAlert("success", "Gửi đơn đăng ký Ban Tổ Chức thành công! Ban quản trị sẽ sớm xét duyệt.");
             }
 
             setIsEditing(false);
@@ -204,7 +204,7 @@ function OrganizerRegisterPage() {
         try {
             setLoading(true);
             await cancelOrganizerRequest(existingStatus.latestRequest.id);
-            setSuccess("Đã hủy đơn đăng ký thành công");
+            showAlert("success", "Đã hủy đơn đăng ký thành công");
             await fetchMyRequest();
         } catch (err) {
             setError(err.message || "Hủy đơn đăng ký thất bại");
@@ -228,10 +228,9 @@ function OrganizerRegisterPage() {
                 <div className="relative z-10 mx-auto max-w-4xl px-4 sm:px-6 mt-8 sm:mt-10">
                     {/* Thông báo Error */}
                     {error && (
-                        <div className="mb-6 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700 shadow-sm animate-in fade-in">
-                            <AlertCircle className="h-5 w-5 shrink-0 text-red-500" />
-                            <span>{error}</span>
-                        </div>
+                        <Alert variant="error" className="mb-6">
+                            {error}
+                        </Alert>
                     )}
 
                     {/* 3. CÁC CARD TRẠNG THÁI (ĐÃ DUYỆT / CHỜ DUYỆT / TỪ CHỐI) */}

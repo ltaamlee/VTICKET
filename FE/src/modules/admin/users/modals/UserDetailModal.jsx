@@ -1,6 +1,7 @@
 import { User, Mail, Shield, CheckCircle, Clock } from "lucide-react";
 
 import DetailPanel from "../../../../components/common/form/DetailPanel";
+import Badge from "../../../../components/common/badge/Badge";
 import { getRoleBadge, getStatusBadge } from "../../../../utils/badgeHelpers";
 
 function UserDetailModal({ user, onClose }) {
@@ -61,13 +62,9 @@ function UserDetailModal({ user, onClose }) {
                             <span>Vai trò</span>
                         </div>
                         <div className="mt-1">
-                            <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${getRoleBadge(
-                                    roleName
-                                )}`}
-                            >
-                                {roleName}
-                            </span>
+                            <Badge tone={getRoleBadge(roleName).tone}>
+                                {getRoleBadge(roleName).label}
+                            </Badge>
                         </div>
                     </div>
 
@@ -77,13 +74,9 @@ function UserDetailModal({ user, onClose }) {
                             <span>Trạng thái</span>
                         </div>
                         <div className="mt-1">
-                            <span
-                                className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-medium ${getStatusBadge(
-                                    user.status
-                                )}`}
-                            >
-                                {user.status || "Chưa xác định"}
-                            </span>
+                            <Badge tone={getStatusBadge(user.status).tone}>
+                                {getStatusBadge(user.status).label}
+                            </Badge>
                         </div>
                     </div>
 

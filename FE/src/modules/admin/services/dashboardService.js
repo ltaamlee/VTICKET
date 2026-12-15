@@ -12,3 +12,8 @@ export function getDashboardData({ page = 1, pageSize = 10, startDate, endDate }
         method: "GET",
     });
 }
+
+// Số lượng hồ sơ đang chờ xử lý (badge sidebar)
+export function getPendingCounts() {
+    return apiRequest("/admin/pending-counts", { method: "GET" });
+}

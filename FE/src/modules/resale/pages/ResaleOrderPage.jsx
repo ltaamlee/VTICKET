@@ -11,6 +11,7 @@ import {
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
+import { Alert } from "../../../components/common/Arlet";
 import {
     cancelResalePurchaseOrder,
     checkoutResalePurchaseOrder,
@@ -69,32 +70,44 @@ export default function ResaleOrderPage() {
     // Tải đơn hàng
     useEffect(() => {
         let cancelled = false;
+        let timeout;
 
-        async function fetchOrder() {
+        async function fetchOrder(options = {}) {
             try {
-                setLoading(true);
+                if (!options.silent) setLoading(true);
                 setError("");
 
-                const response = await getResalePurchaseOrder(orderId);
+                const response = await getResalePurchaseOrder(orderId, {
+                    sync: Boolean(options.sync),
+                });
                 if (!cancelled) {
                     setOrder(response.data);
                     // Sau khi quay lại từ cổng thanh toán: hiển thị mã vé + QR mới
                     // ngay trên trang này.
                     setPaidTicket(response.data?.resale?.ticket ?? null);
+
+                    // Đơn vẫn chờ thanh toán -> poll lại, vì IPN của SePay
+                    // có thể đến trễ, không cần chờ tối đển thấng báo.
+                    if (response.data?.status === "PENDING_PAYMENT") {
+                        timeout = setTimeout(() => fetchOrder({ silent: true }), 5000);
+                    }
                 }
             } catch (err) {
                 if (!cancelled) {
                     setError(err.message || "Không thể tải thông tin đơn hàng");
+                    timeout = setTimeout(() => fetchOrder({ silent: true }), 10000);
                 }
             } finally {
                 if (!cancelled) setLoading(false);
             }
         }
 
-        fetchOrder();
+        // Lần đầu tiên đồi soát với SePay nếu vừa quay lại từ cổng thanh toán.
+        fetchOrder({ sync: isReturnFromGateway });
 
         return () => {
             cancelled = true;
+            if (timeout) clearTimeout(timeout);
         };
     }, [orderId, isReturnFromGateway]);
 
@@ -183,6 +196,11 @@ export default function ResaleOrderPage() {
     const event = ticket.event || {};
     const ticketType = ticket.ticketType || {};
     const isPaid = order.status === "PAID";
+    const isRefundPending = order.status === "REFUND_PENDING";
+    const isRefunded = order.status === "REFUNDED";
+    const isCancelled = order.status === "CANCELLED";
+    const isExpired = order.status === "EXPIRED";
+    const isPending = order.status === "PENDING_PAYMENT";
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-50">
@@ -207,9 +225,11 @@ export default function ResaleOrderPage() {
                             isPaid
                                 ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                                 : isRefundPending
-                                ? "border-blue-200 bg-blue-50 text-blue-700"
+                                ? "border-amber-200 bg-amber-50 text-amber-700"
                                 : isRefunded
                                 ? "border-gray-200 bg-gray-50 text-gray-700"
+                                : isCancelled || isExpired
+                                ? "border-rose-200 bg-rose-50 text-rose-700"
                                 : "border-amber-200 bg-amber-50 text-amber-700"
                         }`}
                     >
@@ -219,32 +239,38 @@ export default function ResaleOrderPage() {
                             ? "Đang chờ hoàn tiền"
                             : isRefunded
                             ? "Đã hoàn tiền"
+                            : isCancelled
+                            ? "Đã hủy"
+                            : isExpired
+                            ? "Đã hết hạn"
                             : "Chờ thanh toán"}
                     </span>
                 </div>
 
                 {(isRefundPending || isRefunded) && (
-                    <div
-                        role="alert"
-                        className="mb-5 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800"
-                    >
+                    <Alert variant="warning" className="mb-5">
                         {isRefunded
                             ? "Đơn hàng đã được hoàn tiền. Vé không còn khả dụng để chuyển, số tiền sẽ được trả lại bạn."
                             : "Vé không còn khả dụng để chuyển (có thể đã có người khác mua hoặc đã check-in). Số tiền đã được ghi nhận và sẽ được hoàn lại bạn."}
-                    </div>
+                    </Alert>
+                )}
+
+                {(isCancelled || isExpired) && (
+                    <Alert variant="error" className="mb-5">
+                        {isExpired
+                            ? "Đơn hàng đã hết thời gian thanh toán. Vé đã được trả lại cho người bán."
+                            : "Đơn hàng đã được hủy. Vé đã được trả lại cho người bán."}
+                    </Alert>
                 )}
 
                 {error && (
-                    <div
-                        role="alert"
-                        className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
-                    >
+                    <Alert variant="error" className="mb-5">
                         {error}
-                    </div>
+                    </Alert>
                 )}
 
                 {/* Đồng hồ giữ vé */}
-                {!isPaid && remainingSeconds !== null && (
+                {isPending && remainingSeconds !== null && (
                     <div
                         className={`mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
                             remainingSeconds < 120
@@ -261,7 +287,7 @@ export default function ResaleOrderPage() {
                 )}
 
                 {/* Vé vừa mua: mã vé + QR mới */}
-                {paidTicket && (
+                {isPaid && paidTicket && (
                     <div className="mb-6 overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-sm">
                         <div className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/70 px-4 py-2.5 text-xs font-semibold text-emerald-800">
                             <Ticket className="h-4 w-4" />
@@ -418,7 +444,7 @@ export default function ResaleOrderPage() {
                                 </div>
                             </dl>
 
-                            {!isPaid && (
+                            {isPending && (
                                 <div className="space-y-3 pt-2">
                                     <button
                                         type="button"

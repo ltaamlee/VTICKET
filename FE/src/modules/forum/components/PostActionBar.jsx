@@ -1,6 +1,5 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Heart, MessageCircle, Repeat, Send, Check } from "lucide-react";
+import { Heart, MessageCircle, Send } from "lucide-react";
 import { formatSocialCount } from "../utils/forumHelpers";
 
 function PostActionBar({
@@ -8,21 +7,17 @@ function PostActionBar({
     shareUrl,
     reactions,
     commentCount = 0,
-    repostCount = 0,
     disabled = false,
     size = "md",
     onReact,
     onCommentClick,
 }) {
-    const [copied, setCopied] = useState(false);
-
     // Kiểm tra xem người dùng đã thả tim chưa
     const isLiked = Boolean(reactions?.myReaction);
     const likeCount = reactions?.total ?? 0;
 
     const formattedLikes = formatSocialCount(likeCount);
     const formattedComments = formatSocialCount(commentCount);
-    const formattedReposts = formatSocialCount(repostCount);
 
     const targetUrl = shareUrl || `${window.location.origin}/forum/${postId}`;
 
@@ -33,8 +28,6 @@ function PostActionBar({
         if (navigator.clipboard) {
             try {
                 await navigator.clipboard.writeText(targetUrl);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2200);
                 return;
             } catch {
                 // fallback below
@@ -48,8 +41,6 @@ function PostActionBar({
         input.select();
         document.execCommand("copy");
         document.body.removeChild(input);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2200);
     };
 
     const isSmall = size === "sm";

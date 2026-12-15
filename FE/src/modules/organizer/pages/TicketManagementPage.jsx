@@ -5,12 +5,14 @@ import {
     Search,
     Ticket,
     X,
-    Check,
 } from "lucide-react";
 
 import IconButton from "../../../components/common/button/IconButton";
 import Pagination from "../../../components/common/Pagination";
-import StatCard from "../../../components/common/stats/StatCard";
+import { TableStateRow } from "../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
+import DonutStatCard from "../../../components/common/stats/DonutStatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEvents } from "../services/eventService";
 import {
     getEventTickets,
@@ -79,7 +81,7 @@ function TicketManagementPage() {
     const [selectedTicketId, setSelectedTicketId] = useState("");
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
-    const [refreshKey, setRefreshKey] = useState(0);
+    const [refreshKey] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -304,40 +306,40 @@ function TicketManagementPage() {
 
             {eventId && (
                 <>
-                    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <StatCard
+                    <StatsGrid columns={4}>
+                        <DonutStatCard
                             label="Tổng sức chứa"
                             value={stats?.total ?? 0}
-                            icon={Ticket}
-                            bg="bg-white"
-                            iconBg="bg-navy-600"
+                            detail={`Đã bán ${(stats?.sold ?? 0).toLocaleString("vi-VN")}`}
+                            percent={stats?.total ? Math.round(((stats?.sold ?? 0) / stats.total) * 100) : 0}
+                            color="#2563eb"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Còn có thể bán"
                             value={stats?.available ?? 0}
-                            icon={Ticket}
-                            bg="bg-white"
-                            iconBg="bg-blue-600"
+                            detail={`Giữ chỗ ${(stats?.reserved ?? 0).toLocaleString("vi-VN")}`}
+                            percent={stats?.total ? Math.round(((stats?.available ?? 0) / stats.total) * 100) : 0}
+                            color="#0ea5e9"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Đã bán"
                             value={stats?.sold ?? 0}
-                            icon={Check}
-                            bg="bg-white"
-                            iconBg="bg-emerald-600"
+                            detail={`Trên tổng ${(stats?.total ?? 0).toLocaleString("vi-VN")} vé`}
+                            percent={stats?.total ? Math.round(((stats?.sold ?? 0) / stats.total) * 100) : 0}
+                            color="#059669"
                             loading={loading}
                         />
-                        <StatCard
+                        <DonutStatCard
                             label="Đã check-in"
                             value={stats?.checkedIn ?? 0}
-                            icon={Check}
-                            bg="bg-indigo-50"
-                            iconBg="bg-indigo-500"
+                            detail={`Trên ${(stats?.sold ?? 0).toLocaleString("vi-VN")} vé đã bán`}
+                            percent={stats?.sold ? Math.round(((stats?.checkedIn ?? 0) / stats.sold) * 100) : 0}
+                            color="#6366f1"
                             loading={loading}
                         />
-                    </section>
+                    </StatsGrid>
 
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -408,17 +410,72 @@ function TicketManagementPage() {
                             </div>
                         )}
 
-                        <div className="overflow-x-auto">
-                            <table className="w-full min-w-[760px] text-left text-sm">
-                                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                        <DataCardList
+                            items={tickets}
+                            loading={loading}
+                            loadingTitle="Đang tải vé..."
+                            emptyTitle="Không tìm thấy vé"
+                            emptyDescription="Thử thay đổi từ khóa hoặc bộ lọc."
+                            className="p-4 pt-0"
+                            renderItem={(ticket, index) => (
+                                <DataCard
+                                    key={ticket.id}
+                                    index={(page - 1) * TICKET_PAGE_SIZE + index + 1}
+                                    title={
+                                        <button
+                                            type="button"
+                                            onClick={() => openTicketDetails(ticket.id)}
+                                            className="max-w-full truncate font-semibold text-indigo-700 hover:underline"
+                                            title={ticket.ticketCode}
+                                        >
+                                            {ticket.ticketCode}
+                                        </button>
+                                    }
+                                    subtitle={getTicketOwner(ticket)}
+                                    badges={
+                                        <span
+                                            className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.status] || "bg-slate-100 text-slate-600"}`}
+                                        >
+                                            {statusLabels[ticket.status] || ticket.status}
+                                        </span>
+                                    }
+                                    fields={[
+                                        {
+                                            key: "type",
+                                            label: "Loại vé",
+                                            value: ticket.ticketType?.name || "—",
+                                        },
+                                        {
+                                            key: "seat",
+                                            label: "Chỗ ngồi",
+                                            value: ticket.seat
+                                                ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
+                                                : "Không chọn ghế",
+                                        },
+                                    ]}
+                                    actions={
+                                        <IconButton
+                                            icon="view"
+                                            variant="view"
+                                            title="Xem chi tiết"
+                                            onClick={() => openTicketDetails(ticket.id)}
+                                        />
+                                    }
+                                />
+                            )}
+                        />
+
+                        <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                            <table className="data-table w-full min-w-[760px] table-fixed text-left text-sm">
+                                <thead className="text-xs">
                                     <tr>
-                                        <th className="px-5 py-3 font-semibold">STT</th>
-                                        <th className="px-5 py-3 font-semibold">Mã vé</th>
-                                        <th className="px-5 py-3 font-semibold">Khách hàng</th>
-                                        <th className="px-5 py-3 font-semibold">Loại vé</th>
-                                        <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                                        <th className="px-5 py-3 font-semibold">Chỗ ngồi</th>
-                                        <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
+                                        <th className="w-[6%] px-3 py-3 font-semibold sm:px-4">STT</th>
+                                        <th className="w-[16%] px-3 py-3 font-semibold sm:px-4">Mã vé</th>
+                                        <th className="w-[24%] px-3 py-3 font-semibold sm:px-4">Khách hàng</th>
+                                        <th className="hidden w-[14%] px-3 py-3 font-semibold md:table-cell md:px-4">Loại vé</th>
+                                        <th className="w-[14%] px-3 py-3 font-semibold sm:px-4">Trạng thái</th>
+                                        <th className="hidden w-[16%] px-3 py-3 font-semibold lg:table-cell lg:px-4">Chỗ ngồi</th>
+                                        <th className="w-[10%] px-3 py-3 text-right font-semibold sm:px-4">Thao tác</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -438,46 +495,46 @@ function TicketManagementPage() {
                                                 key={ticket.id}
                                                 className="transition hover:bg-slate-50"
                                             >
-                                                <td className="px-5 py-4 text-slate-500">
+                                                <td className="px-3 py-4 text-slate-500 sm:px-4">
                                                     {(page - 1) *
                                                         TICKET_PAGE_SIZE +
                                                         index +
                                                         1}
                                                 </td>
-                                                <td className="px-5 py-4">
+                                                <td className="truncate px-3 py-4 sm:px-4">
                                                     <button
                                                         type="button"
                                                         onClick={() =>
                                                             openTicketDetails(ticket.id)
                                                         }
-                                                        className="font-semibold text-indigo-700 hover:underline"
+                                                        className="max-w-full truncate font-semibold text-indigo-700 hover:underline"
+                                                        title={ticket.ticketCode}
                                                     >
                                                         {ticket.ticketCode}
                                                     </button>
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-700">
+                                                <td className="truncate px-3 py-4 text-slate-700 sm:px-4" title={getTicketOwner(ticket)}>
                                                     {getTicketOwner(ticket)}
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-700">
+                                                <td className="hidden truncate px-3 py-4 text-slate-700 md:table-cell md:px-4">
                                                     {ticket.ticketType?.name || "—"}
                                                 </td>
-                                                <td className="px-5 py-4">
+                                                <td className="px-3 py-4 sm:px-4">
                                                     <span
-                                                        className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                            statusStyles[ticket.status] ||
+                                                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.status] ||
                                                             "bg-slate-100 text-slate-600"
-                                                        }`}
+                                                            }`}
                                                     >
                                                         {statusLabels[ticket.status] ||
                                                             ticket.status}
                                                     </span>
                                                 </td>
-                                                <td className="px-5 py-4 text-slate-600">
+                                                <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
                                                     {ticket.seat
                                                         ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
                                                         : "Không chọn ghế"}
                                                 </td>
-                                                <td className="px-5 py-4 text-right">
+                                                <td className="px-3 py-4 text-right sm:px-4">
                                                     <div className="flex justify-end">
                                                         <IconButton
                                                             icon="view"
@@ -492,20 +549,12 @@ function TicketManagementPage() {
                                             </tr>
                                         ))
                                     ) : (
-                                        <tr>
-                                            <td
-                                                colSpan={7}
-                                                className="px-5 py-14 text-center"
-                                            >
-                                                <Ticket className="mx-auto h-8 w-8 text-slate-300" />
-                                                <p className="mt-2 text-sm font-medium text-slate-700">
-                                                    Không tìm thấy vé
-                                                </p>
-                                                <p className="mt-1 text-xs text-slate-500">
-                                                    Thử thay đổi từ khóa hoặc bộ lọc.
-                                                </p>
-                                            </td>
-                                        </tr>
+                                        <TableStateRow
+                                            colSpan={7}
+                                            state="empty"
+                                            title="Không tìm thấy vé"
+                                            description="Thử thay đổi từ khóa hoặc bộ lọc."
+                                        />
                                     )}
                                 </tbody>
                             </table>
@@ -540,7 +589,7 @@ function TicketManagementPage() {
                         type="button"
                         aria-label="Đóng chi tiết vé"
                         onClick={() => setSelectedTicketId("")}
-                        className="ticket-detail-backdrop fixed inset-0 z-40 bg-slate-950/30"
+                        className="ticket-detail-backdrop fixed inset-0 z-50 bg-slate-950/30"
                     />
                     <aside
                         aria-label="Chi tiết vé"

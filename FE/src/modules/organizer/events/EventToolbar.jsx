@@ -1,49 +1,54 @@
-import Button from "../../../components/common/button/Button";
+import Toolbar from "../../../components/common/toolbar/Toolbar";
 import SearchInput from "../../../components/common/toolbar/SearchInput";
+import SelectFilter from "../../../components/common/toolbar/SelectFilter";
+
+const STATUS_OPTIONS = [
+    { value: "DRAFT", label: "Bản nháp" },
+    { value: "PENDING", label: "Chờ duyệt" },
+    { value: "APPROVED", label: "Đã duyệt" },
+    { value: "REJECTED", label: "Bị từ chối" },
+    { value: "SUSPENDED", label: "Đang bị khóa" },
+    { value: "CANCELLED", label: "Đã hủy" },
+    { value: "COMPLETED", label: "Đã kết thúc" },
+];
 
 function EventToolbar({
     keyword,
     setKeyword,
     status,
     setStatus,
+    categoryId,
+    setCategoryId,
+    categories = [],
     onReset,
 }) {
+    const categoryOptions = categories.map((category) => ({
+        value: category.id,
+        label: category.name,
+    }));
+
     return (
-        <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-1 flex-col gap-3 sm:flex-row">
-                {/* Tìm kiếm sự kiện */}
-                <SearchInput
-                    value={keyword}
-                    onChange={setKeyword}
-                    placeholder="Tìm theo tên sự kiện..."
-                />
+        <Toolbar onReset={onReset}>
+            <SearchInput
+                value={keyword}
+                onChange={setKeyword}
+                placeholder="Tìm theo tên sự kiện, địa điểm..."
+            />
 
-                {/* Lọc trạng thái */}
-                <select
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm text-gray-700 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 sm:w-52"
-                >
-                    <option value="">Tất cả trạng thái</option>
-                    <option value="DRAFT">Bản nháp</option>
-                    <option value="PENDING">Chờ duyệt</option>
-                    <option value="APPROVED">Đã duyệt</option>
-                    <option value="REJECTED">Bị từ chối</option>
-                    <option value="SUSPENDED">Đang bị khóa</option>
-                    <option value="CANCELLED">Đã hủy</option>
-                    <option value="COMPLETED">Đã kết thúc</option>
-                </select>
-            </div>
+            <SelectFilter
+                value={status}
+                onChange={setStatus}
+                options={STATUS_OPTIONS}
+                placeholder="Tất cả trạng thái"
+            />
 
-            {/* Đặt lại bộ lọc */}
-            <Button
-                type="button"
-                variant="secondary"
-                onClick={onReset}
-            >
-                Đặt lại
-            </Button>
-        </div>
+            <SelectFilter
+                value={categoryId}
+                onChange={setCategoryId}
+                options={categoryOptions}
+                placeholder="Tất cả danh mục"
+            />
+        </Toolbar>
     );
 }
 

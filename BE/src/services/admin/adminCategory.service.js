@@ -33,13 +33,14 @@ class AdminCategoryService {
             id: category.id,
             name: category.name,
             slug: category.slug,
+            thumbnailUrl: category.thumbnailUrl || null,
             eventCount: category._count.events,
             createdAt: category.createdAt,
             updatedAt: category.updatedAt,
         };
     }
 
-    async createCategory({ name, slug }) {
+    async createCategory({ name, slug, thumbnailUrl }) {
         if (typeof name !== "string" || !name.trim()) {
             const error = new Error("Tên danh mục không được để trống");
             error.statusCode = 400;
@@ -78,6 +79,10 @@ class AdminCategoryService {
             data: {
                 name: categoryName,
                 slug: categorySlug,
+                thumbnailUrl:
+                    typeof thumbnailUrl === "string" && thumbnailUrl.trim()
+                        ? thumbnailUrl.trim()
+                        : null,
             },
         });
 
@@ -85,12 +90,13 @@ class AdminCategoryService {
             id: category.id,
             name: category.name,
             slug: category.slug,
+            thumbnailUrl: category.thumbnailUrl || null,
             createdAt: category.createdAt,
             updatedAt: category.updatedAt,
         };
     }
 
-    async updateCategory({ categoryId, name, slug }) {
+    async updateCategory({ categoryId, name, slug, thumbnailUrl }) {
         const existingCategory = await prisma.category.findUnique({
             where: {
                 id: categoryId,
@@ -144,6 +150,13 @@ class AdminCategoryService {
 
         data.slug = categorySlug;
 
+        if (thumbnailUrl !== undefined) {
+            data.thumbnailUrl =
+                typeof thumbnailUrl === "string" && thumbnailUrl.trim()
+                    ? thumbnailUrl.trim()
+                    : null;
+        }
+
         const category = await prisma.category.update({
             where: {
                 id: categoryId,
@@ -155,6 +168,7 @@ class AdminCategoryService {
             id: category.id,
             name: category.name,
             slug: category.slug,
+            thumbnailUrl: category.thumbnailUrl || null,
             createdAt: category.createdAt,
             updatedAt: category.updatedAt,
         };
