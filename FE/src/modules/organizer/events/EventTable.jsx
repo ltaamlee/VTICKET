@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Armchair } from "lucide-react";
 
 import IconButton from "../../../components/common/button/IconButton";
 import { Badge } from "../../../components/common/badge/Badge";
+import { TableStateRow } from "../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 
 import EventDetailModal from "./modals/EventDetailModal";
@@ -95,8 +96,82 @@ function EventTable({
 
     return (
         <>
-            <div className="w-full min-w-0 overflow-hidden">
-                <table className="data-table w-full table-fixed text-left text-sm text-gray-600">
+            <DataCardList
+                items={events}
+                loading={loading}
+                loadingTitle="Đang tải danh sách sự kiện..."
+                emptyTitle="Chưa có sự kiện"
+                emptyDescription="Không tìm thấy sự kiện phù hợp."
+                renderItem={(event, index) => {
+                    const status = getStatus(event.status);
+
+                    return (
+                        <DataCard
+                            key={event.id}
+                            index={(currentPage - 1) * pageSize + index + 1}
+                            title={event.name || "Chưa cập nhật"}
+                            subtitle={event.location || "Chưa cập nhật địa điểm"}
+                            badges={
+                                <Badge tone={status.tone} size="md">
+                                    {status.label}
+                                </Badge>
+                            }
+                            fields={[
+                                {
+                                    key: "category",
+                                    label: "Danh mục",
+                                    value:
+                                        event.category?.name ||
+                                        event.categoryName ||
+                                        "Chưa phân loại",
+                                },
+                                {
+                                    key: "time",
+                                    label: "Thời gian",
+                                    value: formatDate(event.startAt),
+                                },
+                                {
+                                    key: "seatMap",
+                                    label: "Sơ đồ ghế",
+                                    value: event.seatMap?.name || "Chưa gắn sơ đồ",
+                                },
+                                {
+                                    key: "sessions",
+                                    label: "Suất diễn",
+                                    value: event._count?.sessions
+                                        ? `${event._count.sessions} suất`
+                                        : "Chưa có",
+                                },
+                            ]}
+                            actions={
+                                <>
+                                    <IconButton
+                                        icon="view"
+                                        variant="view"
+                                        title="Xem chi tiết"
+                                        onClick={() => handleView(event)}
+                                    />
+                                    <IconButton
+                                        icon="edit"
+                                        variant="edit"
+                                        title="Chỉnh sửa"
+                                        onClick={() => handleEdit(event)}
+                                    />
+                                    <IconButton
+                                        icon="delete"
+                                        variant="delete"
+                                        title="Xóa sự kiện"
+                                        onClick={() => handleDelete(event)}
+                                    />
+                                </>
+                            }
+                        />
+                    );
+                }}
+            />
+
+            <div className="table-shell hidden md:block">
+                <table className="data-table w-full min-w-[820px] table-fixed text-left text-sm text-gray-600">
                     <thead className="text-xs">
                         <tr>
                             <th className="w-12 px-3 py-4 sm:px-4">STT</th>
@@ -113,39 +188,24 @@ function EventTable({
                             <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">
                                 Sơ đồ ghế
                             </th>
-                            <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
-                            <th className="hidden w-20 px-3 py-4 sm:table-cell sm:px-4">Suất diễn</th>
-                            <th className="w-36 px-2 py-4 text-center">
-                                Thao tác
-                            </th>
+                                        <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                                        <th className="hidden w-20 px-3 py-4 sm:table-cell sm:px-4">Suất diễn</th>
+                                        <th className="w-36 px-2 py-4 text-center">
+                                            Thao tác
+                                        </th>
                         </tr>
                     </thead>
 
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
-                            <tr>
-                                <td
-                                    colSpan={8}
-                                    className="px-5 py-12 text-center"
-                                >
-                                    Đang tải danh sách sự kiện...
-                                </td>
-                            </tr>
+                            <TableStateRow colSpan={9} state="loading" title="Đang tải danh sách sự kiện..." />
                         ) : events.length === 0 ? (
-                            <tr>
-                                <td
-                                    colSpan={8}
-                                    className="px-5 py-12 text-center"
-                                >
-                                    <p className="mb-2 font-medium text-gray-600">
-                                        Chưa có sự kiện
-                                    </p>
-
-                                    <p className="text-gray-400">
-                                        Không tìm thấy sự kiện phù hợp.
-                                    </p>
-                                </td>
-                            </tr>
+                            <TableStateRow
+                                colSpan={9}
+                                state="empty"
+                                title="Chưa có sự kiện"
+                                description="Không tìm thấy sự kiện phù hợp."
+                            />
                         ) : (
                             events.map((event, index) => {
                                 const status = getStatus(event.status);

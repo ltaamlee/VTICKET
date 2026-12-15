@@ -17,6 +17,8 @@ import {
 } from "recharts";
 
 import { StatusBadge } from "../../../components/common/badge/Badge";
+import { TableStateContent } from "../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 import StatCard from "../../../components/common/stats/StatCard";
 import Pagination from "../../../components/common/Pagination";
@@ -255,8 +257,48 @@ function AdminDashboardPage() {
                         Các sự kiện mới được tạo trên hệ thống.
                     </p>
                 </div>
-                <div className="w-full min-w-0 overflow-hidden">
-                    <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+                <DataCardList
+                    items={recentEvents}
+                    emptyTitle="Chưa có sự kiện"
+                    emptyDescription="Các sự kiện mới tạo sẽ xuất hiện tại đây."
+                    className="p-4"
+                    renderItem={(event, index) => (
+                        <DataCard
+                            key={event.id}
+                            index={(page - 1) * PAGE_SIZE + index + 1}
+                            title={event.name}
+                            subtitle={
+                                event.organizer?.profile?.fullName ||
+                                event.organizer?.email ||
+                                "—"
+                            }
+                            badges={
+                                <StatusBadge
+                                    status={event.status}
+                                    meta={EVENT_STATUS_META}
+                                    size="md"
+                                />
+                            }
+                            fields={[
+                                {
+                                    key: "startAt",
+                                    label: "Ngày diễn ra",
+                                    value: event.startAt
+                                        ? new Date(event.startAt).toLocaleDateString("vi-VN")
+                                        : "—",
+                                },
+                                {
+                                    key: "tickets",
+                                    label: "Vé",
+                                    value: event._count?.tickets ?? 0,
+                                },
+                            ]}
+                        />
+                    )}
+                />
+
+                <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                    <table className="admin-table w-full min-w-[620px] table-fixed text-left text-sm text-gray-900">
                         <thead className="text-xs">
                             <tr>
                                 <th className="w-12 px-3 py-3 sm:px-4">STT</th>
@@ -274,7 +316,7 @@ function AdminDashboardPage() {
                                         <td className="px-3 py-4 text-slate-500 sm:px-4">
                                             {(page - 1) * PAGE_SIZE + index + 1}
                                         </td>
-                                        <td className="truncate px-3 py-4 font-medium text-slate-800 sm:px-4">
+                                        <td className="truncate px-3 py-4 font-medium text-slate-800 sm:px-4" title={event.name}>
                                             {event.name}
                                         </td>
                                         <td className="hidden truncate px-3 py-4 text-slate-600 md:table-cell md:px-4">
@@ -307,7 +349,11 @@ function AdminDashboardPage() {
                                         colSpan={6}
                                         className="px-5 py-12 text-center text-slate-500"
                                     >
-                                        Chưa có sự kiện.
+                                        <TableStateContent
+                                            state="empty"
+                                            title="Chưa có sự kiện"
+                                            description="Các sự kiện mới tạo sẽ xuất hiện tại đây."
+                                        />
                                     </td>
                                 </tr>
                             )}

@@ -1,12 +1,12 @@
 import {
-  FileText,
   Mail,
   Phone,
   MapPin,
-  Loader2,
 } from "lucide-react";
 
 import IconButton from "../../../../components/common/button/IconButton";
+import { TableStateRow } from "../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import { StatusBadge } from "../../../../components/common/badge/Badge";
 import { ORGANIZER_REQUEST_STATUS_META } from "../constants/organizerRequestStatus";
 
@@ -20,8 +20,102 @@ export default function OrganizerRequestTable({
   onOpenReject,
 }) {
     return (
-        <div className="w-full min-w-0 overflow-hidden">
-            <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+        <>
+            <DataCardList
+                items={requests || []}
+                loading={loading}
+                loadingTitle="Đang tải dữ liệu đơn đăng ký..."
+                emptyTitle="Không có đơn đăng ký nào"
+                emptyDescription="Không tìm thấy yêu cầu phù hợp với bộ lọc hiện tại"
+                renderItem={(item, index) => (
+                    <DataCard
+                        key={item.id}
+                        index={(currentPage - 1) * pageSize + index + 1}
+                        title={item.organizationName || "Chưa cập nhật"}
+                        subtitle={
+                            <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                <span className="truncate">{item.address || "Chưa có địa chỉ"}</span>
+                            </span>
+                        }
+                        badges={
+                            <>
+                                <StatusBadge
+                                    status={item.status}
+                                    meta={ORGANIZER_REQUEST_STATUS_META}
+                                    size="md"
+                                />
+                                {item.organizerType === "BUSINESS" ? (
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-purple-50 px-2 py-1 text-xs font-semibold text-purple-700 ring-1 ring-purple-600/20">
+                                        Doanh nghiệp
+                                    </span>
+                                ) : (
+                                    <span className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-2 py-1 text-xs font-semibold text-blue-700 ring-1 ring-blue-600/20">
+                                        Cá nhân
+                                    </span>
+                                )}
+                            </>
+                        }
+                        fields={[
+                            {
+                                key: "applicant",
+                                label: "Người nộp",
+                                value:
+                                    item.user?.fullName ||
+                                    item.applicant?.fullName ||
+                                    item.user?.email ||
+                                    item.contactEmail ||
+                                    "Người dùng",
+                            },
+                            { key: "phone", label: "SĐT", value: item.contactPhone || "—" },
+                            {
+                                key: "createdAt",
+                                label: "Ngày nộp",
+                                value: item.createdAt
+                                    ? new Date(item.createdAt).toLocaleString("vi-VN")
+                                    : "—",
+                            },
+                        ]}
+                        footer={
+                            item.contactEmail && (
+                                <span className="inline-flex max-w-full items-center gap-1">
+                                    <Mail className="h-3 w-3 shrink-0" />
+                                    <span className="truncate">{item.contactEmail}</span>
+                                </span>
+                            )
+                        }
+                        actions={
+                            <>
+                                <IconButton
+                                    icon="view"
+                                    variant="view"
+                                    title="Xem chi tiết hồ sơ"
+                                    onClick={() => onViewDetail(item.id)}
+                                />
+                                {item.status === "PENDING" && (
+                                    <>
+                                        <IconButton
+                                            icon="approve"
+                                            variant="approve"
+                                            title="Phê duyệt đơn này"
+                                            onClick={() => onOpenApprove(item)}
+                                        />
+                                        <IconButton
+                                            icon="reject"
+                                            variant="reject"
+                                            title="Từ chối đơn này"
+                                            onClick={() => onOpenReject(item)}
+                                        />
+                                    </>
+                                )}
+                            </>
+                        }
+                    />
+                )}
+            />
+
+            <div className="table-shell hidden md:block">
+            <table className="admin-table w-full min-w-[760px] table-fixed text-left text-sm text-gray-900">
                 <thead className="text-xs">
                     <tr>
                         <th className="w-12 px-3 py-4 sm:px-4">STT</th>
@@ -36,24 +130,14 @@ export default function OrganizerRequestTable({
 
                 <tbody className="divide-y divide-gray-100">
                     {loading ? (
-                        <tr>
-                            <td colSpan={7} className="py-12 text-center text-gray-400">
-                                <div className="flex flex-col items-center justify-center gap-3">
-                                    <Loader2 className="h-7 w-7 animate-spin text-blue-600" />
-                                    <span>Đang tải dữ liệu đơn đăng ký...</span>
-                                </div>
-                            </td>
-                        </tr>
+                        <TableStateRow colSpan={7} state="loading" title="Đang tải dữ liệu đơn đăng ký..." />
                     ) : requests.length === 0 ? (
-                        <tr>
-                            <td colSpan={7} className="py-12 text-center text-gray-400">
-                                <div className="flex flex-col items-center justify-center gap-2">
-                                    <FileText className="h-10 w-10 text-gray-300" />
-                                    <p className="font-medium text-gray-600">Không có đơn đăng ký nào</p>
-                                    <p className="text-xs">Không tìm thấy yêu cầu phù hợp với bộ lọc hiện tại</p>
-                                </div>
-                            </td>
-                        </tr>
+                        <TableStateRow
+                            colSpan={7}
+                            state="empty"
+                            title="Không có đơn đăng ký nào"
+                            description="Không tìm thấy yêu cầu phù hợp với bộ lọc hiện tại"
+                        />
                     ) : (
                         requests.map((item, index) => (
                             <tr key={item.id} className="hover:bg-gray-50/60 transition">
@@ -158,6 +242,7 @@ export default function OrganizerRequestTable({
                     )}
                 </tbody>
             </table>
-        </div>
+            </div>
+        </>
     );
 }

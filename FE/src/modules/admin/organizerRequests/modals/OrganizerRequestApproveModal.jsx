@@ -1,5 +1,3 @@
-import { CheckCircle2 } from "lucide-react";
-
 import ConfirmModal from "../../../../components/common/ConfirmModal";
 
 export default function OrganizerRequestApproveModal({

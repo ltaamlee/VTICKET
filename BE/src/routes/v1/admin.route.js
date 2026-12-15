@@ -70,14 +70,12 @@ router.patch("/forum/posts/:id/status", adminForumController.updatePostStatus);
 router.get("/forum/comments", adminForumController.getComments);
 router.patch("/forum/comments/:id/status", adminForumController.updateCommentStatus);
 
-// Quản lý ví hệ thống & yêu cầu rút tiền
+// Quản lý ví hệ thống & yêu cầu rút tiền (chỉ giám sát/đối soát)
 router.get("/wallet", adminWithdrawController.summary);
 router.get("/withdrawals", adminWithdrawController.list);
-router.put("/withdrawals/:id/approve", adminWithdrawController.approve);
-router.put("/withdrawals/:id/paid", adminWithdrawController.markPaid);
-router.put("/withdrawals/:id/reject", adminWithdrawController.reject);
+router.get("/withdrawals/:id", adminWithdrawController.detail);
+router.post("/withdrawals/:id/reconcile", adminWithdrawController.reconcile);
 router.get("/topups", adminWithdrawController.listTopups);
-router.post("/wallets/:userId/adjust", adminWithdrawController.adjust);
 
 // Hỗ trợ khách hàng qua email
 router.get("/support/stats", adminSupportController.stats);

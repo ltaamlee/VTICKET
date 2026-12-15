@@ -28,7 +28,7 @@ export function useAdminForumModeration() {
 
     const [posts, setPosts] = useState([]);
     const [comments, setComments] = useState([]);
-    const [pagination, setPagination] = useState({
+    const [, setPagination] = useState({
         currentPage: 1,
         totalPages: 1,
         totalItems: 0,

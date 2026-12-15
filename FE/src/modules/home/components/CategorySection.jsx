@@ -108,6 +108,8 @@ function CategorySection() {
         };
     }, [categories, copyCount]);
 
+    const [isDragging, setIsDragging] = useState(false);
+
     // Kéo slider bằng chuột
     const handlePointerDown = (e) => {
         if (e.pointerType !== "mouse" || e.button !== 0) return;
@@ -121,6 +123,7 @@ function CategorySection() {
             startScrollLeft: slider.scrollLeft,
             moved: false,
         };
+        setIsDragging(true);
 
         pauseRef.current = true;
     };
@@ -145,6 +148,7 @@ function CategorySection() {
     const handlePointerUp = () => {
         dragRef.current.isDragging = false;
         pauseRef.current = false;
+        setIsDragging(false);
     };
 
     const handleClickCapture = (e) => {
@@ -237,7 +241,7 @@ function CategorySection() {
                     onTouchEnd={() => {
                         pauseRef.current = false;
                     }}
-                    className={`flex gap-8 overflow-x-auto pb-3 ${dragRef.current.isDragging ? "cursor-grabbing" : "cursor-grab"
+                    className={`flex gap-8 overflow-x-auto pb-3 ${isDragging ? "cursor-grabbing" : "cursor-grab"
                         }`}
                     style={{
                         scrollbarWidth: "none",

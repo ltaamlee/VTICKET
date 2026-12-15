@@ -41,6 +41,35 @@ import EventSeatMapTab from "./EventSeatMapTab";
 const TAB_INFO = "info";
 const TAB_SEAT_MAP = "seat-map";
 
+// Thành phần hiển thị thông tin (khai báo ngoài component để không tạo mới mỗi render).
+const InfoItem = ({ icon: Icon, label, value }) => (
+    <div className="flex min-w-0 items-start gap-3">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
+            <Icon size={18} className="text-gray-500" />
+        </div>
+
+        <div className="min-w-0 pt-0.5">
+            <p className="text-xs text-gray-400">{label}</p>
+            <p className="mt-1 break-words text-sm font-medium text-gray-800">
+                {value || "Chưa cập nhật"}
+            </p>
+        </div>
+    </div>
+);
+
+// Tiêu đề từng khu vực.
+const SectionTitle = ({ icon: Icon, children }) => (
+    <div className="flex items-center gap-2">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50">
+            <Icon size={17} className="text-blue-600" />
+        </div>
+
+        <h4 className="text-sm font-semibold text-gray-900">
+            {children}
+        </h4>
+    </div>
+);
+
 /**
  * @param {"organizer"|"admin"} scope - Ai đang xem modal.
  *   Admin dùng API riêng (/admin/...) vì không có quyền gọi
@@ -162,8 +191,9 @@ function EventDetailModal({
         };
     }, [
         detail?.seatMapId,
+        detail?.seatMap,
         event?.seatMapId,
-        event?.seatMap?.id,
+        event?.seatMap,
         fetchSeatMapDetail,
         onAlert,
     ]);
@@ -171,8 +201,6 @@ function EventDetailModal({
     if (!event) return null;
 
     // Ưu tiên dữ liệu chi tiết, fallback về dữ liệu trong danh sách.
-    const seatMapInfo = detail?.seatMap || event.seatMap;
-    const zones = seatMapInfo?.zones || [];
     const sessions = detail?.sessions || event.sessions || [];
 
     const status = EVENT_STATUS_META[currentStatus] || {
@@ -244,33 +272,6 @@ function EventDetailModal({
     };
 
     // Thành phần hiển thị thông tin.
-    const InfoItem = ({ icon: Icon, label, value }) => (
-        <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white">
-                <Icon size={18} className="text-gray-500" />
-            </div>
-
-            <div className="min-w-0 pt-0.5">
-                <p className="text-xs text-gray-400">{label}</p>
-                <p className="mt-1 break-words text-sm font-medium text-gray-800">
-                    {value || "Chưa cập nhật"}
-                </p>
-            </div>
-        </div>
-    );
-
-    // Tiêu đề từng khu vực.
-    const SectionTitle = ({ icon: Icon, children }) => (
-        <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-50">
-                <Icon size={17} className="text-blue-600" />
-            </div>
-
-            <h4 className="text-sm font-semibold text-gray-900">
-                {children}
-            </h4>
-        </div>
-    );
 
     return (
         <DetailPanel

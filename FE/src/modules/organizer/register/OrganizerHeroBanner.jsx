@@ -1,4 +1,3 @@
-import { Ticket, Calendar, CreditCard, Headphones } from "lucide-react";
 
 export default function OrganizerHeroBanner() {
     return (

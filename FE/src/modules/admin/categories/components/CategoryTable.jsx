@@ -1,6 +1,8 @@
 ﻿
 import { useState } from "react";
 import IconButton from "../../../../components/common/button/IconButton";
+import { TableStateRow } from "../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import CategoryDetailModal from "../modals/CategoryDetailModal";
 import CategoryFormPanel from "../modals/CategoryFormPanel";
 import CategoryDeleteModal from "../modals/CategoryDeleteModal";
@@ -75,7 +77,66 @@ function CategoryTable({
 
     return (
         <>
-            <div className="overflow-x-auto rounded-lg border border-gray-100">
+            <DataCardList
+                items={categoryList}
+                loading={loading}
+                loadingTitle="Đang tải danh sách danh mục..."
+                emptyTitle="Chưa có dữ liệu danh mục"
+                emptyDescription="Không tìm thấy danh mục phù hợp."
+                renderItem={(category, index) => (
+                    <DataCard
+                        key={category?.id ?? category?._id ?? index}
+                        index={
+                            (Math.max(1, Number(currentPage) || 1) - 1) *
+                                (Math.max(1, Number(pageSize) || 10)) +
+                            index +
+                            1
+                        }
+                        title={category?.name || "Chưa cập nhật"}
+                        subtitle={
+                            <span className="inline-block max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
+                                {category?.slug || "Chưa có slug"}
+                            </span>
+                        }
+                        fields={[
+                            {
+                                key: "events",
+                                label: "Số sự kiện",
+                                value: getEventCount(category),
+                            },
+                            {
+                                key: "createdAt",
+                                label: "Ngày tạo",
+                                value: formatDate(category?.createdAt),
+                            },
+                        ]}
+                        actions={
+                            <>
+                                <IconButton
+                                    icon="view"
+                                    variant="view"
+                                    title="Xem chi tiết"
+                                    onClick={() => handleView(category)}
+                                />
+                                <IconButton
+                                    icon="edit"
+                                    variant="edit"
+                                    title="Chỉnh sửa"
+                                    onClick={() => handleEdit(category)}
+                                />
+                                <IconButton
+                                    icon="delete"
+                                    variant="delete"
+                                    title="Xóa"
+                                    onClick={() => handleDelete(category)}
+                                />
+                            </>
+                        }
+                    />
+                )}
+            />
+
+            <div className="hidden overflow-x-auto rounded-lg border border-gray-100 md:block">
                 <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
                     <thead className="text-xs">
                         <tr>
@@ -93,29 +154,14 @@ function CategoryTable({
 
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
-                            <tr>
-                                <td
-                                    colSpan={7}
-                                    className="px-5 py-12 text-center text-gray-500"
-                                >
-                                    Đang tải danh sách danh mục...
-                                </td>
-                            </tr>
+                            <TableStateRow colSpan={7} state="loading" title="Đang tải danh sách danh mục..." />
                         ) : categoryList.length === 0 ? (
-                            <tr>
-                                <td
-                                    colSpan={7}
-                                    className="px-5 py-12 text-center"
-                                >
-                                    <p className="mb-2 font-medium text-gray-600">
-                                        Chưa có dữ liệu danh mục
-                                    </p>
-
-                                    <p className="text-gray-400">
-                                        Không tìm thấy danh mục phù hợp.
-                                    </p>
-                                </td>
-                            </tr>
+                            <TableStateRow
+                                colSpan={7}
+                                state="empty"
+                                title="Chưa có dữ liệu danh mục"
+                                description="Không tìm thấy danh mục phù hợp."
+                            />
                         ) : (
                             categoryList.map((category, index) => (
                                 <tr

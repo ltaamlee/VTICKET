@@ -96,7 +96,6 @@ function CategoryFormPanel({
             title={isEdit ? "Chỉnh sửa danh mục" : "Tạo danh mục"}
             onClose={onClose}
             onSubmit={handleSubmit}
-            loading={loading}
             error={error}
             submitText={isEdit ? "Lưu thay đổi" : "Tạo danh mục"}
             loading={loading || uploading}

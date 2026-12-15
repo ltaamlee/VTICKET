@@ -132,7 +132,6 @@ function UserAccountsPanel() {
                         page={page}
                         totalPages={totalPages}
                         onPageChange={handlePageChange}
-                        onAlert={handleAlert}
                     />
                 )}
             </div>

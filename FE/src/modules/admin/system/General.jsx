@@ -64,7 +64,6 @@ function PreviewFrame({ theme, palette, form }) {
     const surface = isDark ? "#111827" : "#ffffff";
     const surfaceMuted = isDark ? "#1e293b" : "#f8fafc";
     const border = isDark ? "#263041" : "#e2e8f0";
-    const text = isDark ? "#f1f5f9" : "#0f172a";
     const textMuted = isDark ? "#94a3b8" : "#64748b";
 
     const brandText = isDark ? palette["300"] : palette["600"];

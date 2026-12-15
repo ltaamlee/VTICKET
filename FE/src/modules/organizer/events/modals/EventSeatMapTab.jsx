@@ -4,6 +4,7 @@ import { Armchair } from "lucide-react";
 import SeatMapPreview from "../../seatmaps/components/SeatMapPreview";
 import { ZONE_TYPE_LABEL } from "../../../../constants/seatmapConstants";
 import Pagination from "../../../../components/common/Pagination";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 
 const ZONES_PAGE_SIZE = 10;
 
@@ -106,8 +107,62 @@ export default function EventSeatMapTab({ seatMap }) {
 
             {/* Bảng giá vé theo khu vực */}
             {zones.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                    <table className="data-table w-full text-left text-xs">
+                <>
+                    <DataCardList
+                        items={visibleZones}
+                        emptyTitle="Chưa có khu vực nào"
+                        renderItem={(zone, index) => {
+                            const isStage = zone.type === "STAGE";
+                            const capacity =
+                                zone.type === "SEATED"
+                                    ? (Number(zone.rowCount) || 0) *
+                                      (Number(zone.seatPerRow) || 0)
+                                    : Number(zone.capacity) || 0;
+
+                            return (
+                                <DataCard
+                                    key={zone.id}
+                                    index={(currentPage - 1) * ZONES_PAGE_SIZE + index + 1}
+                                    title={
+                                        <span className="flex items-center gap-2">
+                                            <span
+                                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                                style={{
+                                                    backgroundColor: zone.color || "#3b82f6",
+                                                }}
+                                            />
+                                            <span className="truncate">{zone.name}</span>
+                                        </span>
+                                    }
+                                    fields={[
+                                        {
+                                            key: "type",
+                                            label: "Loại",
+                                            value: ZONE_TYPE_LABEL[zone.type] || zone.type,
+                                        },
+                                        {
+                                            key: "capacity",
+                                            label: "Sức chứa",
+                                            value: isStage
+                                                ? "—"
+                                                : capacity.toLocaleString("vi-VN"),
+                                        },
+                                        {
+                                            key: "price",
+                                            label: "Giá vé",
+                                            value: isStage
+                                                ? "—"
+                                                : `${(Number(zone.price) || 0).toLocaleString("vi-VN")} đ`,
+                                            className: "col-span-2",
+                                        },
+                                    ]}
+                                />
+                            );
+                        }}
+                    />
+
+                    <div className="hidden overflow-x-auto rounded-xl border border-gray-200 bg-white md:block">
+                    <table className="data-table w-full min-w-[520px] table-fixed text-left text-xs">
                         <thead className="text-xs">
                             <tr>
                                 <th className="px-4 py-3">STT</th>
@@ -190,7 +245,8 @@ export default function EventSeatMapTab({ seatMap }) {
                         totalPages={totalPages}
                         onPageChange={setPage}
                     />
-                </div>
+                    </div>
+                </>
             )}
         </div>
     );

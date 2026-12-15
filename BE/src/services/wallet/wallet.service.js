@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Wallet Service - Ví điện tử dùng chung.
  *
  * Thiết kế:
@@ -345,9 +345,8 @@ async function getWalletOverview(userId, { page = 1, platform = false, type } = 
         payos: paymentSetting?.providers?.PAYOS?.enabled === true,
     };
 
-    const where = { walletId: wallet.id };
+    const where = { walletId: wallet.id, amount: { not: 0 } };
     if (typeof type === "string" && type.trim() && type !== "all") where.type = type.trim();
-
     const [transactions, total] = await Promise.all([
         prisma.walletTransaction.findMany({
             where,
@@ -379,302 +378,9 @@ async function getWalletOverview(userId, { page = 1, platform = false, type } = 
     };
 }
 
-async function listWithdrawRequests(userId, { page = 1 } = {}) {
-    const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
-
-    const [requests, total] = await Promise.all([
-        prisma.withdrawRequest.findMany({
-            where: { userId },
-            orderBy: { createdAt: "desc" },
-            skip: (currentPage - 1) * pageSize,
-            take: pageSize,
-        }),
-        prisma.withdrawRequest.count({ where: { userId } }),
-    ]);
-
-    return {
-        requests,
-        pagination: {
-            currentPage,
-            pageSize,
-            totalItems: total,
-            totalPages: Math.ceil(total / pageSize),
-        },
-    };
-}
-
-// ==================== YÊU CẦU RÚT TIỀN ====================
-
-/**
- * Người dùng rút tiền: chỉ cần nhập thông tin tài khoản nhận.
- * Tiền được trừ khỏi ví ngay (không chờ Admin duyệt); yêu cầu ghi nhận PAID
- * để Admin vẫn có thể đối chiếu/sao kê và chuyển khoản thực tế.
- */
-async function requestWithdraw(userId, { amount, bankName, bankAccountNumber, bankAccountName, platform = false }) {
-    const value = roundVnd(amount);
-
-    if (!Number.isSafeInteger(value) || value < MIN_WITHDRAW_AMOUNT) {
-        throw new BadRequestException(
-            `Số tiền rút tối thiểu là ${MIN_WITHDRAW_AMOUNT.toLocaleString("vi-VN")} đ`
-        );
-    }
-    if (value > MAX_WITHDRAW_AMOUNT) {
-        throw new BadRequestException("Số tiền rút vượt quá hạn mức cho phép");
-    }
-    for (const [field, label] of [
-        [bankName, "Tên ngân hàng"],
-        [bankAccountNumber, "Số tài khoản"],
-        [bankAccountName, "Tên chủ tài khoản"],
-    ]) {
-        if (typeof field !== "string" || !field.trim()) {
-            throw new BadRequestException(`Vui lòng nhập ${label.toLowerCase()}`);
-        }
-    }
-
-    // Khách hàng (USER) chỉ dùng ví để nạp/thanh toán, không được rút tiền.
-    if (!platform) {
-        const owner = await prisma.user.findUnique({
-            where: { id: userId },
-            select: { role: { select: { roleName: true } } },
-        });
-        if (!owner) throw new NotFoundException("Không tìm thấy người dùng");
-        if (owner.role?.roleName === "USER") {
-            throw new ForbiddenException("Khách hàng không có chức năng rút tiền");
-        }
-    }
-
-    return prisma.$transaction(async (tx) => {
-        // Admin rút từ ví hệ thống (ví nhận phí sàn), các vai trò khác rút từ ví cá nhân.
-        const wallet = platform ? await ensurePlatformWallet(tx) : await ensureWallet(userId, tx);
-        const available = wallet.balance - wallet.frozenBalance;
-
-        if (available < value) {
-            throw new ConflictException("Số dư khả dụng không đủ để rút");
-        }
-
-        // Trừ tiền ngay, dùng compare-and-set để tránh rút vượt.
-        const deducted = await tx.wallet.updateMany({
-            where: {
-                id: wallet.id,
-                balance: { gte: value },
-            },
-            data: {
-                balance: { decrement: value },
-                totalWithdrawn: { increment: value },
-            },
-        });
-        if (!deducted.count) {
-            throw new ConflictException("Ví vừa có giao dịch khác, vui lòng thử lại");
-        }
-
-        const now = new Date();
-        const request = await tx.withdrawRequest.create({
-            data: {
-                requestCode: generateWithdrawCode(),
-                walletId: wallet.id,
-                userId,
-                amount: value,
-                status: "PAID",
-                processedAt: now,
-                bankName: bankName.trim(),
-                bankAccountNumber: bankAccountNumber.trim(),
-                bankAccountName: bankAccountName.trim().toUpperCase(),
-            },
-        });
-
-        await tx.walletTransaction.create({
-            data: {
-                walletId: wallet.id,
-                type: "WITHDRAW",
-                status: "COMPLETED",
-                amount: -value,
-                description: `Rút tiền ${request.requestCode} về ${request.bankName} - ${request.bankAccountNumber}`,
-                referenceType: "WITHDRAW_REQUEST",
-                referenceId: request.id,
-                idempotencyKey: `WITHDRAW_PAID:${request.id}`,
-            },
-        });
-
-        return request;
-    }).catch((error) => {
-        if (error?.code === "P2034") {
-            throw new ConflictException("Ví đang được xử lý, vui lòng thử lại");
-        }
-        throw error;
-    });
-}
-
-/**
- * Người dùng tự huỷ yêu cầu rút đang chờ duyệt.
- */
-async function cancelWithdraw(userId, requestId) {
-    return prisma.$transaction(async (tx) => {
-        const request = await tx.withdrawRequest.findFirst({
-            where: { id: requestId, userId },
-        });
-        if (!request) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
-
-        const changed = await tx.withdrawRequest.updateMany({
-            where: { id: requestId, status: "PENDING" },
-            data: { status: "CANCELLED", processedAt: new Date() },
-        });
-        if (!changed.count) {
-            throw new ConflictException("Yêu cầu rút tiền đã được xử lý, không thể huỷ");
-        }
-
-        await tx.wallet.update({
-            where: { id: request.walletId },
-            data: { frozenBalance: { decrement: request.amount } },
-        });
-
-        await tx.walletTransaction.updateMany({
-            where: { idempotencyKey: `WITHDRAW_HOLD:${request.id}` },
-            data: { status: "REVERSED", description: `Huỷ yêu cầu rút ${request.requestCode}` },
-        });
-
-        return { id: request.id, status: "CANCELLED" };
-    });
-}
-
-// ==================== ADMIN XỬ LÝ ====================
-
-async function listAllWithdrawRequests({ status, keyword, page = 1 } = {}) {
-    const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
-
-    const where = {};
-    if (status && status !== "all") where.status = status;
-    if (keyword && typeof keyword === "string" && keyword.trim()) {
-        where.OR = [
-            { requestCode: { contains: keyword.trim(), mode: "insensitive" } },
-            { bankAccountNumber: { contains: keyword.trim(), mode: "insensitive" } },
-            { bankAccountName: { contains: keyword.trim(), mode: "insensitive" } },
-        ];
-    }
-
-    const [requests, total] = await Promise.all([
-        prisma.withdrawRequest.findMany({
-            where,
-            orderBy: { createdAt: "desc" },
-            skip: (currentPage - 1) * pageSize,
-            take: pageSize,
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        email: true,
-                        profile: { select: { fullName: true, phone: true } },
-                        role: { select: { roleName: true } },
-                    },
-                },
-            },
-        }),
-        prisma.withdrawRequest.count({ where }),
-    ]);
-
-    return {
-        requests,
-        pagination: {
-            currentPage,
-            pageSize,
-            totalItems: total,
-            totalPages: Math.ceil(total / pageSize),
-        },
-    };
-}
-
-/**
- * Admin duyệt yêu cầu rút (chờ xử lý -> đã duyệt).
- */
-async function approveWithdraw(adminId, requestId, note = null) {
-    const changed = await prisma.withdrawRequest.updateMany({
-        where: { id: requestId, status: "PENDING" },
-        data: { status: "APPROVED", processedBy: adminId, processedAt: new Date(), note },
-    });
-    if (!changed.count) throw new ConflictException("Yêu cầu không ở trạng thái chờ duyệt");
-    return prisma.withdrawRequest.findUnique({ where: { id: requestId } });
-}
-
-/**
- * Admin xác nhận ĐÃ chuyển khoản -> trừ số dư và số tiền giữ của ví.
- */
-async function markWithdrawPaid(adminId, requestId, { transferRef = null, note = null } = {}) {
-    return prisma.$transaction(async (tx) => {
-        const request = await tx.withdrawRequest.findUnique({ where: { id: requestId } });
-        if (!request) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
-
-        const changed = await tx.withdrawRequest.updateMany({
-            where: { id: requestId, status: { in: ["PENDING", "APPROVED"] } },
-            data: {
-                status: "PAID",
-                processedBy: adminId,
-                processedAt: new Date(),
-                transferRef,
-                ...(note ? { note } : {}),
-            },
-        });
-        if (!changed.count) throw new ConflictException("Yêu cầu đã được xử lý trước đó");
-
-        const walletUpdated = await tx.wallet.updateMany({
-            where: { id: request.walletId, frozenBalance: { gte: request.amount }, balance: { gte: request.amount } },
-            data: {
-                balance: { decrement: request.amount },
-                frozenBalance: { decrement: request.amount },
-                totalWithdrawn: { increment: request.amount },
-            },
-        });
-        if (!walletUpdated.count) {
-            throw new ConflictException("Số dư ví không khớp với yêu cầu rút");
-        }
-
-        await tx.walletTransaction.updateMany({
-            where: { idempotencyKey: `WITHDRAW_HOLD:${request.id}` },
-            data: {
-                status: "COMPLETED",
-                description: `Rút tiền ${request.requestCode} về ${request.bankName} - ${request.bankAccountNumber}`,
-            },
-        });
-
-        return tx.withdrawRequest.findUnique({ where: { id: requestId } });
-    });
-}
-
-/**
- * Admin từ chối yêu cầu rút -> hoàn tiền đang giữ về ví.
- */
-async function rejectWithdraw(adminId, requestId, reason) {
-    if (typeof reason !== "string" || !reason.trim()) {
-        throw new BadRequestException("Vui lòng nhập lý do từ chối");
-    }
-
-    return prisma.$transaction(async (tx) => {
-        const request = await tx.withdrawRequest.findUnique({ where: { id: requestId } });
-        if (!request) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
-
-        const changed = await tx.withdrawRequest.updateMany({
-            where: { id: requestId, status: { in: ["PENDING", "APPROVED"] } },
-            data: {
-                status: "REJECTED",
-                processedBy: adminId,
-                processedAt: new Date(),
-                note: reason.trim(),
-            },
-        });
-        if (!changed.count) throw new ConflictException("Yêu cầu đã được xử lý trước đó");
-
-        await tx.wallet.update({
-            where: { id: request.walletId },
-            data: { frozenBalance: { decrement: request.amount } },
-        });
-
-        await tx.walletTransaction.updateMany({
-            where: { idempotencyKey: `WITHDRAW_HOLD:${request.id}` },
-            data: { status: "REVERSED", description: `Từ chối yêu cầu rút ${request.requestCode}: ${reason.trim()}` },
-        });
-
-        return tx.withdrawRequest.findUnique({ where: { id: requestId } });
-    });
+async function listWithdrawRequests(userId, { page = 1, status } = {}) {
+    // Luồng rút tiền nằm ở wallet/withdrawal.service.js (máy trạng thái giữ/hoàn tiền).
+    return require("./withdrawal.service").listWithdrawRequests(userId, { page, status });
 }
 
 // ==================== ADMIN ĐỐI SOÁT ====================
@@ -720,48 +426,19 @@ async function listAllTopups({ status, keyword, page = 1 } = {}) {
     };
 }
 
-/**
- * Admin điều chỉnh số dư ví thủ công. KHÔNG sửa balance trực tiếp: luôn tạo
- * một WalletTransaction loại ADJUSTMENT để có dấu vết kiểm toán.
- * amount > 0: cộng; amount < 0: trừ (không cho âm số dư).
- */
-async function adjustBalance(adminId, { userId, amount, reason }) {
-    if (typeof reason !== "string" || !reason.trim()) {
-        throw new BadRequestException("Vui lòng nhập lý do điều chỉnh");
-    }
-    const value = roundVnd(amount);
-    if (!Number.isSafeInteger(value) || value === 0) {
-        throw new BadRequestException("Số tiền điều chỉnh không hợp lệ");
-    }
-
-    return prisma.$transaction(async (tx) => {
-        const description = `Điều chỉnh thủ công bởi admin ${adminId}: ${reason.trim()}`;
-        if (value > 0) {
-            return creditWallet(tx, {
-                userId,
-                amount: value,
-                type: "ADJUSTMENT",
-                description,
-                referenceType: "ADMIN_ADJUSTMENT",
-            });
-        }
-        return debitWallet(tx, {
-            userId,
-            amount: -value,
-            type: "ADJUSTMENT",
-            description,
-            referenceType: "ADMIN_ADJUSTMENT",
-        });
-    });
-}
-
 // ==================== THỐNG KÊ ====================
 async function getAdminWalletSummary() {
     const platform = await ensurePlatformWallet();
-    const [pendingCount, paidAgg] = await Promise.all([
-        prisma.withdrawRequest.count({ where: { status: { in: ["PENDING", "APPROVED"] } } }),
+    const activeStatuses = ["PENDING", "PROCESSING", "APPROVED"];
+    // Chỉ tính yêu cầu của Ban tổ chức / Admin, khớp với danh sách ở trang admin
+    // (yêu cầu rút của khách hàng USER được xử lý tự động, không cần theo dõi).
+    const scope = { user: { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } } };
+    const [pendingCount, heldAgg] = await Promise.all([
+        prisma.withdrawRequest.count({
+            where: { ...scope, status: { in: activeStatuses } },
+        }),
         prisma.withdrawRequest.aggregate({
-            where: { status: "PAID" },
+            where: { ...scope, status: { in: activeStatuses } },
             _sum: { amount: true },
         }),
     ]);
@@ -774,7 +451,7 @@ async function getAdminWalletSummary() {
         },
         withdraw: {
             pendingCount,
-            totalPaidOut: paidAgg._sum.amount || 0,
+            heldAmount: heldAgg._sum.amount || 0,
         },
     };
 }
@@ -796,13 +473,6 @@ module.exports = {
     expireTopup,
     getWalletOverview,
     listWithdrawRequests,
-    requestWithdraw,
-    cancelWithdraw,
-    listAllWithdrawRequests,
-    approveWithdraw,
-    markWithdrawPaid,
-    rejectWithdraw,
     listAllTopups,
-    adjustBalance,
     getAdminWalletSummary,
 };

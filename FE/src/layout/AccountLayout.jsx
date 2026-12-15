@@ -32,6 +32,8 @@ export default function AccountLayout({ children, embedded = false }) {
         return () => {
             isMounted = false;
         };
+        // updateUser được tạo mới mỗi render của AuthContext (hàm thuần, an toàn khi bỏ qua).
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Modal upload avatar lên Cloudinary
@@ -80,7 +82,7 @@ export default function AccountLayout({ children, embedded = false }) {
     // Xác định mục đang active
     const getActiveItem = () => {
         if (location.pathname === "/my-tickets") return "tickets";
-        if (location.pathname === "/wallet") return "wallet";
+        if (location.pathname.startsWith("/wallet")) return "wallet";
         if (location.pathname.endsWith("/profile")) return "info";
         return "";
     };

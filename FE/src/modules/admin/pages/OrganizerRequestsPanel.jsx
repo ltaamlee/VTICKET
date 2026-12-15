@@ -63,12 +63,15 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
     // Zoom image modal state
     const [zoomedImage, setZoomedImage] = useState(null);
 
-    const showAlertLocal = (variant, title, message) => {
-        showAlert(variant, message, { title });
-    };
+    const showAlertLocal = useCallback(
+        (variant, title, message) => {
+            showAlert(variant, message, { title });
+        },
+        [showAlert]
+    );
 
     // Fetch stats
-    const fetchStats = async () => {
+    const fetchStats = useCallback(async () => {
         try {
             setStatsLoading(true);
             const res = await getOrganizerRequestStats();
@@ -81,7 +84,7 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
         } finally {
             setStatsLoading(false);
         }
-    };
+    }, [onPendingChange]);
 
     // Fetch requests list
     const fetchRequests = useCallback(async () => {
@@ -107,11 +110,11 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
         } finally {
             setLoading(false);
         }
-    }, [page, limit, statusFilter, keyword]);
+    }, [page, limit, statusFilter, keyword, showAlertLocal]);
 
     useEffect(() => {
         fetchStats();
-    }, []);
+    }, [fetchStats]);
 
     useEffect(() => {
         fetchRequests();
@@ -120,6 +123,8 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
     // Tìm kiếm tức thời: quay về trang 1 khi từ khóa thay đổi
     useEffect(() => {
         setPage(1);
+        // Chỉ phản ứng khi từ khóa (đã debounce) đổi giá trị.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [keyword]);
 
     const handleResetFilters = () => {
@@ -222,7 +227,10 @@ export default function OrganizerRequestsPanel({ onPendingChange }) {
             <div className="rounded-2xl border border-gray-200/80 bg-white shadow-sm overflow-hidden">
                 <OrganizerRequestToolbar
                     searchInput={searchInput}
-                    onSearchInputChange={setSearchInput}
+                    onSearchInputChange={(value) => {
+                        setSearchInput(value);
+                        setPage(1);
+                    }}
                     statusFilter={statusFilter}
                     onStatusFilterChange={(val) => {
                         setStatusFilter(val);

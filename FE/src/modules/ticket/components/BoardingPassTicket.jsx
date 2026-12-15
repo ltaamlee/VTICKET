@@ -24,15 +24,16 @@ function formatTime(value) {
 function Barcode({ seed = "" }) {
     // Sinh dãy vạch ổn định từ mã vé.
     const source = String(seed) || "VTICKET";
-    let hash = 7;
+    let base = 7;
     for (let i = 0; i < source.length; i += 1) {
-        hash = (hash * 31 + source.charCodeAt(i)) % 1000003;
+        base = (base * 31 + source.charCodeAt(i)) % 1000003;
     }
-    const bars = Array.from({ length: 64 }, (_, index) => {
-        hash = (hash * 1103515245 + 12345 + index) % 2147483648;
-        return { width: 1 + (hash % 3), filled: index % 2 === 0 };
-    });
-
+    const bars = [];
+    let state = base;
+    for (let index = 0; index < 64; index += 1) {
+        state = (state * 1103515245 + 12345 + index) % 2147483648;
+        bars.push({ width: 1 + (state % 3), filled: index % 2 === 0 });
+    }
     return (
         <div className="flex h-full items-end gap-[2px]">
             {bars.map((bar, index) => (

@@ -137,6 +137,31 @@ html.dark :is(.admin-table, .data-table) thead {
   border-bottom-color: color-mix(in oklab, var(--primary-color, #2563eb) 45%, #0f172a);
 }
 
+/* Bang co nhieu dong: giu dong tieu de khi cuon. Ap dung khi wrapper la
+   vung cuon doc (co max-h hoac overflow-y-auto). */
+:is(.admin-table, .data-table) thead.sticky,
+:is(.admin-table, .data-table) thead th.sticky,
+.table-sticky-head thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+/* Khung ngoai chuan cho bang du lieu: vien, bo goc, cuon ngang. */
+.table-shell {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  border: 1px solid var(--color-gray-200, #e5e7eb);
+  border-radius: 0.75rem;
+  background-color: #ffffff;
+}
+
+html.dark .table-shell {
+  border-color: #334155;
+  background-color: #0f172a;
+}
+
 html.dark :is(.admin-table, .data-table) thead th,
 html.dark :is(.admin-table, .data-table) tbody td,
 html.dark :is(.admin-table, .data-table) tbody :is(.text-gray-400, .text-gray-500, .text-gray-600,

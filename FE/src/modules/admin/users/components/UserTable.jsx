@@ -1,5 +1,8 @@
 import { useState } from "react";
 import IconButton from "../../../../components/common/button/IconButton";
+import { Badge } from "../../../../components/common/badge/Badge";
+import { TableStateRow } from "../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import UserDetailModal from "../modals/UserDetailModal";
 import UserEditModal from "../modals/UserEditModal";
 import UserDeleteModal from "../modals/UserDeleteModal";
@@ -54,16 +57,16 @@ function UserTable({
         }
     };
 
-    const getRoleStyle = (roleName) => {
+    const getRoleTone = (roleName) => {
         switch (roleName) {
             case "ADMIN":
-                return "bg-purple-100 text-purple-700";
+                return "purple";
             case "ORGANIZER":
-                return "bg-blue-100 text-blue-700";
+                return "info";
             case "USER":
-                return "bg-yellow-100 text-yellow-700";
+                return "warning";
             default:
-                return "bg-gray-100 text-gray-700";
+                return "neutral";
         }
     };
 
@@ -80,23 +83,78 @@ function UserTable({
         }
     };
 
-    const getStatusStyle = (status) => {
+    const getStatusTone = (status) => {
         switch (status) {
             case "ACTIVE":
-                return "bg-green-100 text-green-700";
+                return "success";
             case "INACTIVE":
-                return "bg-yellow-100 text-orange-700";
+                return "warning";
             case "BANNED":
-                return "bg-red-100 text-red-700";
+                return "danger";
             default:
-                return "bg-gray-100 text-gray-700";
+                return "neutral";
         }
     };
 
     return (
         <>
-            <div className="w-full min-w-0 overflow-hidden">
-                <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
+            <DataCardList
+                items={users}
+                loading={loading}
+                loadingTitle="Đang tải danh sách tài khoản..."
+                emptyTitle="Chưa có dữ liệu tài khoản"
+                emptyDescription="Không tìm thấy tài khoản phù hợp."
+                renderItem={(user, index) => {
+                    const roleName = user.role?.roleName;
+
+                    return (
+                        <DataCard
+                            key={user.id}
+                            index={(currentPage - 1) * pageSize + index + 1}
+                            title={user.profile?.fullName || "Chưa cập nhật"}
+                            subtitle={user.email}
+                            badges={
+                                <>
+                                    <Badge tone={getRoleTone(roleName)}>
+                                        {getRoleName(roleName)}
+                                    </Badge>
+                                    <Badge tone={getStatusTone(user.status)}>
+                                        {getStatusName(user.status)}
+                                    </Badge>
+                                </>
+                            }
+                            fields={[
+                                { key: "id", label: "ID", value: user.id, className: "col-span-2" },
+                            ]}
+                            actions={
+                                <>
+                                    <IconButton
+                                        icon="view"
+                                        variant="view"
+                                        title="Xem chi tiết"
+                                        onClick={() => handleView(user)}
+                                    />
+                                    <IconButton
+                                        icon="edit"
+                                        variant="edit"
+                                        title="Chỉnh sửa"
+                                        onClick={() => handleEdit(user)}
+                                    />
+                                    <IconButton
+                                        icon="delete"
+                                        variant="delete"
+                                        title="Xóa"
+                                        onClick={() => handleDelete(user)}
+                                    />
+                                </>
+                            }
+                        />
+                    );
+                }}
+            />
+
+            <div className="table-shell hidden md:block">
+                <table className="admin-table w-full min-w-[640px] table-fixed text-left text-sm text-gray-900">
                     <thead className="text-xs">
                         <tr>
                             <th className="w-12 px-3 py-4 sm:px-4">STT</th>
@@ -112,28 +170,14 @@ function UserTable({
 
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
-                            <tr>
-                                <td
-                                    colSpan={6}
-                                    className="px-5 py-12 text-center"
-                                >
-                                    Đang tải danh sách tài khoản...
-                                </td>
-                            </tr>
+                            <TableStateRow colSpan={6} state="loading" title="Đang tải danh sách tài khoản..." />
                         ) : users.length === 0 ? (
-                            <tr>
-                                <td
-                                    colSpan={6}
-                                    className="px-5 py-12 text-center"
-                                >
-                                    <p className="mb-2 font-medium text-gray-600">
-                                        Chưa có dữ liệu tài khoản
-                                    </p>
-                                    <p className="text-gray-400">
-                                        Không tìm thấy tài khoản phù hợp.
-                                    </p>
-                                </td>
-                            </tr>
+                            <TableStateRow
+                                colSpan={6}
+                                state="empty"
+                                title="Chưa có dữ liệu tài khoản"
+                                description="Không tìm thấy tài khoản phù hợp."
+                            />
                         ) : (
                             users.map((user, index) => {
                                 const roleName = user.role?.roleName;
@@ -164,19 +208,15 @@ function UserTable({
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">
-                                            <span
-                                                className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${getRoleStyle(roleName)}`}
-                                            >
+                                            <Badge tone={getRoleTone(roleName)}>
                                                 {getRoleName(roleName)}
-                                            </span>
+                                            </Badge>
                                         </td>
 
                                         <td className="hidden px-3 py-4 sm:table-cell sm:px-4">
-                                            <span
-                                                className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${getStatusStyle(user.status)}`}
-                                            >
+                                            <Badge tone={getStatusTone(user.status)}>
                                                 {getStatusName(user.status)}
-                                            </span>
+                                            </Badge>
                                         </td>
 
                                         <td className="px-2 py-4">

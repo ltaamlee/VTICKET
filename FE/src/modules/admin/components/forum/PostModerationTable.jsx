@@ -1,5 +1,7 @@
 import { Calendar, Heart, MessageCircle, MessageSquare } from "lucide-react";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
+import { TableStateRow } from "../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
 
 export default function PostModerationTable({
@@ -10,7 +12,70 @@ export default function PostModerationTable({
     onModeratePost,
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+        <>
+            <DataCardList
+                items={posts}
+                loading={loading}
+                loadingTitle="Đang tải danh sách bài viết..."
+                emptyTitle="Không có bài viết nào"
+                emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                renderItem={(post) => (
+                    <DataCard
+                        title={post.title}
+                        subtitle={
+                            post.event ? (
+                                <span className="inline-flex items-center gap-1">
+                                    <Calendar className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    <span className="truncate">{post.event.name}</span>
+                                </span>
+                            ) : (
+                                <span className="inline-flex items-center gap-1">
+                                    <MessageCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                    Thảo luận chung
+                                </span>
+                            )
+                        }
+                        badges={<ModerationStatusBadge status={post.status} />}
+                        fields={[
+                            {
+                                key: "author",
+                                label: "Tác giả",
+                                value: post.author?.name || "Người dùng",
+                            },
+                            {
+                                key: "email",
+                                label: "Email",
+                                value: post.author?.email || "—",
+                            },
+                            {
+                                key: "reactions",
+                                label: "Cảm xúc",
+                                value: `${post.reactions?.total ?? 0}`,
+                            },
+                            {
+                                key: "comments",
+                                label: "Bình luận",
+                                value: `${post.totalComments ?? post.commentCount ?? 0}${post.hiddenCommentCount > 0 ? ` (${post.hiddenCommentCount} ẩn)` : ""}`,
+                            },
+                        ]}
+                        footer={post.excerpt ? (
+                            <p className="line-clamp-2">{post.excerpt}</p>
+                        ) : formatFullDateTime(post.createdAt)}
+                        actions={
+                            <ModerationActions
+                                status={post.status}
+                                entityLabel="bài viết"
+                                onView={() => onViewPost?.(post.id)}
+                                onModerate={(nextStatus) =>
+                                    onModeratePost?.(post, nextStatus)
+                                }
+                            />
+                        }
+                    />
+                )}
+            />
+
+            <div className="hidden overflow-x-auto rounded-xl border border-gray-200 bg-white md:block">
             <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
                 <thead className="text-xs">
                     <tr>
@@ -23,32 +88,25 @@ export default function PostModerationTable({
                     </tr>
                 </thead>
 
-                <tbody className="divide-y divide-gray-100">
-                    {loading ? (
-                        <tr>
-                            <td colSpan={6} className="px-5 py-12 text-center text-gray-500">
-                                Đang tải danh sách bài viết...
-                            </td>
-                        </tr>
-                    ) : posts.length === 0 ? (
-                        <tr>
-                            <td colSpan={6} className="px-5 py-12 text-center">
-                                <p className="mb-1 font-medium text-gray-600">
-                                    Không có bài viết nào
-                                </p>
-                                <p className="text-xs text-gray-400">
-                                    Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm.
-                                </p>
-                            </td>
-                        </tr>
-                    ) : (
+                    <tbody className="divide-y divide-gray-100">
+                        {loading ? (
+                            <TableStateRow colSpan={6} state="loading" title="Đang tải danh sách bài viết..." />
+                        ) : posts.length === 0 ? (
+                            <TableStateRow
+                                colSpan={6}
+                                state="empty"
+                                title="Không có bài viết nào"
+                                description="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                            />
+                        ) : (
                         posts.map((post) => (
                             <tr key={post.id} className="hover:bg-gray-50/70">
-                                <td className="max-w-md px-3 py-4 sm:px-4">
+                                <td className="px-3 py-4 sm:px-4">
                                     <button
                                         type="button"
                                         onClick={() => onViewPost?.(post.id)}
-                                        className="cursor-pointer text-left font-semibold text-gray-900 hover:text-blue-600"
+                                        title={post.title}
+                                        className="block w-full cursor-pointer truncate text-left font-semibold text-gray-900 hover:text-blue-600"
                                     >
                                         {post.title}
                                     </button>
@@ -126,7 +184,8 @@ export default function PostModerationTable({
                     )}
                 </tbody>
             </table>
-        </div>
+            </div>
+        </>
     );
 }
 

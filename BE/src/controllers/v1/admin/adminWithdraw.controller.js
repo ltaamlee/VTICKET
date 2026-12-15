@@ -1,13 +1,19 @@
 const asyncHandler = require("../../../utils/asyncHandler");
 const sendResponse = require("../../../utils/sendResponse");
 const walletService = require("../../../services/wallet/wallet.service");
+const withdrawalService = require("../../../services/wallet/withdrawal.service");
 
 /**
- * Admin quản lý ví hệ thống và các yêu cầu rút tiền của mọi vai trò.
+ * Admin GIÁM SÁT các yêu cầu rút tiền và ví hệ thống.
+ *
+ * Không có endpoint nào cho phép admin sửa số dư ví người dùng hay tự đánh dấu
+ * một yêu cầu rút là "đã chi trả": chi trả do payout adapter thực hiện, admin
+ * chỉ xem và đối soát (reconcile) khi provider treo/timeout.
  */
 class AdminWithdrawController {
-    constructor(service = walletService) {
+    constructor(service = walletService, withdrawals = withdrawalService) {
         this.walletService = service;
+        this.withdrawals = withdrawals;
     }
 
     // GET /admin/wallet
@@ -18,7 +24,7 @@ class AdminWithdrawController {
 
     // GET /admin/withdrawals
     list = asyncHandler(async (req, res) => {
-        const result = await this.walletService.listAllWithdrawRequests({
+        const result = await this.withdrawals.listAllWithdrawRequests({
             status: req.query.status,
             keyword: req.query.keyword,
             page: req.query.page,
@@ -26,36 +32,13 @@ class AdminWithdrawController {
         return sendResponse(res, 200, "Lấy danh sách yêu cầu rút tiền thành công", result);
     });
 
-    // PUT /admin/withdrawals/:id/approve
-    approve = asyncHandler(async (req, res) => {
-        const result = await this.walletService.approveWithdraw(
-            req.user.id,
-            req.params.id,
-            req.body.note
-        );
-        return sendResponse(res, 200, "Đã duyệt yêu cầu rút tiền", result);
+    // GET /admin/withdrawals/:id - chi tiết + QR VietQR + sổ cái
+    detail = asyncHandler(async (req, res) => {
+        const result = await this.withdrawals.getWithdrawDetail(req.params.id);
+        return sendResponse(res, 200, "Lấy chi tiết yêu cầu rút tiền thành công", result);
     });
 
-    // PUT /admin/withdrawals/:id/paid
-    markPaid = asyncHandler(async (req, res) => {
-        const result = await this.walletService.markWithdrawPaid(req.user.id, req.params.id, {
-            transferRef: req.body.transferRef,
-            note: req.body.note,
-        });
-        return sendResponse(res, 200, "Đã xác nhận chuyển khoản", result);
-    });
-
-    // PUT /admin/withdrawals/:id/reject
-    reject = asyncHandler(async (req, res) => {
-        const result = await this.walletService.rejectWithdraw(
-            req.user.id,
-            req.params.id,
-            req.body.reason
-        );
-        return sendResponse(res, 200, "Đã từ chối yêu cầu rút tiền", result);
-    });
-
-    // GET /admin/topups
+    // GET /admin/topups - giám sát các lượt nạp tiền vào ví
     listTopups = asyncHandler(async (req, res) => {
         const result = await this.walletService.listAllTopups({
             status: req.query.status,
@@ -65,14 +48,23 @@ class AdminWithdrawController {
         return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
     });
 
-    // POST /admin/wallets/:userId/adjust
-    adjust = asyncHandler(async (req, res) => {
-        const result = await this.walletService.adjustBalance(req.user.id, {
-            userId: req.params.userId,
-            amount: req.body.amount,
-            reason: req.body.reason,
+    // GET /admin/topups - giám sát các lượt nạp tiền vào ví
+    listTopups = asyncHandler(async (req, res) => {
+        const result = await this.walletService.listAllTopups({
+            status: req.query.status,
+            keyword: req.query.keyword,
+            page: req.query.page,
         });
-        return sendResponse(res, 200, "Đã điều chỉnh số dư ví", result);
+        return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
+    });
+
+    // POST /admin/withdrawals/:id/reconcile - đối soát với provider khi treo/timeout
+    reconcile = asyncHandler(async (req, res) => {
+        const dryRun = req.query.dryRun === "true";
+        const result = await this.withdrawals.reconcileWithdrawal(req.params.id, {
+            dryRun,
+        });
+        return sendResponse(res, 200, "Đã đối soát yêu cầu rút tiền", result);
     });
 }
 

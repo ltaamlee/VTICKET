@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Armchair, Grid3x3 } from "lucide-react";
 
 import IconButton from "../../../../../components/common/button/IconButton";
 import Pagination from "../../../../../components/common/Pagination";
+import { TableStateRow } from "../../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../../components/common/table/DataCardList";
 
 import { useDefaultPageSize } from "../../../../../hooks/useDefaultPageSize";
 
@@ -45,8 +46,80 @@ function SeatMapTable({
     };
 
     return (
-        <div className="w-full min-w-0 overflow-hidden">
-            <table className="data-table w-full table-fixed text-left text-sm text-gray-600">
+        <>
+            <DataCardList
+                items={visibleSeatMaps}
+                loading={loading}
+                loadingTitle="Đang tải danh sách sơ đồ ghế..."
+                emptyTitle="Chưa có sơ đồ ghế nào"
+                emptyDescription="Tạo sơ đồ ghế trước, sau đó gắn vào sự kiện."
+                renderItem={(seatMap, index) => {
+                    const status = getStatus(seatMap.status);
+
+                    return (
+                        <DataCard
+                            key={seatMap.id}
+                            index={(currentPage - 1) * PAGE_SIZE + index + 1}
+                            title={seatMap.name}
+                            badges={
+                                <span
+                                    className={`inline-block whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${status.className}`}
+                                >
+                                    {status.label}
+                                </span>
+                            }
+                            fields={[
+                                {
+                                    key: "zones",
+                                    label: "Khu vực",
+                                    value: `${seatMap.zoneCount || 0} khu vực`,
+                                },
+                                {
+                                    key: "capacity",
+                                    label: "Số chỗ",
+                                    value: (
+                                        seatMap.capacity ||
+                                        seatMap.seatCount ||
+                                        0
+                                    ).toLocaleString("vi-VN"),
+                                },
+                                {
+                                    key: "event",
+                                    label: "Sự kiện đang dùng",
+                                    value: seatMap.event?.name || "Chưa gắn",
+                                    className: "col-span-2",
+                                },
+                            ]}
+                            actions={
+                                <>
+                                    <IconButton
+                                        icon="edit"
+                                        variant="edit"
+                                        title="Chỉnh sửa sơ đồ"
+                                        onClick={() => onEdit?.(seatMap)}
+                                    />
+                                    <IconButton
+                                        icon="copy"
+                                        variant="copy"
+                                        title="Nhân bản sơ đồ ghế"
+                                        onClick={() => onDuplicate?.(seatMap)}
+                                    />
+                                    <IconButton
+                                        icon="delete"
+                                        variant="delete"
+                                        title="Xóa sơ đồ"
+                                        disabled={Boolean(seatMap.event)}
+                                        onClick={() => onDelete?.(seatMap)}
+                                    />
+                                </>
+                            }
+                        />
+                    );
+                }}
+            />
+
+            <div className="table-shell hidden md:block">
+            <table className="data-table w-full min-w-[680px] table-fixed text-left text-sm text-gray-600">
                 <thead className="text-xs">
                     <tr>
                         <th className="w-12 px-3 py-4 sm:px-4">STT</th>
@@ -61,33 +134,17 @@ function SeatMapTable({
                     </tr>
                 </thead>
 
-                <tbody className="divide-y divide-gray-100">
-                    {loading ? (
-                        <tr>
-                            <td
+                    <tbody className="divide-y divide-gray-100">
+                        {loading ? (
+                            <TableStateRow colSpan={7} state="loading" title="Đang tải danh sách sơ đồ ghế..." />
+                        ) : seatMaps.length === 0 ? (
+                            <TableStateRow
                                 colSpan={7}
-                                className="px-5 py-12 text-center"
-                            >
-                                Đang tải danh sách sơ đồ ghế...
-                            </td>
-                        </tr>
-                    ) : seatMaps.length === 0 ? (
-                        <tr>
-                            <td
-                                colSpan={7}
-                                className="px-5 py-12 text-center"
-                            >
-                                <p className="mb-2 font-medium text-gray-600">
-                                    Chưa có sơ đồ ghế nào
-                                </p>
-
-                                <p className="text-gray-400">
-                                    Tạo sơ đồ ghế trước, sau đó gắn vào
-                                    sự kiện.
-                                </p>
-                            </td>
-                        </tr>
-                    ) : (
+                                state="empty"
+                                title="Chưa có sơ đồ ghế nào"
+                                description="Tạo sơ đồ ghế trước, sau đó gắn vào sự kiện."
+                            />
+                        ) : (
                         visibleSeatMaps.map((seatMap, index) => {
                             const status = getStatus(seatMap.status);
 
@@ -123,7 +180,7 @@ function SeatMapTable({
                                         ).toLocaleString("vi-VN")}
                                     </td>
 
-                                    <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4">
+                                    <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4" title={seatMap.event?.name || ""}>
                                         {seatMap.event ? (
                                             <span className="font-medium text-gray-800">
                                                 {seatMap.event.name}
@@ -187,7 +244,8 @@ function SeatMapTable({
                 totalPages={totalPages}
                 onPageChange={setPage}
             />
-        </div>
+            </div>
+        </>
     );
 }
 

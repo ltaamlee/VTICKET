@@ -212,11 +212,13 @@ enum WalletTransactionStatus {
 }
 
 enum WithdrawRequestStatus {
-  PENDING   // Chờ admin xử lý
-  APPROVED  // Admin đã duyệt, chờ chuyển khoản
-  PAID      // Đã chuyển khoản
-  REJECTED  // Bị từ chối (hoàn tiền về ví)
-  CANCELLED // Người dùng tự huỷ (hoàn tiền về ví)
+  PENDING    // Đã tạo, chờ gửi payout (hoặc đang chờ adapter)
+  PROCESSING // Đã gửi payout sang adapter, chờ kết quả xác nhận
+  PAID       // Đã chi trả thành công (tương thích dữ liệu cũ; UI: "Hoàn tất")
+  APPROVED   // Dữ liệu cũ: admin đã duyệt, chờ chuyển khoản (UI: "Đang chuyển khoản")
+  REJECTED   // Bị từ chối (hoàn tiền về ví)
+  CANCELLED  // Người dùng tự huỷ (hoàn tiền về ví)
+  FAILED     // Payout thất bại (hoàn tiền về ví)
 }
 
 // ==========================================
@@ -263,6 +265,7 @@ model User {
   wallet            Wallet?
   withdrawRequests  WithdrawRequest[]
   walletTopups      WalletTopup[]
+  bankAccounts      UserBankAccount[]
   receivedSupportEmails SupportEmail[] @relation("SupportEmailRecipient")
   sentSupportEmails     SupportEmail[] @relation("SupportEmailSender")
 
@@ -1002,7 +1005,8 @@ model WalletTransaction {
   @@map("walletTransactions")
 }
 
-// Yêu cầu rút tiền từ ví. Tiền được giữ ngay khi tạo, chỉ trừ khỏi số dư khi admin duyệt/chuyển khoản.
+// Yêu cầu rút tiền từ ví. Tiền được GIỮ (frozenBalance) ngay khi tạo, chỉ trừ khỏi
+// số dư khi admin xác nhận đã chuyển khoản; nếu bị từ chối/thất bại/huỷ thì giải phóng.
 model WithdrawRequest {
   id            String               @id @default(auto()) @map("_id") @db.ObjectId
   requestCode   String               @unique
@@ -1011,18 +1015,45 @@ model WithdrawRequest {
   userId        String               @db.ObjectId
   user          User                 @relation(fields: [userId], references: [id])
   amount        Float
+  // Phí rút (trừ vào số tiền yêu cầu): netAmount = amount - fee
+  fee           Float                @default(0)
+  netAmount     Float?               @map("net_amount")
   status        WithdrawRequestStatus @default(PENDING)
 
-  // Thông tin nhận tiền
-  bankName      String
-  bankAccountNumber String @map("bank_account_number")
-  bankAccountName   String @map("bank_account_name")
+  // Tài khoản ngân hàng đã chọn khi tạo yêu cầu (chỉ để truy vết).
+  // KHÔNG join lại khi hiển thị: thông tin bên dưới là ảnh chụp tại thời điểm tạo.
+  userBankAccountId String?          @map("user_bank_account_id") @db.ObjectId
+
+  // Ảnh chụp thông tin nhận tiền (không đổi dù người dùng sửa/xoá tài khoản đã lưu)
+  bankBin           String?          @map("bank_bin")
+  bankCode          String?          @map("bank_code")
+  bankName          String           @map("bank_name")
+  bankAccountNumber String           @map("bank_account_number")
+  bankAccountName   String           @map("bank_account_name")
 
   // Xử lý của admin
   processedBy   String?  @db.ObjectId
   processedAt   DateTime?
   transferRef   String?  @map("transfer_ref")
+  // Chứng từ chuyển khoản (URL ảnh/tệp do admin tải lên)
+  transferEvidence String? @map("transfer_evidence")
   note          String?
+  // Thời điểm GIẢI PHÓNG tiền giữ (từ chối/huỷ/thất bại) - đảm bảo chỉ giải phóng một lần.
+  releasedAt    DateTime? @map("released_at")
+
+  // ===== Payout tự động (không cần admin duyệt từng yêu cầu) =====
+  // Khoá chống trùng: một yêu cầu duy nhất cho mỗi (người dùng, yêu cầu phía client).
+  idempotencyKey  String? @unique @map("idempotency_key")
+  // Adapter đã xử lý: mock | bank (cấu hình qua PAYOUT_PROVIDER).
+  payoutProvider  String? @map("payout_provider")
+  // Mã tra cứu phía provider (dùng để đối soát khi timeout).
+  payoutReference String? @map("payout_reference")
+  // Lý do thất bại (hiển thị cho người dùng).
+  failureReason   String? @map("failure_reason")
+  // Số lần đã gọi adapter, tránh gọi lại vô hạn.
+  payoutAttempts  Int     @default(0) @map("payout_attempts")
+  // Loại tiền tệ (VND).
+  currency        String  @default("VND")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1030,7 +1061,34 @@ model WithdrawRequest {
   @@index([userId, createdAt])
   @@index([status, createdAt])
   @@index([walletId])
+  @@index([payoutReference])
   @@map("withdrawRequests")
+}
+
+// Tài khoản ngân hàng người dùng lưu để nhận tiền rút.
+// Mỗi người dùng có nhiều tài khoản, tối đa MỘT tài khoản mặc định.
+model UserBankAccount {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  userId        String   @db.ObjectId
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Chuẩn hoá từ danh mục VietQR (BIN là khoá tra cứu chính).
+  bankBin       String   @map("bank_bin")
+  bankCode      String   @map("bank_code")
+  bankName      String   @map("bank_name")     // Tên viết tắt, vd "Vietcombank"
+  bankFullName  String?  @map("bank_full_name") // Tên đầy đủ, vd "Ngân hàng TMCP Ngoại Thương Việt Nam"
+  bankLogo      String?  @map("bank_logo")
+
+  accountNumber String   @map("account_number")
+  accountName   String   @map("account_name")
+  isDefault     Boolean  @default(false) @map("is_default")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, bankBin, accountNumber])
+  @@index([userId])
+  @@map("userBankAccounts")
 }
 
 // Lượt nạp tiền vào ví qua cổng thanh toán (SePay). Tiền chỉ được cộng vào ví

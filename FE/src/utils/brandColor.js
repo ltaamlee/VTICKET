@@ -243,7 +243,6 @@ export function buildBrandPalette(hex, options = {}) {
 
     const base = rgbToOklch(rgb.r, rgb.g, rgb.b);
 
-    const anchor = REFERENCE_SCALE[anchorTone] || REFERENCE_SCALE["600"];
     const anchorL = base.l;
     const anchorC = clampToGamut(anchorL, base.c, base.h);
 
@@ -356,7 +355,6 @@ export function buildDerivedFamily(hex, family, anchorTone = "600") {
     const base = rgbToOklch(rgb.r, rgb.g, rgb.b);
     const shifted = { l: base.l, c: base.c, h: (base.h + offset + 360) % 360 };
 
-    const anchor = REFERENCE_SCALE[anchorTone] || REFERENCE_SCALE["600"];
     const anchorC = clampToGamut(shifted.l, shifted.c, shifted.h);
 
     const palette = {};

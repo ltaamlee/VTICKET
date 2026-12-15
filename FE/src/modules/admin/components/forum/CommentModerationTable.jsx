@@ -1,5 +1,7 @@
 import { CornerDownRight, MessageSquare } from "lucide-react";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
+import { TableStateRow } from "../../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
 
 export default function CommentModerationTable({
@@ -9,7 +11,85 @@ export default function CommentModerationTable({
     onModerateComment,
 }) {
     return (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+        <>
+            <DataCardList
+                items={comments}
+                loading={loading}
+                loadingTitle="Đang tải danh sách bình luận..."
+                emptyTitle="Không có bình luận nào"
+                emptyDescription="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                renderItem={(comment) => (
+                    <DataCard
+                        title={
+                            <span className="line-clamp-2 whitespace-pre-wrap wrap-break-word font-medium">
+                                {comment.content}
+                            </span>
+                        }
+                        subtitle={
+                            comment.post ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onViewPost?.(comment.post.id)}
+                                    className="max-w-full truncate text-left text-blue-600 hover:underline"
+                                >
+                                    {comment.post.title}
+                                </button>
+                            ) : (
+                                "—"
+                            )
+                        }
+                        badges={<ModerationStatusBadge status={comment.status} />}
+                        fields={[
+                            {
+                                key: "author",
+                                label: "Tác giả",
+                                value: comment.author?.name || "Người dùng",
+                            },
+                            {
+                                key: "email",
+                                label: "Email",
+                                value: comment.author?.email || "—",
+                            },
+                        ]}
+                        footer={
+                            <div className="space-y-1">
+                                {comment.parentPreview && (
+                                    <p className="flex items-center gap-1.5 truncate">
+                                        <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                        <span className="truncate">
+                                            Trả lời <strong>{comment.parentPreview.authorName}</strong>:{" "}
+                                            {comment.parentPreview.content}
+                                        </span>
+                                    </p>
+                                )}
+                                {comment.replyCount > 0 && (
+                                    <p className="inline-flex items-center gap-1">
+                                        <MessageSquare className="h-3 w-3" aria-hidden="true" />
+                                        {comment.replyCount} phản hồi bên dưới
+                                    </p>
+                                )}
+                                <p>{formatFullDateTime(comment.createdAt)}</p>
+                            </div>
+                        }
+                        actions={
+                            <ModerationActions
+                                status={comment.status}
+                                entityLabel="bình luận"
+                                onView={
+                                    comment.post?.id
+                                        ? () => onViewPost?.(comment.post.id)
+                                        : undefined
+                                }
+                                onModerate={(nextStatus) =>
+                                    onModerateComment?.(comment, nextStatus)
+                                }
+                            />
+                        }
+                    />
+                )}
+            />
+
+            <div className="hidden overflow-x-auto rounded-xl border border-gray-200 bg-white md:block">
             <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
                 <thead className="text-xs">
                     <tr>
@@ -24,26 +104,18 @@ export default function CommentModerationTable({
 
                 <tbody className="divide-y divide-gray-100">
                     {loading ? (
-                        <tr>
-                            <td colSpan={6} className="px-5 py-12 text-center text-gray-500">
-                                Đang tải danh sách bình luận...
-                            </td>
-                        </tr>
+                        <TableStateRow colSpan={6} state="loading" title="Đang tải danh sách bình luận..." />
                     ) : comments.length === 0 ? (
-                        <tr>
-                            <td colSpan={6} className="px-5 py-12 text-center">
-                                <p className="mb-1 font-medium text-gray-600">
-                                    Không có bình luận nào
-                                </p>
-                                <p className="text-xs text-gray-400">
-                                    Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm.
-                                </p>
-                            </td>
-                        </tr>
+                        <TableStateRow
+                            colSpan={6}
+                            state="empty"
+                            title="Không có bình luận nào"
+                            description="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
+                        />
                     ) : (
                         comments.map((comment) => (
                             <tr key={comment.id} className="hover:bg-gray-50/70">
-                                <td className="max-w-md px-3 py-4 sm:px-4">
+                                <td className="px-3 py-4 sm:px-4">
                                     {comment.parentPreview && (
                                         <div className="mb-1.5 flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">
                                             <CornerDownRight className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -116,7 +188,8 @@ export default function CommentModerationTable({
                     )}
                 </tbody>
             </table>
-        </div>
+            </div>
+        </>
     );
 }
 

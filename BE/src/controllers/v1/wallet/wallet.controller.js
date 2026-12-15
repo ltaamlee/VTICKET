@@ -1,14 +1,16 @@
 const asyncHandler = require("../../../utils/asyncHandler");
 const sendResponse = require("../../../utils/sendResponse");
 const walletService = require("../../../services/wallet/wallet.service");
+const withdrawalService = require("../../../services/wallet/withdrawal.service");
 
 /**
  * Controller ví dùng chung: mọi vai trò đã đăng nhập (USER / ORGANIZER / ADMIN)
  * đều có ví riêng và có thể rút tiền.
  */
 class WalletController {
-    constructor(service = walletService) {
+    constructor(service = walletService, withdrawals = withdrawalService) {
         this.walletService = service;
+        this.withdrawalService = withdrawals;
     }
 
     // GET /wallet
@@ -22,24 +24,44 @@ class WalletController {
         return sendResponse(res, 200, "Lấy thông tin ví thành công", result);
     });
 
+    // GET /wallet/withdraw-policy
+    // Chính sách rút tiền (hạn mức, phí) để FE xem trước - backend vẫn tính lại khi tạo.
+    withdrawPolicy = asyncHandler(async (req, res) => {
+        const policy = await this.withdrawalService.getWithdrawPolicy();
+        return sendResponse(res, 200, "Lấy chính sách rút tiền thành công", policy);
+    });
+
     // GET /wallet/withdrawals
     withdrawals = asyncHandler(async (req, res) => {
-        const result = await this.walletService.listWithdrawRequests(req.user.id, {
+        const result = await this.withdrawalService.listWithdrawRequests(req.user.id, {
             page: req.query.page,
+            status: req.query.status,
         });
         return sendResponse(res, 200, "Lấy danh sách yêu cầu rút tiền thành công", result);
     });
 
     // POST /wallet/withdrawals
+    // Chỉ nhận tài khoản ngân hàng đã lưu + số tiền; mọi thông tin ngân hàng
+    // do backend tự tra cứu và sao chép vào yêu cầu. Yêu cầu được gửi thẳng
+    // sang payout adapter (không cần admin duyệt).
     createWithdrawal = asyncHandler(async (req, res) => {
-        const result = await this.walletService.requestWithdraw(req.user.id, {
+        const result = await this.withdrawalService.requestWithdraw(req.user.id, {
+            bankAccountId: req.body.bankAccountId,
             amount: req.body.amount,
-            bankName: req.body.bankName,
-            bankAccountNumber: req.body.bankAccountNumber,
-            bankAccountName: req.body.bankAccountName,
-            platform: req.user.role === "ADMIN",
+            note: req.body.note,
+            idempotencyKey:
+                req.body.idempotencyKey || req.headers["idempotency-key"] || null,
         });
-        return sendResponse(res, 201, "Đã rút tiền thành công", result);
+        return sendResponse(res, 201, "Đã tạo yêu cầu rút tiền", result);
+    });
+
+    // GET /wallet/withdrawals/:id
+    withdrawalDetail = asyncHandler(async (req, res) => {
+        const result = await this.withdrawalService.getWithdrawRequest(
+            req.user.id,
+            req.params.id
+        );
+        return sendResponse(res, 200, "Lấy chi tiết yêu cầu rút tiền thành công", result);
     });
 
     // POST /wallet/topups
@@ -103,7 +125,7 @@ class WalletController {
 
     // POST /wallet/withdrawals/:id/cancel
     cancelWithdrawal = asyncHandler(async (req, res) => {
-        const result = await this.walletService.cancelWithdraw(req.user.id, req.params.id);
+        const result = await this.withdrawalService.cancelWithdraw(req.user.id, req.params.id);
         return sendResponse(res, 200, "Đã huỷ yêu cầu rút tiền", result);
     });
 }

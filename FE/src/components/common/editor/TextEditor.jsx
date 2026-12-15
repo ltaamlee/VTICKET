@@ -29,7 +29,9 @@ function TextEditor({
 }) {
     const propsRef = useRef({ name, onChange });
 
-    propsRef.current = { name, onChange };
+    useEffect(() => {
+        propsRef.current = { name, onChange };
+    }, [name, onChange]);
 
     const { showAlert } = useAlert();
 

@@ -33,20 +33,30 @@ export const WALLET_TX_FILTERS = [
     { key: "ADJUSTMENT", label: "Điều chỉnh", roles: ["ADMIN"] },
 ];
 
-// Trạng thái yêu cầu rút tiền
+// Trạng thái yêu cầu rút tiền (enum BE: PENDING/PROCESSING/PAID/APPROVED/REJECTED/CANCELLED/FAILED)
+// Người dùng gửi yêu cầu là tiền được giữ ngay và yêu cầu được gửi thẳng tới
+// cổng chi trả tự động - KHÔNG cần admin duyệt.
+// PENDING = vừa tạo, đang gửi chi trả; PROCESSING = cổng chi trả đang xử lý
+// (hoặc chờ đối soát khi timeout); PAID = chi trả thành công.
 export const WITHDRAW_STATUS_META = {
-    PENDING: { label: "Chờ duyệt", tone: "warning" },
-    APPROVED: { label: "Đã duyệt", tone: "info" },
-    PAID: { label: "Đã chuyển khoản", tone: "success" },
+    PENDING: { label: "Chờ chi trả", tone: "warning" },
+    PROCESSING: { label: "Đang chi trả", tone: "info" },
+    APPROVED: { label: "Đang chuyển khoản", tone: "info" },
+    PAID: { label: "Hoàn tất", tone: "success" },
     REJECTED: { label: "Bị từ chối", tone: "danger" },
     CANCELLED: { label: "Đã huỷ", tone: "neutral" },
+    FAILED: { label: "Thất bại", tone: "rose" },
 };
+
+// Trạng thái còn hiệu lực (tiền đang được giữ, người dùng vẫn huỷ được).
+export const WITHDRAW_ACTIVE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
 
 export const WITHDRAW_FILTERS = [
     { key: "all", label: "Tất cả" },
-    { key: "PENDING", label: "Chờ duyệt" },
-    { key: "APPROVED", label: "Đã duyệt" },
-    { key: "PAID", label: "Đã chuyển khoản" },
+    { key: "PENDING", label: "Chờ chi trả" },
+    { key: "PROCESSING", label: "Đang chi trả" },
+    { key: "PAID", label: "Hoàn tất" },
     { key: "REJECTED", label: "Bị từ chối" },
     { key: "CANCELLED", label: "Đã huỷ" },
+    { key: "FAILED", label: "Thất bại" },
 ];

@@ -8,10 +8,12 @@ import {
 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
+import { TableState } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
 import IconButton from "../../../components/common/button/IconButton";
 import { useAuth } from "../../../contexts/AuthContext";
 import WithdrawRequestModal from "../components/WithdrawRequestModal";
+import BankAccountsPage from "./BankAccountsPage";
 import TopupWalletModal from "../components/TopupWalletModal";
 import TransactionDetailModal from "../components/TransactionDetailModal";
 import { getMyWallet, syncTopup, syncTopupPayos, } from "../services/walletService";
@@ -40,7 +42,8 @@ export default function WalletPage({ embedded = false }) {
     const [paymentOptions, setPaymentOptionsState] = useState({ sepay: true, payos: false });
     const { user } = useAuth();
     const roleName = user?.role || "USER";
-    const canWithdraw = roleName !== "USER";
+    // Mọi vai trò đã đăng nhập đều có ví và có thể rút tiền (kể cả khách hàng).
+    const canWithdraw = true;
 
     const loadWallet = useCallback(async (page = txPage) => {
         try {
@@ -57,10 +60,9 @@ export default function WalletPage({ embedded = false }) {
             setLoading(false);
         }
     }, [txPage, txType]);
-
     useEffect(() => {
         loadWallet(txPage);
-    }, [txPage, txType]);
+    }, [loadWallet, txPage]);
 
 
     useEffect(() => {
@@ -170,8 +172,7 @@ export default function WalletPage({ embedded = false }) {
             </div>
 
             {/* Lịch sử giao dịch */}
-            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                <div className="border-b border-gray-100 px-5 py-4">
+            <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">                <div className="border-b border-gray-100 px-5 py-4">
                     <h2 className="text-sm font-bold text-gray-900">Lịch sử giao dịch</h2>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                         {WALLET_TX_FILTERS.filter((item) => {
@@ -197,15 +198,16 @@ export default function WalletPage({ embedded = false }) {
                 </div>
 
                 {loading ? (
-                    <div className="space-y-2 p-5">
-                        {[0, 1, 2].map((i) => (
-                            <div key={i} className="h-12 animate-pulse rounded-lg bg-gray-100" />
-                        ))}
-                    </div>
+                    <TableState
+                        state="loading"
+                        title="Đang tải lịch sử giao dịch..."
+                    />
                 ) : transactions.length === 0 ? (
-                    <p className="px-5 py-10 text-center text-sm text-gray-500">
-                        Chưa có giao dịch nào.
-                    </p>
+                    <TableState
+                        state="empty"
+                        title="Chưa có giao dịch nào"
+                        description="Các giao dịch nạp/rút của ví sẽ xuất hiện tại đây."
+                    />
                 ) : (
 
                     <div className="w-full overflow-x-auto">
@@ -319,6 +321,11 @@ export default function WalletPage({ embedded = false }) {
                     onSuccess={handleWithdrawSuccess}
                 />
             )}
+
+            {/* Tài khoản ngân hàng nhận tiền - gộp trong Ví để không cần mục menu riêng */}
+            <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
+                <BankAccountsPage embedded />
+            </section>
         </div>
     );
 }

@@ -9,6 +9,8 @@ import {
 
 import IconButton from "../../../components/common/button/IconButton";
 import Pagination from "../../../components/common/Pagination";
+import { TableStateRow } from "../../../components/common/table/TableState";
+import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import DonutStatCard from "../../../components/common/stats/DonutStatCard";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEvents } from "../services/eventService";
@@ -79,7 +81,7 @@ function TicketManagementPage() {
     const [selectedTicketId, setSelectedTicketId] = useState("");
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
-    const [refreshKey, setRefreshKey] = useState(0);
+    const [refreshKey] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
@@ -408,8 +410,63 @@ function TicketManagementPage() {
                             </div>
                         )}
 
-                        <div className="w-full min-w-0 overflow-hidden">
-                            <table className="data-table w-full table-fixed text-left text-sm">
+                        <DataCardList
+                            items={tickets}
+                            loading={loading}
+                            loadingTitle="Đang tải vé..."
+                            emptyTitle="Không tìm thấy vé"
+                            emptyDescription="Thử thay đổi từ khóa hoặc bộ lọc."
+                            className="p-4 pt-0"
+                            renderItem={(ticket, index) => (
+                                <DataCard
+                                    key={ticket.id}
+                                    index={(page - 1) * TICKET_PAGE_SIZE + index + 1}
+                                    title={
+                                        <button
+                                            type="button"
+                                            onClick={() => openTicketDetails(ticket.id)}
+                                            className="max-w-full truncate font-semibold text-indigo-700 hover:underline"
+                                            title={ticket.ticketCode}
+                                        >
+                                            {ticket.ticketCode}
+                                        </button>
+                                    }
+                                    subtitle={getTicketOwner(ticket)}
+                                    badges={
+                                        <span
+                                            className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.status] || "bg-slate-100 text-slate-600"}`}
+                                        >
+                                            {statusLabels[ticket.status] || ticket.status}
+                                        </span>
+                                    }
+                                    fields={[
+                                        {
+                                            key: "type",
+                                            label: "Loại vé",
+                                            value: ticket.ticketType?.name || "—",
+                                        },
+                                        {
+                                            key: "seat",
+                                            label: "Chỗ ngồi",
+                                            value: ticket.seat
+                                                ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
+                                                : "Không chọn ghế",
+                                        },
+                                    ]}
+                                    actions={
+                                        <IconButton
+                                            icon="view"
+                                            variant="view"
+                                            title="Xem chi tiết"
+                                            onClick={() => openTicketDetails(ticket.id)}
+                                        />
+                                    }
+                                />
+                            )}
+                        />
+
+                        <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                            <table className="data-table w-full min-w-[760px] table-fixed text-left text-sm">
                                 <thead className="text-xs">
                                     <tr>
                                         <th className="w-[6%] px-3 py-3 font-semibold sm:px-4">STT</th>
@@ -492,20 +549,12 @@ function TicketManagementPage() {
                                             </tr>
                                         ))
                                     ) : (
-                                        <tr>
-                                            <td
-                                                colSpan={7}
-                                                className="px-5 py-14 text-center"
-                                            >
-                                                <Ticket className="mx-auto h-8 w-8 text-slate-300" />
-                                                <p className="mt-2 text-sm font-medium text-slate-700">
-                                                    Không tìm thấy vé
-                                                </p>
-                                                <p className="mt-1 text-xs text-slate-500">
-                                                    Thử thay đổi từ khóa hoặc bộ lọc.
-                                                </p>
-                                            </td>
-                                        </tr>
+                                        <TableStateRow
+                                            colSpan={7}
+                                            state="empty"
+                                            title="Không tìm thấy vé"
+                                            description="Thử thay đổi từ khóa hoặc bộ lọc."
+                                        />
                                     )}
                                 </tbody>
                             </table>

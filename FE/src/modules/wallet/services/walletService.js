@@ -68,6 +68,11 @@ export function getTopup(reference) {
     return apiRequest(`/wallet/topups/${encodeURIComponent(reference)}`, { method: "GET" });
 }
 
+// Chính sách rút tiền (hạn mức, phí) để xem trước
+export function getWithdrawPolicy() {
+    return apiRequest("/wallet/withdraw-policy", { method: "GET" });
+}
+
 // Huỷ yêu cầu rút tiền đang chờ duyệt
 export function cancelWithdrawal(id) {
     return apiRequest(`/wallet/withdrawals/${encodeURIComponent(id)}/cancel`, {
@@ -75,7 +80,41 @@ export function cancelWithdrawal(id) {
     });
 }
 
-// ===== Admin =====
+// ===== Tài khoản ngân hàng nhận tiền =====
+
+// Danh sách tài khoản đã lưu (+ giới hạn số lượng)
+export function listBankAccounts() {
+    return apiRequest("/wallet/bank-accounts", { method: "GET" });
+}
+
+// Thêm tài khoản (chỉ gửi BIN, số TK, tên chủ TK - backend tự tra cứu ngân hàng)
+export function createBankAccount(payload) {
+    return apiRequest("/wallet/bank-accounts", {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export function updateBankAccount(id, payload) {
+    return apiRequest(`/wallet/bank-accounts/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+    });
+}
+
+export function setDefaultBankAccount(id) {
+    return apiRequest(`/wallet/bank-accounts/${encodeURIComponent(id)}/default`, {
+        method: "POST",
+    });
+}
+
+export function deleteBankAccount(id) {
+    return apiRequest(`/wallet/bank-accounts/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
+}
+
+// ===== Admin: chỉ giám sát / đối soát =====
 
 // Ví hệ thống + tổng quan rút tiền
 export function getAdminWalletSummary() {
@@ -87,23 +126,14 @@ export function listAllWithdrawals(params = {}) {
     return apiRequest(`/admin/withdrawals${toQuery(params)}`, { method: "GET" });
 }
 
-export function approveWithdrawal(id, note) {
-    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/approve`, {
-        method: "PUT",
-        body: JSON.stringify({ note }),
-    });
+// Chi tiết yêu cầu: ảnh chụp TK nhận tiền, QR VietQR, sổ cái liên quan
+export function getWithdrawalDetail(id) {
+    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
-export function markWithdrawalPaid(id, payload = {}) {
-    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/paid`, {
-        method: "PUT",
-        body: JSON.stringify(payload),
-    });
-}
-
-export function rejectWithdrawal(id, reason) {
-    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/reject`, {
-        method: "PUT",
-        body: JSON.stringify({ reason }),
+// Đối soát với cổng chi trả khi yêu cầu treo/timeout (không sửa số dư).
+export function reconcileWithdrawal(id) {
+    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/reconcile`, {
+        method: "POST",
     });
 }

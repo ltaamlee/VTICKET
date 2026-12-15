@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Ticket, Repeat2 } from "lucide-react";
+import { Ticket } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
-import { useAlert } from "../../../contexts/AlertContext";
-import MyTicketCard from "../../resale/components/MyTicketCard";
-import ResaleForm from "../../resale/components/ResaleForm";
+import OwnedTicketCard from "../components/OwnedTicketCard";
 import TicketDetailModal from "../components/TicketDetailModal";
 import { listMyOwnedTickets } from "../../resale/services/resaleService";
 
@@ -15,7 +13,6 @@ const FILTERS = [
     { key: "upcoming", label: "Sắp diễn ra" },
     { key: "ongoing", label: "Đang diễn ra" },
     { key: "ended", label: "Đã kết thúc" },
-    { key: "onResale", label: "Đang bán lại" },
     { key: "used", label: "Đã check-in" },
 ];
 
@@ -25,11 +22,8 @@ export default function MyTicketsPage() {
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [reloadKey, setReloadKey] = useState(0);
 
-    const [selectedTicket, setSelectedTicket] = useState(null);
     const [viewTicket, setViewTicket] = useState(null);
-    const { showAlert } = useAlert();
 
     useEffect(() => {
         let cancelled = false;
@@ -55,9 +49,9 @@ export default function MyTicketsPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, reloadKey]);
+    }, [page]);
 
-    const tickets = data?.tickets || [];
+    const tickets = useMemo(() => data?.tickets || [], [data]);
 
     const filteredTickets = useMemo(() => {
         switch (filter) {
@@ -67,8 +61,6 @@ export default function MyTicketsPage() {
                 return tickets.filter((t) => t.eventPhase === "ONGOING");
             case "ended":
                 return tickets.filter((t) => t.eventPhase === "ENDED");
-            case "onResale":
-                return tickets.filter((t) => t.isOnResale);
             case "used":
                 return tickets.filter(
                     (t) => t.status === "CHECKED_IN" || t.checkInAt
@@ -77,37 +69,6 @@ export default function MyTicketsPage() {
                 return tickets;
         }
     }, [tickets, filter]);
-
-    const handleResellSuccess = (message) => {
-        const ticketId = selectedTicket?.id;
-        setSelectedTicket(null);
-        showAlert("success", message);
-
-        // Cập nhật tại chỗ để vé chuyển sang trạng thái "đang bán lại"
-        setData((prev) =>
-            prev
-                ? {
-                    ...prev,
-                    tickets: prev.tickets.map((t) =>
-                        t.id === ticketId
-                            ? {
-                                ...t,
-                                canResell: false,
-                                isOnResale: true,
-                                resale: {
-                                    ...(t.resale || {}),
-                                    id: t.resale?.id,
-                                    status: "AVAILABLE",
-                                },
-                            }
-                            : t
-                    ),
-                }
-                : prev
-        );
-
-        setReloadKey((key) => key + 1);
-    };
 
     return (
         <div className="space-y-6">
@@ -118,15 +79,14 @@ export default function MyTicketsPage() {
                         Vé của tôi
                     </h1>
                     <p className="mt-1 text-sm text-gray-500">
-                        Quản lý các vé đã mua và đăng bán lại khi không tham dự.
+                        Quản lý các vé đã mua và xem mã QR khi đến cổng check-in.
                     </p>
                 </div>
                 <Link
                     to="/resales"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-blue-700"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-blue-300 hover:text-blue-600"
                 >
-                    <Repeat2 className="h-3.5 w-3.5" />
-                    Bán vé
+                    Sàn vé bán lại
                 </Link>
             </div>
 
@@ -148,11 +108,11 @@ export default function MyTicketsPage() {
                 ))}
             </div>
 
-                {error && (
-                    <Alert variant="error" className="mb-4">
-                        {error}
-                    </Alert>
-                )}
+            {error && (
+                <Alert variant="error" className="mb-4">
+                    {error}
+                </Alert>
+            )}
 
             {/* Nội dung */}
             {loading && !data ? (
@@ -196,10 +156,9 @@ export default function MyTicketsPage() {
             ) : (
                 <div className="space-y-4">
                     {filteredTickets.map((ticket) => (
-                        <MyTicketCard
+                        <OwnedTicketCard
                             key={ticket.id}
                             ticket={ticket}
-                            onResell={setSelectedTicket}
                             onView={setViewTicket}
                         />
                     ))}
@@ -209,7 +168,7 @@ export default function MyTicketsPage() {
             {data && data.pagination?.totalPages > 1 && (
                 <div className="mt-6">
                     <Pagination
-                        page={data.pagination.currentPage || 1}
+                        page={page}
                         totalPages={data.pagination.totalPages || 1}
                         onPageChange={setPage}
                     />
@@ -221,16 +180,6 @@ export default function MyTicketsPage() {
                 <TicketDetailModal
                     ticket={viewTicket}
                     onClose={() => setViewTicket(null)}
-                />
-            )}
-
-            {/* Modal đăng bán */}
-            {selectedTicket && (
-                <ResaleForm
-                    ticket={selectedTicket}
-                    onClose={() => setSelectedTicket(null)}
-                    onSuccess={handleResellSuccess}
-                    onError={(message) => showAlert("error", message)}
                 />
             )}
         </div>

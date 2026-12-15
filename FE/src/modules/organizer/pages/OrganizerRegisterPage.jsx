@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -55,11 +55,7 @@ function OrganizerRegisterPage() {
     // Terms agreement
     const [agreedTerms, setAgreedTerms] = useState(false);
 
-    useEffect(() => {
-        fetchMyRequest();
-    }, []);
-
-    const fetchMyRequest = async () => {
+    const fetchMyRequest = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -87,7 +83,11 @@ function OrganizerRegisterPage() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [authUser]);
+
+    useEffect(() => {
+        fetchMyRequest();
+    }, [fetchMyRequest]);
 
     // Upload image handler
     const handleUploadFile = async (e, type) => {
