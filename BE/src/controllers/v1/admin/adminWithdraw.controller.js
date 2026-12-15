@@ -48,14 +48,18 @@ class AdminWithdrawController {
         return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
     });
 
-    // GET /admin/topups - giám sát các lượt nạp tiền vào ví
-    listTopups = asyncHandler(async (req, res) => {
-        const result = await this.walletService.listAllTopups({
-            status: req.query.status,
-            keyword: req.query.keyword,
-            page: req.query.page,
+    // POST /admin/withdrawals/:id/approve - duyệt yêu cầu rút tiền của Organizer
+    approve = asyncHandler(async (req, res) => {
+        const result = await this.withdrawals.approveWithdraw(req.params.id, req.user.id);
+        return sendResponse(res, 200, "Đã duyệt yêu cầu rút tiền", result);
+    });
+
+    // POST /admin/withdrawals/:id/reject - từ chối yêu cầu rút tiền của Organizer
+    reject = asyncHandler(async (req, res) => {
+        const result = await this.withdrawals.rejectWithdraw(req.params.id, req.user.id, {
+            reason: req.body?.reason,
         });
-        return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
+        return sendResponse(res, 200, "Đã từ chối yêu cầu rút tiền", result);
     });
 
     // POST /admin/withdrawals/:id/reconcile - đối soát với provider khi treo/timeout

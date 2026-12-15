@@ -5,6 +5,8 @@ import {
     Banknote,
     Eye,
     RefreshCw,
+    CheckCircle2,
+    XCircle,
 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
@@ -18,6 +20,8 @@ import { usePendingCounts } from "../../../contexts/PendingCountsContext";
 import {
     getAdminWalletSummary,
     listAllWithdrawals,
+    approveWithdrawal,
+    rejectWithdrawal,
     reconcileWithdrawal,
 } from "../../wallet/services/walletService";
 import {
@@ -27,8 +31,8 @@ import {
     WITHDRAW_FILTERS,
 } from "../../wallet/constants/walletConstants";
 
-// Trạng thái có thể đối soát với provider.
-const RECONCILABLE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
+// Trạng thái có thể đối soát với provider (sau khi đã gửi chi trả).
+const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
 
 /**
  * Admin giám sát rút tiền:
@@ -85,6 +89,49 @@ export default function WithdrawManagementPage() {
         await Promise.all([loadRequests(), loadSummary(), refreshPendingCounts()]);
     };
 
+    const handleApprove = async (request) => {
+        if (!window.confirm(`Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVnd(request.amount)})?`)) {
+            return;
+        }
+        try {
+            setProcessingId(request.id);
+            const res = await approveWithdrawal(request.id);
+            const payoutStatus = res.data?.payout?.status || res.data?.request?.status;
+            setNotice({
+                variant: payoutStatus === "FAILED" ? "warning" : "success",
+                message:
+                    payoutStatus === "PAID"
+                        ? `${request.requestCode}: Đã duyệt và chi trả thành công.`
+                        : payoutStatus === "FAILED"
+                          ? `${request.requestCode}: Đã duyệt nhưng chi trả thất bại - tiền đã hoàn lại ví.`
+                          : `${request.requestCode}: Đã duyệt và gửi lệnh chi trả.`,
+            });
+            await refresh();
+        } catch (err) {
+            setNotice({ variant: "error", message: err.message || "Duyệt yêu cầu thất bại" });
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
+    const handleReject = async (request) => {
+        const reason = window.prompt(`Nhập lý do từ chối yêu cầu ${request.requestCode}:`, "");
+        if (reason === null) return;
+        try {
+            setProcessingId(request.id);
+            await rejectWithdrawal(request.id, reason);
+            setNotice({
+                variant: "warning",
+                message: `${request.requestCode}: Đã từ chối yêu cầu rút tiền và hoàn tiền giữ về ví.`,
+            });
+            await refresh();
+        } catch (err) {
+            setNotice({ variant: "error", message: err.message || "Từ chối yêu cầu thất bại" });
+        } finally {
+            setProcessingId(null);
+        }
+    };
+
     const handleReconcile = async (request) => {
         try {
             setProcessingId(request.id);
@@ -117,6 +164,28 @@ export default function WithdrawManagementPage() {
             >
                 <Eye className="h-4 w-4" />
             </button>
+            {request.status === "PENDING" && (
+                <>
+                    <button
+                        type="button"
+                        onClick={() => handleApprove(request)}
+                        disabled={processingId === request.id}
+                        title="Duyệt & chi trả"
+                        className="rounded-lg border border-emerald-200 p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
+                    >
+                        <CheckCircle2 className="h-4 w-4" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => handleReject(request)}
+                        disabled={processingId === request.id}
+                        title="Từ chối"
+                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    >
+                        <XCircle className="h-4 w-4" />
+                    </button>
+                </>
+            )}
             {RECONCILABLE_STATUSES.includes(request.status) && (
                 <button
                     type="button"
@@ -138,8 +207,7 @@ export default function WithdrawManagementPage() {
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">Ví & Rút tiền</h1>
                 <p className="mt-1 text-sm text-gray-500">
-                    Giám sát chi trả tự động từ ví cá nhân. Yêu cầu rút không cần admin duyệt;
-                    admin đối soát khi giao dịch treo hoặc bất thường.
+                    Duyệt yêu cầu rút tiền của Ban tổ chức và đối soát các giao dịch chi trả.
                 </p>
             </div>
 

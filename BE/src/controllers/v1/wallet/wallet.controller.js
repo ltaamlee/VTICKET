@@ -3,6 +3,12 @@ const sendResponse = require("../../../utils/sendResponse");
 const walletService = require("../../../services/wallet/wallet.service");
 const withdrawalService = require("../../../services/wallet/withdrawal.service");
 
+function resolveWalletPath(role) {
+    if (role === "ORGANIZER") return "/organizer/wallet";
+    if (role === "ADMIN") return "/admin/wallet";
+    return "/wallet";
+}
+
 /**
  * Controller ví dùng chung: mọi vai trò đã đăng nhập (USER / ORGANIZER / ADMIN)
  * đều có ví riêng và có thể rút tiền.
@@ -77,7 +83,7 @@ class WalletController {
                 totalAmount: topup.amount,
             },
             {
-                returnPath: `/wallet?topup=${encodeURIComponent(topup.reference)}`,
+                returnPath: `${resolveWalletPath(req.user.role)}?topup=${encodeURIComponent(topup.reference)}`,
                 description: `Nap tien vao vi ${topup.reference}`,
             }
         );
@@ -93,6 +99,7 @@ class WalletController {
         const payosService = require("../../../services/payment/payos.service");
         const result = await payosService.createPayosTopup({
             userId: req.user.id,
+            role: req.user.role,
             amount: req.body.amount,
         });
         return sendResponse(res, 201, "Đã tạo lượt nạp tiền qua PayOS", result);

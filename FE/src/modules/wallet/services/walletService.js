@@ -131,6 +131,21 @@ export function getWithdrawalDetail(id) {
     return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
+// Duyệt yêu cầu rút tiền của Ban tổ chức.
+export function approveWithdrawal(id) {
+    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/approve`, {
+        method: "POST",
+    });
+}
+
+// Từ chối yêu cầu rút tiền của Ban tổ chức.
+export function rejectWithdrawal(id, reason) {
+    return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reason }),
+    });
+}
+
 // Đối soát với cổng chi trả khi yêu cầu treo/timeout (không sửa số dư).
 export function reconcileWithdrawal(id) {
     return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/reconcile`, {

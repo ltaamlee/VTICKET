@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
     Wallet,
@@ -38,6 +38,7 @@ export default function WalletPage({ embedded = false }) {
     const [searchParams, setSearchParams] = useSearchParams();
     const [txType, setTxType] = useState("all");
     const [selectedTx, setSelectedTx] = useState(null);
+    const inFlightSyncRef = useRef(new Map());
 
     const [paymentOptions, setPaymentOptionsState] = useState({ sepay: true, payos: false });
     const { user } = useAuth();
@@ -69,6 +70,18 @@ export default function WalletPage({ embedded = false }) {
         const reference = searchParams.get("topup");
         if (!reference) return undefined;
 
+        const paymentStatus = searchParams.get("payment");
+        if (paymentStatus === "cancel") {
+            setNotice({ variant: "warning", message: "Bạn đã hủy giao dịch nạp tiền." });
+            setSearchParams({}, { replace: true });
+            return undefined;
+        }
+        if (paymentStatus === "error") {
+            setNotice({ variant: "error", message: "Thanh toán nạp tiền không thành công. Vui lòng thử lại." });
+            setSearchParams({}, { replace: true });
+            return undefined;
+        }
+
         let cancelled = false;
         setNotice({
             variant: "success",
@@ -77,9 +90,18 @@ export default function WalletPage({ embedded = false }) {
 
         const run = async () => {
             try {
-                // Đối soát cả PayOS (nếu lượt nạp được trả qua PayOS) lẫn SePay.
-                await syncTopupPayos(reference).catch(() => { });
-                const res = await syncTopup(reference);
+                let syncPromise = inFlightSyncRef.current.get(reference);
+                if (!syncPromise) {
+                    syncPromise = (async () => {
+                        // Đối soát cả PayOS (nếu lượt nạp được trả qua PayOS) lẫn SePay.
+                        await syncTopupPayos(reference).catch(() => {});
+                        return syncTopup(reference);
+                    })().finally(() => {
+                        inFlightSyncRef.current.delete(reference);
+                    });
+                    inFlightSyncRef.current.set(reference, syncPromise);
+                }
+                const res = await syncPromise;
                 if (cancelled) return;
                 const status = res.data?.topup?.status;
                 if (status === "PAID") {
@@ -214,19 +236,22 @@ export default function WalletPage({ embedded = false }) {
                         <table className="data-table w-full min-w-[680px] border-collapse text-left text-sm">
                             <thead className="text-xs">
                                 <tr>
-                                    <th className="w-[22%] px-4 py-3 font-semibold">
+                                    <th className="w-[20%] px-4 py-3 font-semibold">
                                         Loại giao dịch
                                     </th>
-                                    <th className="w-[30%] px-4 py-3 font-semibold">
+                                    <th className="w-[24%] px-4 py-3 font-semibold">
                                         Mã giao dịch
                                     </th>
-                                    <th className="w-[18%] px-4 py-3 font-semibold">
+                                    <th className="w-[16%] px-4 py-3 font-semibold">
                                         Số tiền
                                     </th>
-                                    <th className="w-[20%] px-4 py-3 font-semibold">
+                                    <th className="w-[16%] px-4 py-3 font-semibold">
+                                        Trạng thái
+                                    </th>
+                                    <th className="w-[16%] px-4 py-3 font-semibold">
                                         Thời gian
                                     </th>
-                                    <th className="w-[10%] px-4 py-3 text-center font-semibold">
+                                    <th className="w-[8%] px-4 py-3 text-center font-semibold">
                                         Chi tiết
                                     </th>
                                 </tr>
@@ -234,7 +259,23 @@ export default function WalletPage({ embedded = false }) {
 
                             <tbody className="divide-y divide-gray-100">
                                 {transactions.map((tx) => {
-                                    const positive = tx.amount > 0;
+                                    const displayAmount =
+                                        tx.amount === 0 && tx.withdrawAmount
+                                            ? -tx.withdrawAmount
+                                            : tx.amount;
+                                    const positive = displayAmount > 0;
+                                    const statusBadge =
+                                        tx.type === "WITHDRAW"
+                                            ? tx.status === "PENDING"
+                                                ? { label: "Đang yêu cầu", cls: "bg-amber-50 text-amber-700" }
+                                                : tx.status === "COMPLETED"
+                                                  ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
+                                                  : { label: "Đã huỷ / Từ chối", cls: "bg-gray-100 text-gray-600" }
+                                            : tx.status === "COMPLETED"
+                                              ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
+                                              : tx.status === "PENDING"
+                                                ? { label: "Đang xử lý", cls: "bg-amber-50 text-amber-700" }
+                                                : { label: "Thất bại", cls: "bg-red-50 text-red-600" };
 
                                     return (
                                         <tr
@@ -256,15 +297,21 @@ export default function WalletPage({ embedded = false }) {
 
                                             <td
                                                 className="max-w-0 truncate px-4 py-3 font-mono text-xs text-gray-500"
-                                                title={tx.id}
+                                                title={tx.requestCode || tx.id}
                                             >
-                                                {tx.id}
+                                                {tx.requestCode || tx.id}
                                             </td>
 
                                             <td className={`whitespace-nowrap px-4 py-3 font-semibold ${positive ? "text-emerald-600" : "text-red-600"
                                                 }`}>
                                                 {positive ? "+" : ""}
-                                                {formatVnd(tx.amount)}
+                                                {formatVnd(displayAmount)}
+                                            </td>
+
+                                            <td className="whitespace-nowrap px-4 py-3">
+                                                <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${statusBadge.cls}`}>
+                                                    {statusBadge.label}
+                                                </span>
                                             </td>
 
                                             <td className="whitespace-nowrap px-4 py-3 text-gray-500">
@@ -309,6 +356,7 @@ export default function WalletPage({ embedded = false }) {
                 <TopupWalletModal
                     onClose={() => setShowTopupModal(false)}
                     onSuccess={handleTopupSuccess}
+                    sepayEnabled={paymentOptions.sepay}
                     payosEnabled={paymentOptions.payos}
                 />
             )}

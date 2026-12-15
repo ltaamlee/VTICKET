@@ -119,12 +119,14 @@ export default function WithdrawRequestModal({
             idempotencyRef.current = newIdempotencyKey();
 
             const status = res?.data?.request?.status;
-            const message =
-                status === "PAID"
-                    ? "Rút tiền thành công - tiền đã được chi trả về tài khoản ngân hàng của bạn."
-                    : status === "FAILED"
-                      ? "Chi trả thất bại - toàn bộ tiền đã được hoàn lại vào ví của bạn."
-                      : "Yêu cầu đã được gửi đi chi trả. Trạng thái sẽ cập nhật khi cổng chi trả xác nhận.";
+            const requiresApproval = res?.data?.requiresApproval === true;
+            const message = requiresApproval
+                ? "Yêu cầu rút tiền đã được gửi và đang chờ quản trị viên duyệt."
+                : status === "PAID"
+                  ? "Rút tiền thành công - tiền đã được chi trả về tài khoản ngân hàng của bạn."
+                  : status === "FAILED"
+                    ? "Chi trả thất bại - toàn bộ tiền đã được hoàn lại vào ví của bạn."
+                    : "Yêu cầu đã được gửi đi chi trả. Trạng thái sẽ cập nhật khi cổng chi trả xác nhận.";
             onSuccess?.(message);
         } catch (err) {
             setError(err.message || "Không thể tạo yêu cầu rút tiền");

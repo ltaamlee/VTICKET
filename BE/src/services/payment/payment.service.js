@@ -32,6 +32,14 @@ function getConfig() {
     };
 }
 
+function appendQuery(baseUrl, params) {
+    const url = new URL(baseUrl);
+    for (const [key, value] of Object.entries(params)) {
+        url.searchParams.set(key, value);
+    }
+    return url.toString();
+}
+
 function checkoutFields(order, options = {}) {
     const config = getConfig();
     if (!order || typeof order.id !== "string" ||
@@ -67,9 +75,9 @@ function checkoutFields(order, options = {}) {
             currency: "VND",
             order_description: description,
             customer_id: order.userId,
-            success_url: `${returnUrl}?payment=success`,
-            error_url: `${returnUrl}?payment=error`,
-            cancel_url: `${returnUrl}?payment=cancel`,
+            success_url: appendQuery(returnUrl, { payment: "success" }),
+            error_url: appendQuery(returnUrl, { payment: "error" }),
+            cancel_url: appendQuery(returnUrl, { payment: "cancel" }),
         }),
     };
 }
@@ -205,7 +213,10 @@ async function notifyResalePurchaseSuccess(resaleOrderId) {
     }
 }
 
-async function processOrderPaid(payload) {    if (payload?.notification_type !== "ORDER_PAID") {
+const inFlightOrders = new Map();
+
+async function processOrderPaid(payload) {
+    if (payload?.notification_type !== "ORDER_PAID") {
         throw new AppException("Loại thông báo SePay chưa được hỗ trợ; cần đối soát thủ công", 503);
     }
     const invoiceNumber = payload?.order?.order_invoice_number;
@@ -214,6 +225,22 @@ async function processOrderPaid(payload) {    if (payload?.notification_type !==
         typeof transactionId !== "string" || !transactionId.trim() || transactionId.length > 200) {
         throw new BadRequestException("Thông báo SePay thiếu mã giao dịch hoặc đơn hàng");
     }
+
+    const existingPromise = inFlightOrders.get(invoiceNumber);
+    if (existingPromise) {
+        return existingPromise;
+    }
+
+    const work = runProcessOrderPaid(payload, invoiceNumber, transactionId).finally(() => {
+        if (inFlightOrders.get(invoiceNumber) === work) {
+            inFlightOrders.delete(invoiceNumber);
+        }
+    });
+    inFlightOrders.set(invoiceNumber, work);
+    return work;
+}
+
+async function runProcessOrderPaid(payload, invoiceNumber, transactionId) {
 
     const prisma = require("../../config/prisma");
     const ensurePaymentIndexes = require("./paymentIndexes");

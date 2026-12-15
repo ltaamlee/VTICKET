@@ -90,16 +90,11 @@ async function createPayosCheckout({ userId, orderId }) {
 /**
  * Tạo link thanh toán PayOS cho việc nạp tiền vào ví.
  */
-async function createPayosTopup({ userId, amount }) {
+async function createPayosTopup({ userId, role, amount }) {
     const walletService = require("../wallet/wallet.service");
-    const adminSystem = require("../admin/adminSystem.service");
-    const paymentSetting = await adminSystem.getSetting("payment");
-    if (paymentSetting?.providers?.PAYOS?.enabled !== true) {
-        throw new ConflictException("Cổng thanh toán PayOS hiện đã bị tạm khoá");
-    }
-
-    const topup = await walletService.createTopup(userId, amount);
+    const topup = await walletService.createTopup(userId, amount, { provider: "PAYOS" });
     const config = getConfig();
+    const walletPath = role === "ORGANIZER" ? "/organizer/wallet" : role === "ADMIN" ? "/admin/wallet" : "/wallet";
     const link = await createPayosLink({
         userId,
         targetType: "TOPUP",
@@ -107,7 +102,7 @@ async function createPayosTopup({ userId, amount }) {
         amount: topup.amount,
         description: `NAP ${topup.reference}`.slice(0, 25),
         expiresAt: topup.expiresAt,
-        returnPath: `/wallet?topup=${encodeURIComponent(topup.reference)}`,
+        returnPath: `${walletPath}?topup=${encodeURIComponent(topup.reference)}`,
         config,
     });
     return {
@@ -137,12 +132,18 @@ async function createPayosLink({ userId, targetType, targetId, amount, descripti
 
     const orderCode = generatePayosOrderCode();
     const payos = getClient();
+    const returnUrl = new URL(`${config.frontendUrl}${returnPath}`);
+    returnUrl.searchParams.set("payment", "success");
+    returnUrl.searchParams.set("provider", "payos");
+    const cancelUrl = new URL(`${config.frontendUrl}${returnPath}`);
+    cancelUrl.searchParams.set("payment", "cancel");
+    cancelUrl.searchParams.set("provider", "payos");
     const link = await payos.paymentRequests.create({
         orderCode,
         amount,
         description,
-        returnUrl: `${config.frontendUrl}${returnPath}?payment=success&provider=payos`,
-        cancelUrl: `${config.frontendUrl}${returnPath}?payment=cancel&provider=payos`,
+        returnUrl: returnUrl.toString(),
+        cancelUrl: cancelUrl.toString(),
         expiredAt: Math.floor(expiresAt.getTime() / 1000),
     });
 
