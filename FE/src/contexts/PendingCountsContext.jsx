@@ -5,6 +5,7 @@ const EMPTY_COUNTS = {
     organizerRequests: 0,
     events: 0,
     withdrawals: 0,
+    supportTickets: 0,
 };
 
 const PendingCountsContext = createContext({

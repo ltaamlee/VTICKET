@@ -147,7 +147,7 @@ export default function WithdrawRequestModal({
                 error={error}
                 submitText="Gửi yêu cầu rút"
             >
-                <div className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-700">
+                <div className="px-4 py-3 text-xl text-blue-700">
                     Số dư khả dụng:{" "}
                     <span className="font-semibold">{formatVnd(availableBalance)}</span>
                     {platform && <span className="ml-1">(ví hệ thống)</span>}
@@ -251,25 +251,6 @@ export default function WithdrawRequestModal({
                         </p>
                     )}
                 </div>
-
-                {/* Xem trước phí */}
-                <div className="space-y-1.5 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm">
-                    <div className="flex justify-between text-gray-600">
-                        <span>Số tiền yêu cầu</span>
-                        <span className="font-medium">{formatVnd(preview.amount)}</span>
-                    </div>
-                    <div className="flex justify-between text-gray-600">
-                        <span>Phí rút</span>
-                        <span className="font-medium">-{formatVnd(preview.fee)}</span>
-                    </div>
-                    <div className="flex justify-between border-t border-gray-200 pt-1.5 text-gray-900">
-                        <span className="font-semibold">Thực nhận</span>
-                        <span className="font-bold text-emerald-600">
-                            {formatVnd(preview.net)}
-                        </span>
-                    </div>
-                </div>
-
                 <div>
                     <label className={FORM_PANEL_LABEL_CLASS}>Ghi chú (tùy chọn)</label>
                     <input
@@ -278,15 +259,10 @@ export default function WithdrawRequestModal({
                         onChange={(e) => setNote(e.target.value)}
                         maxLength={255}
                         disabled={submitting}
-                        placeholder="Ví dụ: rút doanh thu tháng 12"
+                        placeholder="Ví dụ: Tiền hoàn bán vé ABC"
                         className={FORM_PANEL_INPUT_CLASS}
                     />
                 </div>
-
-                <p className="text-xs text-gray-500">
-                    Tiền được giữ ngay khi gửi yêu cầu và chỉ trừ khỏi ví khi cổng chi trả xác
-                    nhận đã chuyển thành công. Nếu chi trả thất bại, tiền được hoàn lại đầy đủ.
-                </p>
             </FormPanel>
 
             {showAddAccount && (

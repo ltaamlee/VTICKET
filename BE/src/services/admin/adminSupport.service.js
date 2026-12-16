@@ -220,20 +220,283 @@ class AdminSupportService {
         };
     }
 
-    // Thống kê nhanh cho trang hỗ trợ.
+    // Thống kê cho trang hỗ trợ (dữ liệu chính là SupportTicket, email chỉ là kênh gửi).
     async getStats() {
-        const [total, sent, failed, last7Days] = await Promise.all([
-            prisma.supportEmail.count(),
+        const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+        const active = { deletedAt: null };
+        const [
+            sent,
+            failed,
+            last7Days,
+            openTickets,
+            inProgressTickets,
+            resolvedTickets,
+            closedTickets,
+            unreadTickets,
+            trashedTickets,
+            starredTickets,
+        ] = await Promise.all([
             prisma.supportEmail.count({ where: { status: "SENT" } }),
             prisma.supportEmail.count({ where: { status: "FAILED" } }),
-            prisma.supportEmail.count({
-                where: {
-                    createdAt: { gte: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) },
-                },
-            }),
+            prisma.supportEmail.count({ where: { createdAt: { gte: sevenDaysAgo } } }),
+            prisma.supportTicket.count({ where: { ...active, status: "OPEN" } }),
+            prisma.supportTicket.count({ where: { ...active, status: "IN_PROGRESS" } }),
+            prisma.supportTicket.count({ where: { ...active, status: "RESOLVED" } }),
+            prisma.supportTicket.count({ where: { ...active, status: "CLOSED" } }),
+            prisma.supportTicket.count({ where: { ...active, readAt: null } }),
+            prisma.supportTicket.count({ where: { deletedAt: { not: null } } }),
+            prisma.supportTicket.count({ where: { ...active, isStarred: true } }),
         ]);
 
-        return { total, sent, failed, last7Days };
+        const incoming = openTickets + inProgressTickets + resolvedTickets + closedTickets;
+        const handled = resolvedTickets + closedTickets;
+
+        return {
+            // Toàn bộ email trong hệ thống (cả gửi đi lẫn nhận về).
+            total: sent + failed + incoming,
+            sent,
+            failed,
+            last7Days,
+            incoming,
+            tickets: {
+                total: incoming,
+                open: openTickets,
+                inProgress: inProgressTickets,
+                resolved: resolvedTickets,
+                closed: closedTickets,
+                // Đã gửi phản hồi / đã giải quyết.
+                sent: handled,
+                // Còn phải xử lý.
+                pending: openTickets + inProgressTickets,
+                unread: unreadTickets,
+                trashed: trashedTickets,
+                starred: starredTickets,
+            },
+        };
+    }
+
+    // ===== Yêu cầu hỗ trợ NGƯỜI DÙNG gửi lên (SupportTicket) =====
+    // Đây là hộp thư đến: các phiếu do form CSKH / chatbot tạo, chưa từng nằm
+    // trong bảng SupportEmail (bảng đó chỉ lưu email admin gửi đi).
+    async listTickets({ page = 1, keyword = "", status = "", folder = "INBOX" } = {}) {
+        const currentPage = Math.max(1, Number(page) || 1);
+        const pageSize = await resolvePageSize();
+        const skip = (currentPage - 1) * pageSize;
+
+        const searchKeyword = typeof keyword === "string" ? keyword.trim() : "";
+        const where = {};
+
+        // Folder kiểu Gmail: thùng rác tách riêng, còn lại đều đã xóa mềm.
+        if (folder === "TRASH") {
+            where.deletedAt = { not: null };
+        } else {
+            where.deletedAt = null;
+            if (folder === "UNREAD") {
+                where.readAt = null;
+            } else if (folder === "STARRED") {
+                where.isStarred = true;
+            } else if (folder === "SENT") {
+                where.status = { in: ["RESOLVED", "CLOSED"] };
+            }
+        }
+
+        if (searchKeyword) {
+            const or = [
+                { name: { contains: searchKeyword, mode: "insensitive" } },
+                { email: { contains: searchKeyword, mode: "insensitive" } },
+                { subject: { contains: searchKeyword, mode: "insensitive" } },
+                { message: { contains: searchKeyword, mode: "insensitive" } },
+            ];
+            // Tìm theo mã ObjectId: chỉ thêm điều kiện khi từ khóa đúng dạng
+            // ObjectId (24 ký tự hex) hoặc là hậu tố mã hiển thị (#XXXXXX).
+            // Prisma/Mongo sẽ lỗi Malformed ObjectID nếu contains trên field id.
+            const hexId = searchKeyword.replace(/^#/, "");
+            if (/^[0-9a-fA-F]{24}$/.test(hexId)) {
+                or.push({ id: hexId });
+            } else if (/^[0-9a-fA-F]{4,6}$/.test(hexId)) {
+                // Mã hiển thị là 6 ký tự cuối của id: không lọc bằng Prisma được
+                // trên Mongo nên bỏ qua, tìm theo các field text ở trên.
+            }
+            where.OR = or;
+        }
+
+        if (status === "PENDING") {
+            where.status = { in: ["OPEN", "IN_PROGRESS"] };
+        } else if (["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(status)) {
+            where.status = status;
+        }
+
+        const [items, total] = await Promise.all([
+            prisma.supportTicket.findMany({
+                where,
+                skip,
+                take: pageSize,
+                orderBy: { createdAt: "desc" },
+                include: {
+                    replies: { orderBy: { createdAt: "asc" }, select: { id: true } },
+                    user: { select: { id: true, email: true, username: true, profile: { select: { fullName: true } } } },
+                    event: { select: { id: true, name: true } },
+                },
+            }),
+            prisma.supportTicket.count({ where }),
+        ]);
+
+        const tickets = items.map(({ replies, ...ticket }) => ({
+            ...ticket,
+            replyCount: replies?.length || 0,
+            preview: String(ticket.message || "").replace(/\s+/g, " ").trim().slice(0, 160),
+        }));
+
+        return {
+            tickets,
+            pagination: {
+                currentPage,
+                pageSize,
+                total,
+                totalPages: Math.max(1, Math.ceil(total / pageSize)),
+            },
+        };
+    }
+
+    // Chi tiết một phiếu hỗ trợ kèm lịch sử trao đổi (phản hồi đã lưu trong DB).
+    async getTicketDetail(ticketId) {
+        const ticket = await prisma.supportTicket.findUnique({
+            where: { id: ticketId },
+            include: {
+                user: {
+                    select: {
+                        id: true, email: true, username: true,
+                        role: { select: { roleName: true } },
+                        profile: { select: { fullName: true, phone: true } },
+                    },
+                },
+                event: { select: { id: true, name: true } },
+                replies: {
+                    orderBy: { createdAt: "asc" },
+                    include: { sender: { select: { id: true, email: true, username: true } } },
+                },
+            },
+        });
+        if (!ticket) {
+            throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        }
+        return ticket;
+    }
+
+    // Mở thư = đã đọc (không đổi trạng thái xử lý).
+    async markTicketRead(ticketId) {
+        const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
+        if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        if (ticket.readAt) return ticket;
+        return prisma.supportTicket.update({
+            where: { id: ticketId },
+            data: { readAt: new Date() },
+        });
+    }
+
+    // Bật/tắt sao quan trọng (kiểu Gmail).
+    async setTicketStarred(ticketId, starred) {
+        const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
+        if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        return prisma.supportTicket.update({
+            where: { id: ticketId },
+            data: { isStarred: Boolean(starred) },
+        });
+    }
+
+    // Xóa mềm / khôi phục.
+    async setTicketDeleted(ticketId, deleted) {
+        const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
+        if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        return prisma.supportTicket.update({
+            where: { id: ticketId },
+            data: { deletedAt: deleted ? new Date() : null },
+        });
+    }
+
+    // Cập nhật trạng thái xử lý phiếu.
+    async updateTicketStatus(ticketId, status) {
+        if (!["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(status)) {
+            throw new BadRequestException("Trạng thái không hợp lệ");
+        }
+        const existing = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
+        if (!existing) {
+            throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        }
+        return prisma.supportTicket.update({
+            where: { id: ticketId },
+            data: { status },
+        });
+    }
+
+    /**
+     * Phản hồi ticket: lưu vào DB trước, gửi email sau.
+     * Chỉ khi email gửi thành công mới đánh dấu ticket RESOLVED (Đã gửi).
+     */
+    async replyToTicket(senderId, ticketId, { subject, contentHtml } = {}) {
+        const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
+        if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
+        if (ticket.deletedAt) throw new BadRequestException("Yêu cầu đã nằm trong thùng rác");
+
+        const normalizedSubject = (typeof subject === "string" && subject.trim())
+            ? subject.trim()
+            : `Re: ${ticket.subject}`;
+        if (normalizedSubject.length > 200) throw new BadRequestException("Tiêu đề tối đa 200 ký tự");
+
+        const safeHtml = sanitizeHtml(contentHtml);
+        if (!stripHtml(safeHtml)) throw new BadRequestException("Nội dung phản hồi không được để trống");
+
+        const sender = await prisma.user.findUnique({
+            where: { id: senderId },
+            select: { username: true, email: true },
+        });
+        const adminName = sender?.username ? `Bộ phận hỗ trợ ${sender.username}` : "Đội ngũ VTicket";
+
+        // 1) Lưu phản hồi vào DB trước (trạng thái gửi tạm thời PENDING).
+        const saved = await prisma.supportEmail.create({
+            data: {
+                ticketId: ticket.id,
+                recipientId: ticket.userId || null,
+                recipientEmail: ticket.email,
+                senderId,
+                subject: normalizedSubject,
+                contentHtml: safeHtml,
+                status: "PENDING",
+            },
+        });
+
+        // 2) Gửi email qua SMTP.
+        try {
+            const sentInfo = await emailService.sendSupportEmail({
+                to: ticket.email,
+                subject: normalizedSubject,
+                contentHtml: safeHtml,
+                adminName,
+                replyTo: process.env.EMAIL_USER || undefined,
+            });
+            console.log(`[AdminSupport] Reply sent ticket=${ticket.id} to=${ticket.email} messageId=${sentInfo?.messageId || "(none)"}`);
+        } catch (error) {
+            const errorMessage = error.code || error.message || "Gửi email thất bại";
+            console.error(`[AdminSupport] Reply FAILED ticket=${ticket.id} to=${ticket.email} error=${errorMessage}`);
+            await prisma.supportEmail.update({ where: { id: saved.id }, data: { status: "FAILED", errorMessage } });
+            // Gửi thất bại: phiếu quay về đang xử lý để thử lại.
+            await prisma.supportTicket.update({ where: { id: ticket.id }, data: { status: "IN_PROGRESS", readAt: ticket.readAt || new Date() } });
+            const err = new BadRequestException(
+                errorMessage === "SMTP_NOT_CONFIGURED" ? "Chưa cấu hình SMTP để gửi email hỗ trợ" : "Gửi email thất bại, vui lòng thử lại"
+            );
+            err.supportEmailId = saved.id;
+            throw err;
+        }
+
+        await prisma.supportEmail.update({ where: { id: saved.id }, data: { status: "SENT", errorMessage: null } });
+
+        // 3) Gửi thành công -> Đã gửi (RESOLVED) + đã đọc.
+        const updated = await prisma.supportTicket.update({
+            where: { id: ticket.id },
+            data: { status: "RESOLVED", readAt: ticket.readAt || new Date() },
+        });
+
+        return { id: saved.id, status: "SENT", ticket: updated, reply: saved };
     }
 }
 

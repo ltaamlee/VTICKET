@@ -28,7 +28,7 @@ enum EventStatus {
   PENDING
   APPROVED
   REJECTED
-  COMPLETED
+  ENDED
   CANCELLED
   SUSPENDED
 }
@@ -268,6 +268,7 @@ model User {
   bankAccounts      UserBankAccount[]
   receivedSupportEmails SupportEmail[] @relation("SupportEmailRecipient")
   sentSupportEmails     SupportEmail[] @relation("SupportEmailSender")
+  supportTickets        SupportTicket[]
 
   @@map("users")
 }
@@ -276,8 +277,11 @@ model User {
 // Lưu bản ghi để Admin xem lại lịch sử đã gửi, kể cả khi gửi thất bại.
 model SupportEmail {
   id             String   @id @default(auto()) @map("_id") @db.ObjectId
-  recipientId    String   @db.ObjectId
-  recipient      User     @relation("SupportEmailRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  // Phản hồi gắn với Support Ticket (lịch sử trao đổi); email gửi riêng lẻ để trống.
+  ticketId       String?  @db.ObjectId @map("ticket_id")
+  ticket         SupportTicket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  recipientId    String?  @db.ObjectId
+  recipient      User?    @relation("SupportEmailRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
   // Ảnh chụp email người nhận tại thời điểm gửi (phòng khi tài khoản đổi email).
   recipientEmail String   @map("recipient_email")
   senderId       String   @db.ObjectId
@@ -290,6 +294,7 @@ model SupportEmail {
   createdAt      DateTime @default(now())
 
   @@index([recipientId, createdAt])
+  @@index([ticketId, createdAt])
   @@index([status])
   @@map("supportEmails")
 }
@@ -358,6 +363,7 @@ model Event {
   sessions    EventSession[]
   tickets     Ticket[]
   posts       Post[]
+  supportTickets SupportTicket[]
   @@index([organizerId])
   @@index([categoryId])
   @@index([status])
@@ -870,6 +876,7 @@ enum SupportTicketStatus {
   OPEN
   IN_PROGRESS
   RESOLVED
+  CLOSED
 }
 
 model ChatSession {
@@ -902,13 +909,21 @@ model ChatMessage {
 model SupportTicket {
   id          String              @id @default(auto()) @map("_id") @db.ObjectId
   userId      String?             @db.ObjectId
+  user        User?               @relation(fields: [userId], references: [id], onDelete: SetNull)
   eventId     String?             @db.ObjectId
+  event       Event?              @relation(fields: [eventId], references: [id], onDelete: SetNull)
   organizerId String?             @db.ObjectId
   name        String
   email       String
   subject     String
   message     String
   status      SupportTicketStatus @default(OPEN)
+  // Đã đọc/chưa đọc kiểu hộp thư; xóa mềm vào thùng rác.
+  readAt      DateTime?           @map("read_at")
+  deletedAt   DateTime?           @map("deleted_at")
+  // Đánh dấu quan trọng (sao) kiểu Gmail.
+  isStarred   Boolean             @default(false) @map("is_starred")
+  replies     SupportEmail[]
   createdAt   DateTime            @default(now())
   updatedAt   DateTime            @updatedAt
 

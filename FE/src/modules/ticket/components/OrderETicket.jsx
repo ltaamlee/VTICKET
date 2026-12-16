@@ -39,10 +39,6 @@ function Row({ label, value, mono = false }) {
     );
 }
 
-/**
- * Thẻ vé điện tử (e-ticket) kiểu "thank you ticket": đầu thẻ là lời cảm ơn,
- * thân vé là thông tin, cuống dưới có khấc hai bên và mã QR.
- */
 export default function OrderETicket({
     buyerName,
     eventName,

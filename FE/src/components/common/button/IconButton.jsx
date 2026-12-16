@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Eye, Pencil, Trash2, Lock, Unlock, CheckCircle, XCircle, Copy } from "lucide-react";
+import { Eye, Pencil, Trash2, Lock, Unlock, CheckCircle, XCircle, Copy, RefreshCw } from "lucide-react";
 
 const icons = {
     view: Eye,
@@ -11,6 +11,7 @@ const icons = {
     unlock: Unlock,
     approve: CheckCircle,
     reject: XCircle,
+    refresh: RefreshCw,
 };
 
 const variants = {
@@ -22,6 +23,7 @@ const variants = {
     unlock: "bg-emerald-50 text-emerald-600 hover:bg-emerald-600",
     approve: "bg-emerald-50 text-emerald-600 hover:bg-emerald-600",
     reject: "bg-red-50 text-red-600 hover:bg-red-600",
+    refresh: "bg-[#eff6ff] text-[#2563eb] hover:bg-[#2563eb]",
 };
 
 function IconButton({

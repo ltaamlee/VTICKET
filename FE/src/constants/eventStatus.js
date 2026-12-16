@@ -11,7 +11,7 @@ export const EVENT_STATUS_META = {
     REJECTED: { label: "Bị từ chối", tone: "danger" },
     SUSPENDED: { label: "Tạm ngưng", tone: "orange" },
     CANCELLED: { label: "Đã hủy", tone: "neutral" },
-    COMPLETED: { label: "Đã kết thúc", tone: "info" },
+    ENDED: { label: "Đã kết thúc", tone: "info" },
 };
 
 export function getEventStatusMeta(status) {

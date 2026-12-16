@@ -9,9 +9,7 @@ function formatDateTime(value) {
     });
 }
 
-/**
- * Một hạng vé trong đơn: thông tin loại vé + danh sách mã vé / ghế.
- */
+
 export default function OrderTicketCard({ item }) {
     const event = item.ticketType?.event;
     const session = item.ticketType?.session;

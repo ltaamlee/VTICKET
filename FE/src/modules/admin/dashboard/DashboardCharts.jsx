@@ -121,7 +121,7 @@ const EVENT_STATUS_COLORS = {
     REJECTED: "#ef4444",
     SUSPENDED: "#f97316",
     CANCELLED: "#64748b",
-    COMPLETED: "#10b981",
+    ENDED: "#10b981",
 };
 
 function DonutChart({ data, colors, height = 240 }) {

@@ -817,14 +817,19 @@ async function cancelWithdraw(userId, requestId) {
 
 // ==================== ADMIN GIÁM SÁT / ĐỐI SOÁT ====================
 
-async function listAllWithdrawRequests({ status, keyword, page = 1 } = {}) {
+async function listAllWithdrawRequests({ status, keyword, organizerId, page = 1 } = {}) {
     const currentPage = Math.max(1, Number(page) || 1);
     const pageSize = await resolvePageSize();
 
     // Trang admin chỉ hiển thị yêu cầu rút của Ban tổ chức / Admin.
     // Ví cá nhân của khách hàng (USER) rút tự động qua payout adapter nên
     // không cần admin theo dõi; USER vẫn rút được bình thường.
-    const where = { user: { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } } };
+    const where = {
+        user: {
+            ...(organizerId && String(organizerId).trim() ? { id: String(organizerId).trim() } : {}),
+            role: { roleName: { in: ["ORGANIZER", "ADMIN"] } },
+        },
+    };
     if (status && status !== "all") where.status = status;
     if (keyword && typeof keyword === "string" && keyword.trim()) {
         const term = keyword.trim();

@@ -41,7 +41,7 @@ const eventStatusLabels = {
     APPROVED: "Đã duyệt",
     REJECTED: "Bị từ chối",
     CANCELLED: "Đã hủy",
-    COMPLETED: "Đã kết thúc",
+    ENDED: "Đã kết thúc",
     SUSPENDED: "Tạm ngưng",
 };
 

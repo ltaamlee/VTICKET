@@ -130,7 +130,6 @@ export default function TicketDetailModal({ ticket, onClose }) {
                         <InfoRow label="Ghế">
                             {seat.rowLabel}
                             {seat.seatNumber}
-                            {seat.zone?.name ? ` · ${seat.zone.name}` : ""}
                         </InfoRow>
                     )}
                     <InfoRow label="Thời gian">

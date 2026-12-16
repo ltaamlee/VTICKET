@@ -27,6 +27,8 @@ router.get("/pending-counts", adminDashboardController.getPendingCounts);
 // Users
 router.get("/users", adminUserController.getUsers)
 router.get("/user-stats", adminUserController.getUserStats);
+// Tra tài khoản theo email - phải đặt TRƯỚC /users/:id để không bị hiểu là id.
+router.get("/users/lookup", adminUserController.findByEmail);
 router.put("/users/:id", adminUserController.updateUser);
 router.delete("/users/:id", adminUserController.deleteUser);
 
@@ -86,5 +88,15 @@ router.get("/support/stats", adminSupportController.stats);
 router.get("/support/emails", adminSupportController.list);
 router.get("/support/emails/:id", adminSupportController.detail);
 router.post("/support/emails", adminSupportController.send);
+
+// Hộp thư đến: yêu cầu hỗ trợ do người dùng gửi (form CSKH / chatbot)
+router.get("/support/tickets", adminSupportController.tickets);
+router.get("/support/tickets/:id", adminSupportController.ticketDetail);
+router.patch("/support/tickets/:id/status", adminSupportController.updateTicket);
+router.patch("/support/tickets/:id/read", adminSupportController.markTicketRead);
+router.patch("/support/tickets/:id/star", adminSupportController.starTicket);
+router.patch("/support/tickets/:id/delete", adminSupportController.deleteTicket);
+router.patch("/support/tickets/:id/restore", adminSupportController.restoreTicket);
+router.post("/support/tickets/:id/reply", adminSupportController.replyTicket);
 
 module.exports = router;

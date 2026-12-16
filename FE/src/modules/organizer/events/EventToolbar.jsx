@@ -9,7 +9,7 @@ const STATUS_OPTIONS = [
     { value: "REJECTED", label: "Bị từ chối" },
     { value: "SUSPENDED", label: "Đang bị khóa" },
     { value: "CANCELLED", label: "Đã hủy" },
-    { value: "COMPLETED", label: "Đã kết thúc" },
+    { value: "ENDED", label: "Đã kết thúc" },
 ];
 
 function EventToolbar({

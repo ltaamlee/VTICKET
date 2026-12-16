@@ -320,11 +320,6 @@ export default function EventSessionForm({
                             </div>
                         </div>
 
-                        <p className="text-xs text-gray-500">
-                            Thời gian mở bán vé được thiết lập chung cho cả sự
-                            kiện ở phần Thời gian bên trên.
-                        </p>
-
                         <div className="flex gap-3 pt-2">
                             <Button
                                 type="button"
@@ -387,9 +382,7 @@ export default function EventSessionForm({
                                         <p className="text-sm font-medium text-gray-900">
                                             {new Date(
                                                 session.startAt
-                                            ).toLocaleDateString("vi-VN", {
-                                                month: "short",
-                                                day: "numeric",
+                                            ).toLocaleTimeString("vi-VN", {
                                                 hour: "2-digit",
                                                 minute: "2-digit",
                                             })}{" "}

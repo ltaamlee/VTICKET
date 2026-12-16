@@ -9,17 +9,10 @@ import ResaleEventCard from "../components/ResaleEventCard";
 import EventFilterBar from "../../event/components/list/EventFilterBar";
 import SellTicketModal from "../components/SellTicketModal";
 import { listResaleEvents } from "../services/resaleService";
-import { getCategories } from "../../event/services/eventService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useAlert } from "../../../contexts/AlertContext";
 
-/**
- * ResalePage - Sàn vé bán lại.
- *
- * Bố cục giống trang /events: sidebar bộ lọc nâng cao bên trái, thanh danh mục
- * + sắp xếp, tag bộ lọc đang áp dụng và lưới card sự kiện có vé bán lại.
- */
 const ResalePage = () => {
     const PAGE_SIZE = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
@@ -27,9 +20,8 @@ const ResalePage = () => {
     const { showAlert } = useAlert();
     const [sellOpen, setSellOpen] = useState(false);
 
-    // Bộ lọc đọc từ URL (giống trang sự kiện)
+    // Bộ lọc đọc từ URL
     const keyword = searchParams.get("keyword") || "";
-    const categoryId = searchParams.get("categoryId") || "";
     const location = searchParams.get("location") || "";
     const timeFrame = searchParams.get("timeFrame") || "";
     const startDate = searchParams.get("startDate") || "";
@@ -41,7 +33,6 @@ const ResalePage = () => {
 
     const [sortBy, sortOrder] = sortParam.split("_");
 
-    const [categories, setCategories] = useState([]);
     const [events, setEvents] = useState([]);
     const [pagination, setPagination] = useState({
         currentPage: 1,
@@ -49,6 +40,7 @@ const ResalePage = () => {
         total: 0,
         totalPages: 0,
     });
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -79,24 +71,7 @@ const ResalePage = () => {
 
     const handleResetFilters = () => setSearchParams({});
 
-    // Danh mục cho thanh chọn nhanh
-    useEffect(() => {
-        let isMounted = true;
-
-        getCategories()
-            .then((res) => {
-                if (!isMounted) return;
-                if (res.data?.categories) setCategories(res.data.categories);
-                else if (Array.isArray(res.data)) setCategories(res.data);
-            })
-            .catch(() => {});
-
-        return () => {
-            isMounted = false;
-        };
-    }, []);
-
-    // Tải sự kiện có vé bán lại mỗi khi bộ lọc thay đổi
+    // Tải sự kiện có vé bán lại
     useEffect(() => {
         let isMounted = true;
 
@@ -109,7 +84,6 @@ const ResalePage = () => {
                     page,
                     pageSize: PAGE_SIZE,
                     keyword,
-                    categoryId,
                     location,
                     timeFrame,
                     startDate,
@@ -154,7 +128,6 @@ const ResalePage = () => {
     }, [
         page,
         keyword,
-        categoryId,
         location,
         timeFrame,
         startDate,
@@ -182,11 +155,8 @@ const ResalePage = () => {
                 <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
                     <div>
                         <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-                            Sàn vé bán lại
+                            RESALE MARKETPLACE
                         </h1>
-                        <p className="mt-1.5 text-sm text-gray-500">
-                            Mua lại vé từ người khác hoặc đăng bán vé bạn không dùng tới.
-                        </p>
                     </div>
 
                     {isAuthenticated && (
@@ -202,19 +172,8 @@ const ResalePage = () => {
                 </div>
 
                 <div className="flex items-start gap-8">
-                    {/* Cột kết quả */}
                     <div className="min-w-0 flex-1">
-                        <EventFilterBar
-                            categories={categories}
-                            selectedCategory={categoryId}
-                            onCategoryChange={(catId) =>
-                                handleFilterChange("categoryId", catId)
-                            }
-                            sortBy={sortParam}
-                            onSortChange={(val) => handleFilterChange("sort", val)}
-                            totalEvents={total}
-                        />
-
+                        {/* Thanh lọc và sắp xếp - không còn danh mục */}
                         {error && (
                             <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
                                 {error}
@@ -240,17 +199,6 @@ const ResalePage = () => {
                                     <h3 className="text-base font-semibold text-gray-900">
                                         Chưa có sự kiện bán lại
                                     </h3>
-                                    <p className="mt-1.5 max-w-md text-sm text-gray-500">
-                                        Không có sự kiện nào khớp với bộ lọc hiện tại. Thử nới lỏng bộ lọc hoặc quay lại sau nhé.
-                                    </p>
-
-                                    <button
-                                        type="button"
-                                        onClick={handleResetFilters}
-                                        className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-blue-700"
-                                    >
-                                        Xóa tất cả bộ lọc
-                                    </button>
                                 </div>
                             ) : (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">

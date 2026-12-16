@@ -189,6 +189,7 @@ const menuItems = [
     {
         label: "Email Support",
         path: "/admin/support",
+        badgeKey: "supportTickets",
         icon: (
             <svg
                 className="h-5 w-5"

@@ -103,7 +103,7 @@ class AdminDashboardService {
             prisma.user.count({ where: inPrev("createdAt") }),
             // ----- Sự kiện -----
             prisma.event.count(),
-            prisma.event.count({ where: { status: { in: ["APPROVED", "COMPLETED"] } } }),
+            prisma.event.count({ where: { status: { in: ["APPROVED", "ENDED"] } } }),
             prisma.event.count({ where: { status: "PENDING" } }),
             prisma.event.groupBy({ by: ["status"], _count: { _all: true } }),
             prisma.event.findMany({
@@ -510,15 +510,20 @@ class AdminDashboardService {
     };
 
     getPendingCounts = async () => {
-        const [organizerRequests, events, withdrawals] = await Promise.all([
-            prisma.organizerRequest.count({ where: { status: "PENDING" } }),
-            prisma.event.count({ where: { status: "PENDING" } }),
-            prisma.withdrawRequest.count({
-                where: { status: { in: WITHDRAW_ACTIVE } },
-            }),
-        ]);
+        const [organizerRequests, events, withdrawals, supportTickets] =
+            await Promise.all([
+                prisma.organizerRequest.count({ where: { status: "PENDING" } }),
+                prisma.event.count({ where: { status: "PENDING" } }),
+                prisma.withdrawRequest.count({
+                    where: { status: { in: WITHDRAW_ACTIVE } },
+                }),
+                // Yêu cầu hỗ trợ chưa đọc (badge kiểu hộp thư).
+                prisma.supportTicket.count({
+                    where: { deletedAt: null, readAt: null },
+                }),
+            ]);
 
-        return { organizerRequests, events, withdrawals };
+        return { organizerRequests, events, withdrawals, supportTickets };
     };
 }
 

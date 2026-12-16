@@ -126,7 +126,7 @@ export function listAllWithdrawals(params = {}) {
     return apiRequest(`/admin/withdrawals${toQuery(params)}`, { method: "GET" });
 }
 
-// Chi tiết yêu cầu: ảnh chụp TK nhận tiền, QR VietQR, sổ cái liên quan
+// Chi tiết yêu cầu: ảnh chụp TK nhận tiền, QR VietQR
 export function getWithdrawalDetail(id) {
     return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}`, { method: "GET" });
 }

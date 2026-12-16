@@ -1,35 +1,48 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+    Inbox,
     Mail,
+    MailOpen,
     Send,
-    MailCheck,
-    MailX,
-    Clock,
+    Trash2,
+    RotateCcw,
     Search,
     X,
-    ChevronRight,
-    UserRound,
-    Inbox,
+    Reply,
+    ChevronLeft,
+    Star,
 } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
 import { Badge } from "../../../components/common/badge/Badge";
-import StatCard from "../../../components/common/stats/StatCard";
 import TextEditor from "../../../components/common/editor/TextEditor";
-import { getUsers } from "../services/userService";
+import { usePendingCounts } from "../../../contexts/PendingCountsContext";
 import {
     getSupportStats,
-    listSupportEmails,
-    getSupportEmailDetail,
-    sendSupportEmail,
+    listSupportTickets,
+    getSupportTicketDetail,
+    markSupportTicketRead,
+    setSupportTicketStarred,
+    deleteSupportTicket,
+    restoreSupportTicket,
+    replySupportTicket,
 } from "../services/supportService";
 
-const STATUS_FILTERS = [
-    { key: "", label: "Tất cả" },
-    { key: "SENT", label: "Đã gửi" },
-    { key: "FAILED", label: "Thất bại" },
+const FOLDERS = [
+    { key: "INBOX", label: "Tất cả yêu cầu", icon: Inbox },
+    { key: "UNREAD", label: "Chưa đọc", icon: Mail },
+    { key: "STARRED", label: "Quan trọng", icon: Star },
+    { key: "SENT", label: "Đã gửi", icon: Send },
+    { key: "TRASH", label: "Đã xóa", icon: Trash2 },
 ];
+
+const STATUS_META = {
+    OPEN: { label: "Chưa xử lý", tone: "warning" },
+    IN_PROGRESS: { label: "Chưa xử lý", tone: "warning" },
+    RESOLVED: { label: "Đã gửi", tone: "success" },
+    CLOSED: { label: "Đã gửi", tone: "success" },
+};
 
 function formatDateTime(value) {
     if (!value) return "—";
@@ -42,44 +55,81 @@ function formatDateTime(value) {
     });
 }
 
-function MailStatusBadge({ status }) {
-    const isSent = status === "SENT";
+function formatRelative(value) {
+    if (!value) return "—";
+    const diff = Date.now() - new Date(value).getTime();
+    const minutes = Math.floor(diff / 60000);
+    if (minutes < 1) return "Vừa xong";
+    if (minutes < 60) return `${minutes} phút trước`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours} giờ trước`;
+    const days = Math.floor(hours / 24);
+    if (days < 7) return `${days} ngày trước`;
+    return formatDateTime(value);
+}
+
+function categoryOf(ticket) {
+    if (ticket.event?.name) return ticket.event.name;
+    const s = String(ticket.subject || "").toLowerCase();
+    if (s.includes("vé qr") || s.includes("email vé")) return "Vé QR";
+    if (s.includes("thanh toán") || s.includes("sepay") || s.includes("đơn hàng")) return "Thanh toán";
+    if (s.includes("tài khoản") || s.includes("đăng nhập")) return "Tài khoản";
+    if (s.includes("sự kiện")) return "Sự kiện";
+    return "Khác";
+}
+
+// Đánh dấu Gmail
+function StarButton({ starred, onToggle, size = 16 }) {
     return (
-        <Badge
-            tone={isSent ? "success" : "danger"}
-            size="xs"
-            icon={isSent ? MailCheck : MailX}
+        <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); onToggle?.(); }}
+            title={starred ? "Bỏ đánh dấu quan trọng" : "Đánh dấu quan trọng"}
+            aria-label={starred ? "Bỏ đánh dấu quan trọng" : "Đánh dấu quan trọng"}
+            aria-pressed={!!starred}
+            className="shrink-0 rounded p-1 transition hover:bg-gray-100"
         >
-            {isSent ? "Đã gửi" : "Thất bại"}
+            <Star
+                size={size}
+                className={starred ? "fill-amber-400 text-amber-400" : "text-gray-300"}
+            />
+        </button>
+    );
+}
+
+function StatusBadge({ status }) {
+    const meta = STATUS_META[status] || STATUS_META.OPEN;
+    return (
+        <Badge tone={meta.tone} size="xs">
+            {meta.label}
         </Badge>
     );
 }
 
+
 export default function SupportManagementPage() {
-    // Thống kê + lịch sử
+    const { refreshPendingCounts } = usePendingCounts();
     const [stats, setStats] = useState(null);
-    const [emails, setEmails] = useState([]);
-    const [pagination, setPagination] = useState(null);
-    const [page, setPage] = useState(1);
-    const [status, setStatus] = useState("");
-    const [keyword, setKeyword] = useState("");
-    const [searchTerm, setSearchTerm] = useState("");
-    const [loadingList, setLoadingList] = useState(true);
     const [notice, setNotice] = useState(null);
 
-    // Chi tiết email đang xem
-    const [selectedId, setSelectedId] = useState(null);
-    const [selectedEmail, setSelectedEmail] = useState(null);
-    const [loadingDetail, setLoadingDetail] = useState(false);
+    const [folder, setFolder] = useState("INBOX");
+    const [tickets, setTickets] = useState([]);
+    const [pagination, setPagination] = useState(null);
+    const [page, setPage] = useState(1);
+    const [keyword, setKeyword] = useState("");
+    const [searchTerm, setSearchTerm] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [listError, setListError] = useState("");
 
-    // Soạn email
-    const [recipient, setRecipient] = useState(null);
-    const [userKeyword, setUserKeyword] = useState("");
-    const [userOptions, setUserOptions] = useState([]);
-    const [searchingUsers, setSearchingUsers] = useState(false);
-    const [subject, setSubject] = useState("");
-    const [contentHtml, setContentHtml] = useState("");
+    const [selectedId, setSelectedId] = useState(null);
+    const [selectedTicket, setSelectedTicket] = useState(null);
+    const [loadingDetail, setLoadingDetail] = useState(false);
+    const [detailError, setDetailError] = useState("");
+
+    const [replySubject, setReplySubject] = useState("");
+    const [replyContent, setReplyContent] = useState("");
     const [sending, setSending] = useState(false);
+    const [acting, setActing] = useState(false);
 
     const loadStats = useCallback(async () => {
         try {
@@ -90,125 +140,229 @@ export default function SupportManagementPage() {
         }
     }, []);
 
-    const loadEmails = useCallback(async () => {
+    const loadTickets = useCallback(async () => {
         try {
-            setLoadingList(true);
-            const res = await listSupportEmails({ page, keyword, status });
-            setEmails(res.data?.emails || []);
+            setLoading(true);
+            setListError("");
+            const res = await listSupportTickets({ page, keyword, folder });
+            setTickets(res.data?.tickets || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể tải lịch sử email hỗ trợ" });
-            setEmails([]);
+            setListError(err.message || "Không thể tải danh sách yêu cầu hỗ trợ");
+            setTickets([]);
         } finally {
-            setLoadingList(false);
+            setLoading(false);
         }
-    }, [page, keyword, status]);
+    }, [page, keyword, folder]);
 
     useEffect(() => {
         loadStats();
     }, [loadStats]);
 
     useEffect(() => {
-        loadEmails();
-    }, [loadEmails]);
+        loadTickets();
+    }, [loadTickets]);
 
-    // Tìm người nhận (debounce nhẹ bằng setTimeout)
-    useEffect(() => {
-        const term = userKeyword.trim();
-        if (!term) {
-            setUserOptions([]);
-            return;
-        }
+    const folderCounts = useMemo(
+        () => ({
+            INBOX: stats?.tickets?.total ?? 0,
+            UNREAD: stats?.tickets?.unread ?? 0,
+            STARRED: stats?.tickets?.starred ?? 0,
+            SENT: stats?.tickets?.sent ?? 0,
+            TRASH: stats?.tickets?.trashed ?? 0,
+        }),
+        [stats]
+    );
 
-        const timer = setTimeout(async () => {
-            try {
-                setSearchingUsers(true);
-                const res = await getUsers({ page: 1, keyword: term });
-                setUserOptions((res.data?.users || []).slice(0, 8));
-            } catch {
-                setUserOptions([]);
-            } finally {
-                setSearchingUsers(false);
-            }
-        }, 350);
+    const syncAfterChange = useCallback(async () => {
+        await Promise.all([loadTickets(), loadStats(), refreshPendingCounts()]);
+    }, [loadTickets, loadStats, refreshPendingCounts]);
 
-        return () => clearTimeout(timer);
-    }, [userKeyword]);
-
-    const openDetail = async (id) => {
+    const openTicket = async (id) => {
         setSelectedId(id);
-        setSelectedEmail(null);
+        setSelectedTicket(null);
+        setDetailError("");
+        setReplySubject("");
+        setReplyContent("");
         try {
             setLoadingDetail(true);
-            const res = await getSupportEmailDetail(id);
-            setSelectedEmail(res.data);
+            const res = await getSupportTicketDetail(id);
+            setSelectedTicket(res.data);
+            setReplySubject(res.data?.subject ? `Re: ${res.data.subject}` : "");
+            // Mở thư = đã đọc (server lưu readAt, đổi màu như Gmail).
+            if (!res.data?.readAt && !res.data?.deletedAt) {
+                const readAt = new Date().toISOString();
+                setTickets((prev) =>
+                    prev.map((t) => (t.id === id ? { ...t, readAt } : t))
+                );
+                try {
+                    await markSupportTicketRead(id);
+                    loadStats();
+                    refreshPendingCounts();
+                } catch {
+                    /* không chặn việc xem */
+                }
+            }
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể tải chi tiết email" });
-            setSelectedId(null);
+            setDetailError(err.message || "Không thể tải chi tiết yêu cầu");
         } finally {
             setLoadingDetail(false);
         }
     };
 
-    const resetCompose = () => {
-        setRecipient(null);
-        setUserKeyword("");
-        setUserOptions([]);
-        setSubject("");
-        setContentHtml("");
+    const closeDetail = () => {
+        setSelectedId(null);
+        setSelectedTicket(null);
+        setReplySubject("");
+        setReplyContent("");
     };
 
-    const handleSend = async (e) => {
+    const toggleStarred = async (ticket, nextStarred) => {
+        if (!ticket) return;
+        const prevStarred = !!ticket.isStarred;
+        const apply = (val) => {
+            setTickets((prev) =>
+                folder === "STARRED" && !val
+                    ? prev.filter((t) => t.id !== ticket.id)
+                    : prev.map((t) => (t.id === ticket.id ? { ...t, isStarred: val } : t))
+            );
+            setSelectedTicket((prev) => (prev && prev.id === ticket.id ? { ...prev, isStarred: val } : prev));
+        };
+        apply(nextStarred);
+        try {
+            const res = await setSupportTicketStarred(ticket.id, nextStarred);
+            if (res?.data) {
+                setSelectedTicket((prev) => (prev && prev.id === ticket.id ? { ...prev, ...res.data } : prev));
+                setTickets((prev) => prev.map((t) => (t.id === ticket.id ? { ...t, ...res.data } : t)));
+            }
+            loadStats();
+        } catch (err) {
+            apply(prevStarred);
+            setNotice({ variant: "error", message: err.message || "Không thể cập nhật đánh dấu quan trọng" });
+        }
+    };
+
+    const handleSendReply = async (e) => {
         e.preventDefault();
-
-        if (!recipient) {
-            setNotice({ variant: "warning", message: "Vui lòng chọn người nhận" });
+        if (!selectedTicket) return;
+        if (!replySubject.trim()) {
+            setNotice({ variant: "warning", message: "Vui lòng nhập tiêu đề phản hồi" });
             return;
         }
-        if (!subject.trim()) {
-            setNotice({ variant: "warning", message: "Vui lòng nhập tiêu đề email" });
+        const text = replyContent.replace(/<[^>]+>/g, "").trim();
+        if (!text) {
+            setNotice({ variant: "warning", message: "Vui lòng nhập nội dung phản hồi" });
             return;
         }
-        if (!contentHtml.trim()) {
-            setNotice({ variant: "warning", message: "Vui lòng nhập nội dung email" });
-            return;
-        }
-
         try {
             setSending(true);
-            const res = await sendSupportEmail({
-                recipientId: recipient.id,
-                subject: subject.trim(),
-                contentHtml,
+            const res = await replySupportTicket(selectedTicket.id, {
+                subject: replySubject.trim(),
+                contentHtml: replyContent,
             });
-            setNotice({
-                variant: "success",
-                message: `Đã gửi email hỗ trợ tới ${res.data?.recipientEmail || recipient.email}`,
-            });
-            resetCompose();
-            setSelectedId(null);
-            setSelectedEmail(null);
-            await Promise.all([loadEmails(), loadStats()]);
+            setSelectedTicket((prev) =>
+                prev ? { ...prev, status: res.data?.ticket?.status || "RESOLVED", replies: [...(prev.replies || []), res.data?.reply].filter(Boolean) } : prev
+            );
+            setReplyContent("");
+            setNotice({ variant: "success", message: `Đã phản hồi tới ${selectedTicket.email}` });
+            await syncAfterChange();
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Gửi email thất bại" });
-            await Promise.all([loadEmails(), loadStats()]);
+            setNotice({ variant: "error", message: err.message || "Gửi phản hồi thất bại" });
+            try {
+                const res = await getSupportTicketDetail(selectedTicket.id);
+                setSelectedTicket(res.data);
+            } catch { /* bỏ qua */ }
+            await syncAfterChange();
         } finally {
             setSending(false);
         }
     };
 
-    const activeEmail = useMemo(
-        () => (selectedId && selectedEmail ? selectedEmail : null),
-        [selectedId, selectedEmail]
-    );
+    const handleDelete = async () => {
+        if (!selectedTicket) return;
+        try {
+            setActing(true);
+            await deleteSupportTicket(selectedTicket.id);
+            setNotice({ variant: "success", message: "Đã chuyển yêu cầu vào thùng rác" });
+            closeDetail();
+            await syncAfterChange();
+        } catch (err) {
+            setNotice({ variant: "error", message: err.message || "Không thể xóa yêu cầu" });
+        } finally {
+            setActing(false);
+        }
+    };
+
+    const handleRestore = async () => {
+        if (!selectedTicket) return;
+        try {
+            setActing(true);
+            const res = await restoreSupportTicket(selectedTicket.id);
+            setSelectedTicket((prev) => (prev ? { ...prev, ...res.data } : prev));
+            setNotice({ variant: "success", message: "Đã khôi phục yêu cầu" });
+            await syncAfterChange();
+        } catch (err) {
+            setNotice({ variant: "error", message: err.message || "Không thể khôi phục" });
+        } finally {
+            setActing(false);
+        }
+    };
+
+    const conversation = useMemo(() => {
+        if (!selectedTicket) return [];
+        const first = {
+            id: `ticket-${selectedTicket.id}`,
+            fromUser: true,
+            senderName: selectedTicket.name,
+            senderEmail: selectedTicket.email,
+            createdAt: selectedTicket.createdAt,
+            contentHtml: `<p>${String(selectedTicket.message || "").replace(/\n/g, "<br/>")}</p>`,
+            status: null,
+        };
+        const replies = (selectedTicket.replies || []).map((r) => ({
+            ...r,
+            fromUser: false,
+            senderName: r.sender?.username ? `Bộ phận hỗ trợ ${r.sender.username}` : "Bộ phận hỗ trợ VTicket",
+            senderEmail: r.sender?.email,
+            contentHtml: r.contentHtml,
+        }));
+        return [first, ...replies];
+    }, [selectedTicket]);
+
+    const isTrash = folder === "TRASH";
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">Hỗ trợ khách hàng</h1>
-                <p className="mt-1 text-sm text-gray-500">
-                    Tìm người dùng, soạn và gửi email hỗ trợ; xem lại lịch sử đã gửi.
-                </p>
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900">Hỗ trợ khách hàng</h1>
+                </div>
+                <div className="relative w-full max-w-sm">
+                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                    <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                                setKeyword(searchTerm.trim());
+                                setPage(1);
+                            }
+                        }}
+                        placeholder="Tìm theo tên, email, mã yêu cầu, tiêu đề..."
+                        className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                    {searchTerm && (
+                        <button
+                            type="button"
+                            onClick={() => { setSearchTerm(""); setKeyword(""); setPage(1); }}
+                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
+                            aria-label="Xóa tìm kiếm"
+                        >
+                            <X size={14} />
+                        </button>
+                    )}
+                </div>
             </div>
 
             {notice && (
@@ -217,141 +371,130 @@ export default function SupportManagementPage() {
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard icon={Mail} label="Tổng email hỗ trợ" value={stats?.total ?? 0} />
-                <StatCard
-                    icon={MailCheck}
-                    label="Gửi thành công"
-                    value={stats?.sent ?? 0}
-                    iconBg="bg-emerald-600"
-                />
-                <StatCard
-                    icon={MailX}
-                    label="Gửi thất bại"
-                    value={stats?.failed ?? 0}
-                    iconBg="bg-red-600"
-                />
-                <StatCard
-                    icon={Clock}
-                    label="7 ngày gần nhất"
-                    value={stats?.last7Days ?? 0}
-                    iconBg="bg-amber-600"
-                />
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-                {/* Cột trái: lịch sử email */}
-                <section className="flex min-h-[560px] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                    <div className="space-y-3 border-b border-gray-100 p-4">
-                        <div className="flex items-center justify-between">
-                            <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
-                                <Inbox size={16} /> Hộp thư hỗ trợ
-                            </h2>
-                            <span className="text-xs text-gray-400">
-                                {pagination?.total ?? 0} email
-                            </span>
-                        </div>
-
-                        <form
-                            onSubmit={(e) => {
-                                e.preventDefault();
-                                setKeyword(searchTerm.trim());
-                                setPage(1);
-                            }}
-                            className="flex gap-2"
-                        >
-                            <div className="relative flex-1">
-                                <Search
-                                    size={16}
-                                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-                                <input
-                                    type="text"
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Tìm theo email, tiêu đề..."
-                                    className="w-full rounded-lg border border-gray-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                                />
-                            </div>
-                            <button
-                                type="submit"
-                                className="rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
-                            >
-                                Tìm
-                            </button>
-                        </form>
-
-                        <div className="flex flex-wrap gap-1.5">
-                            {STATUS_FILTERS.map((item) => (
+            <div className="grid grid-cols-1 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm lg:h-[calc(100vh-220px)] lg:min-h-[560px] lg:grid-cols-[200px_minmax(300px,4fr)_minmax(0,6fr)]">
+                {/* ===== Sidebar folder ===== */}
+                <aside className="border-b border-gray-200 p-3 lg:border-b-0 lg:border-r">
+                    <nav className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
+                        {FOLDERS.map((item) => {
+                            const Icon = item.icon;
+                            const active = folder === item.key;
+                            const count = folderCounts[item.key] ?? 0;
+                            return (
                                 <button
-                                    key={item.key || "all"}
+                                    key={item.key}
                                     type="button"
-                                    onClick={() => {
-                                        setStatus(item.key);
-                                        setPage(1);
-                                    }}
-                                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                                        status === item.key
-                                            ? "bg-blue-600 text-white shadow-sm"
-                                            : "text-gray-600 hover:bg-gray-100"
-                                    }`}
+                                    onClick={() => { setFolder(item.key); setPage(1); closeDetail(); }}
+                                    className={`flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm transition lg:w-full ${active
+                                        ? "bg-blue-600 font-semibold text-white"
+                                        : "text-gray-700 hover:bg-gray-100"
+                                        }`}
                                 >
-                                    {item.label}
+                                    <Icon size={16} className="shrink-0" />
+                                    <span className="truncate">{item.label}</span>
+                                    {count > 0 && (
+                                        <span
+                                            className={`ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-bold ${active ? "bg-white/25 text-white" : item.key === "UNREAD" ? "bg-rose-600 text-white" : "bg-gray-200 text-gray-700"
+                                                }`}
+                                        >
+                                            {count > 99 ? "99+" : count}
+                                        </span>
+                                    )}
                                 </button>
-                            ))}
-                        </div>
+                            );
+                        })}
+                    </nav>
+                </aside>
+
+                {/* ===== Danh sách ===== */}
+                <section className={`min-h-0 flex-col lg:flex lg:border-r lg:border-gray-200 ${selectedId ? "hidden" : "flex"}`}>
+                    <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
+                        <h2 className="text-sm font-semibold text-gray-800">
+                            {FOLDERS.find((f) => f.key === folder)?.label}
+                        </h2>
                     </div>
 
-                    <div className="flex-1 divide-y divide-gray-100 overflow-y-auto">
-                        {loadingList ? (
+                    <div className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto">
+                        {loading ? (
                             <div className="space-y-2 p-4">
-                                {[0, 1, 2, 3].map((i) => (
+                                {[0, 1, 2, 3, 4].map((i) => (
                                     <div key={i} className="h-16 animate-pulse rounded-lg bg-gray-100" />
                                 ))}
                             </div>
-                        ) : emails.length === 0 ? (
-                            <p className="px-4 py-16 text-center text-sm text-gray-500">
-                                Chưa có email hỗ trợ nào.
-                            </p>
-                        ) : (
-                            emails.map((email) => (
+                        ) : listError ? (
+                            <div className="p-4">
+                                <Alert variant="error">{listError}</Alert>
                                 <button
-                                    key={email.id}
                                     type="button"
-                                    onClick={() => openDetail(email.id)}
-                                    className={`flex w-full items-start gap-3 px-4 py-3 text-left transition hover:bg-gray-50 ${
-                                        selectedId === email.id ? "bg-blue-50/70" : ""
-                                    }`}
+                                    onClick={loadTickets}
+                                    className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
                                 >
-                                    <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
-                                        {(email.recipient?.profile?.fullName ||
-                                            email.recipientEmail ||
-                                            "?")
-                                            .charAt(0)
-                                            .toUpperCase()}
-                                    </div>
-
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <p className="truncate text-sm font-semibold text-gray-800">
-                                                {email.recipient?.profile?.fullName ||
-                                                    email.recipient?.username ||
-                                                    email.recipientEmail}
-                                            </p>
-                                            <MailStatusBadge status={email.status} />
-                                        </div>
-                                        <p className="truncate text-xs font-medium text-gray-600">
-                                            {email.subject}
-                                        </p>
-                                        <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">
-                                            {email.preview || "—"}
-                                        </p>
-                                        <p className="mt-1 text-[11px] text-gray-400">
-                                            {formatDateTime(email.createdAt)}
-                                        </p>
-                                    </div>
+                                    Thử lại
                                 </button>
-                            ))
+                            </div>
+                        ) : tickets.length === 0 ? (
+                            <div className="flex flex-col items-center gap-2 px-4 py-16 text-center">
+                                <Inbox size={36} className="text-gray-300" />
+                                <p className="text-sm font-medium text-gray-600">
+                                    {keyword ? "Không tìm thấy yêu cầu phù hợp" : "Chưa có yêu cầu nào ở mục này"}
+                                </p>
+                                <p className="max-w-xs text-xs text-gray-400">
+                                    {keyword ? "Thử từ khóa khác hoặc xóa bộ lọc tìm kiếm." : "Yêu cầu từ form CSKH/chatbot sẽ xuất hiện tại đây."}
+                                </p>
+                            </div>
+                        ) : (
+                            tickets.map((ticket) => {
+                                const isUnread = !ticket.readAt && !ticket.deletedAt;
+                                const selected = selectedId === ticket.id;
+                                return (
+                                    <div
+                                        key={ticket.id}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => openTicket(ticket.id)}
+                                        onKeyDown={(e) => { if (e.key === "Enter") openTicket(ticket.id); }}
+                                        className={`flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition ${selected
+                                            ? "bg-blue-50"
+                                            : isUnread
+                                                ? "bg-white hover:bg-gray-50"
+                                                : "bg-gray-50 hover:bg-gray-100"
+                                            }`}
+                                    >
+                                        <div className="mt-0.5 shrink-0">
+                                            <StarButton starred={ticket.isStarred} onToggle={() => toggleStarred(ticket, !ticket.isStarred)} />
+                                        </div>
+                                        <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${isUnread ? "bg-indigo-100 text-indigo-700" : "bg-gray-200 text-gray-500"
+                                            }`}>
+                                            {(ticket.name || ticket.email || "?").charAt(0).toUpperCase()}
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <p className={`flex min-w-0 items-center gap-1.5 truncate text-sm ${isUnread ? "font-bold text-gray-900" : "font-normal text-gray-500"
+                                                    }`}>
+                                                    <span className="truncate">{ticket.name || ticket.email}</span>
+                                                    {isUnread && <span className="h-2 w-2 shrink-0 rounded-full bg-blue-500" aria-label="Chưa đọc" />}
+                                                </p>
+                                                <span className="shrink-0 text-[11px] text-gray-400">
+                                                    {formatRelative(ticket.createdAt)}
+                                                </span>
+                                            </div>
+                                            <p className={`truncate text-xs ${isUnread ? "font-semibold text-gray-800" : "font-normal text-gray-400"}`}>
+                                                {ticket.subject}
+                                            </p>
+                                            <p className="mt-0.5 truncate text-xs text-gray-400">{ticket.email}</p>
+                                            <p className="mt-0.5 line-clamp-1 text-xs text-gray-400">{ticket.preview || ticket.message || "—"}</p>
+                                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                                <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
+                                                    {categoryOf(ticket)}
+                                                </span>
+                                                {!!ticket.replyCount && (
+                                                    <span className="text-[10px] font-medium text-gray-500">{ticket.replyCount} phản hồi</span>
+                                                )}
+                                                {!isUnread && <StatusBadge status={ticket.status} />}
+                                            </div>
+                                        </div>
+                                    </div>
+                                );
+                            })
                         )}
                     </div>
 
@@ -364,207 +507,160 @@ export default function SupportManagementPage() {
                     )}
                 </section>
 
-                {/* Cột phải: soạn email hoặc xem chi tiết */}
-                <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
-                    {selectedId ? (
-                        <div className="flex min-h-[560px] flex-col">
-                            <div className="flex items-start justify-between gap-3 border-b border-gray-100 p-4">
+                {/* ===== Chi tiết / Conversation ===== */}
+                <section className={`min-h-0 flex-col bg-white ${selectedId ? "flex" : "hidden lg:flex"}`}>
+                    {!selectedId ? (
+                        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
+                            <MailOpen size={40} className="text-gray-300" />
+                            <p className="text-sm font-medium text-gray-600">Chọn một yêu cầu để xem chi tiết</p>
+                        </div>
+                    ) : (
+                        <>
+                            <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-4 py-3">
                                 <div className="min-w-0">
-                                    <h2 className="truncate text-base font-semibold text-gray-900">
-                                        {loadingDetail || !activeEmail
-                                            ? "Đang tải..."
-                                            : activeEmail.subject}
-                                    </h2>
-                                    {activeEmail && (
-                                        <p className="mt-1 text-xs text-gray-500">
-                                            Tới: {activeEmail.recipient?.profile?.fullName || activeEmail.recipient?.username || activeEmail.recipientEmail}{" "}
-                                            &lt;{activeEmail.recipientEmail}&gt;
-                                        </p>
-                                    )}
-                                    {activeEmail && (
-                                        <div className="mt-1 flex items-center gap-2 text-[11px] text-gray-400">
-                                            <span>{formatDateTime(activeEmail.createdAt)}</span>
-                                            <MailStatusBadge status={activeEmail.status} />
-                                        </div>
-                                    )}
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={closeDetail}
+                                            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 lg:hidden"
+                                            aria-label="Quay lại danh sách"
+                                        >
+                                            <ChevronLeft size={18} />
+                                        </button>
+                                        <h2 className="truncate text-base font-semibold text-gray-900">
+                                            {loadingDetail || !selectedTicket ? "Đang tải..." : selectedTicket.subject}
+                                        </h2>
+                                    </div>
                                 </div>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        setSelectedId(null);
-                                        setSelectedEmail(null);
-                                    }}
-                                    className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50"
-                                    aria-label="Đóng chi tiết"
-                                >
-                                    <X size={16} />
-                                </button>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    {selectedTicket && (
+                                        <StarButton starred={selectedTicket.isStarred} onToggle={() => toggleStarred(selectedTicket, !selectedTicket.isStarred)} size={18} />
+                                    )}
+                                    {isTrash ? (
+                                        <button
+                                            type="button"
+                                            onClick={handleRestore}
+                                            disabled={acting}
+                                            title="Khôi phục"
+                                            className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-gray-50 disabled:opacity-50"
+                                        >
+                                            <RotateCcw size={16} />
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={handleDelete}
+                                            disabled={acting}
+                                            title="Xóa"
+                                            className="rounded-lg border border-gray-200 p-2 text-gray-600 hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={closeDetail}
+                                        className="rounded-lg border border-gray-200 p-2 text-gray-500 hover:bg-gray-50"
+                                        aria-label="Đóng"
+                                    >
+                                        <X size={16} />
+                                    </button>
+                                </div>
                             </div>
 
-                            <div className="flex-1 overflow-y-auto p-5">
+                            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
                                 {loadingDetail ? (
                                     <div className="space-y-3">
                                         {[0, 1, 2].map((i) => (
                                             <div key={i} className="h-4 animate-pulse rounded bg-gray-100" />
                                         ))}
                                     </div>
-                                ) : activeEmail ? (
+                                ) : detailError ? (
+                                    <Alert variant="error">{detailError}</Alert>
+                                ) : selectedTicket ? (
                                     <>
-                                        {activeEmail.status === "FAILED" && activeEmail.errorMessage && (
-                                            <Alert variant="error" className="mb-4">
-                                                Lỗi gửi: {activeEmail.errorMessage}
-                                            </Alert>
-                                        )}
-                                        <div
-                                            className="prose prose-sm max-w-none text-sm leading-relaxed text-gray-800"
-                                            dangerouslySetInnerHTML={{ __html: activeEmail.contentHtml }}
-                                        />
+                                        <div className="mb-4 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+                                            <span>{formatDateTime(selectedTicket.createdAt)}</span>
+                                            <StatusBadge status={selectedTicket.status} />
+                                            <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">{categoryOf(selectedTicket)}</span>
+                                            {selectedTicket.event?.name && (
+                                                <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium text-gray-600">
+                                                    {selectedTicket.event.name}
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        {/* Lịch sử trao đổi */}
+                                        <div className="mt-4 space-y-4">
+                                            {conversation.map((msg) => (
+                                                <article key={msg.id} className="flex gap-3">
+                                                    <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold ${msg.fromUser ? "bg-indigo-100 text-indigo-700" : "bg-blue-100 text-blue-700"
+                                                        }`}>
+                                                        {(msg.senderName || "?").charAt(0).toUpperCase()}
+                                                    </div>
+                                                    <div className="min-w-0 flex-1">
+                                                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                                                            <span className="font-semibold text-gray-800">{msg.senderName}</span>
+                                                            {msg.senderEmail && <span className="text-gray-400">&lt;{msg.senderEmail}&gt;</span>}
+                                                            <span className="text-gray-400">{formatDateTime(msg.createdAt)}</span>
+                                                            {msg.status && (
+                                                                <Badge tone={msg.status === "SENT" ? "success" : msg.status === "FAILED" ? "danger" : "warning"} size="xs">
+                                                                    {msg.status === "SENT" ? "Đã gửi" : msg.status === "FAILED" ? "Gửi thất bại" : "Đang lưu"}
+                                                                </Badge>
+                                                            )}
+                                                        </div>
+                                                        <div
+                                                            className="prose prose-sm mt-1 max-w-none text-sm leading-relaxed text-gray-800"
+                                                            dangerouslySetInnerHTML={{ __html: msg.contentHtml }}
+                                                        />
+                                                    </div>
+                                                </article>
+                                            ))}
+                                        </div>
                                     </>
                                 ) : null}
                             </div>
-                        </div>
-                    ) : (
-                        <form onSubmit={handleSend} className="flex min-h-[560px] flex-col">
-                            <div className="border-b border-gray-100 p-4">
-                                <h2 className="flex items-center gap-2 text-base font-semibold text-gray-900">
-                                    <Send size={16} /> Soạn email hỗ trợ
-                                </h2>
-                            </div>
 
-                            <div className="flex-1 space-y-4 p-4">
-                                {/* Người nhận */}
-                                <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                        Người nhận
-                                    </label>
-
-                                    {recipient ? (
-                                        <div className="flex items-center justify-between rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
-                                            <div className="flex min-w-0 items-center gap-2">
-                                                <UserRound size={16} className="text-blue-600" />
-                                                <div className="min-w-0">
-                                                    <p className="truncate text-sm font-medium text-gray-800">
-                                                        {recipient.email}
-                                                    </p>
-                                                    <p className="truncate text-xs text-gray-500">
-                                                        {[recipient.username, recipient.role?.roleName]
-                                                            .filter(Boolean)
-                                                            .join(" · ") || "Người dùng"}
-                                                    </p>
-                                                </div>
-                                            </div>
+                            {/* Phản hồi: gửi thành công tự động chuyển ticket sang Đã gửi */}
+                            {selectedTicket && !isTrash && (
+                                <div className="border-t border-gray-100 px-4 py-3">
+                                    <form onSubmit={handleSendReply} className="space-y-2">
+                                        <div className="flex items-center gap-2 text-xs text-gray-500">
+                                            <Reply size={14} />
+                                            <span>
+                                                Phản hồi tới <span className="font-medium text-gray-700">{selectedTicket.email}</span>
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="text"
+                                            name="replySubject"
+                                            value={replySubject}
+                                            onChange={(e) => setReplySubject(e.target.value)}
+                                            maxLength={200}
+                                            placeholder="Tiêu đề phản hồi"
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-800 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                                        />
+                                        <TextEditor
+                                            name="replyContent"
+                                            value={replyContent}
+                                            onChange={(e) => setReplyContent(e.target.value)}
+                                            placeholder="Nhập nội dung phản hồi..."
+                                            minHeight={110}
+                                        />
+                                        <div className="flex justify-end">
                                             <button
-                                                type="button"
-                                                onClick={() => {
-                                                    setRecipient(null);
-                                                    setUserKeyword("");
-                                                }}
-                                                className="rounded p-1 text-gray-500 hover:bg-white"
-                                                aria-label="Bỏ chọn người nhận"
+                                                type="submit"
+                                                disabled={sending}
+                                                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
                                             >
-                                                <X size={15} />
+                                                <Send size={14} />
+                                                {sending ? "Đang gửi..." : "Gửi phản hồi"}
                                             </button>
                                         </div>
-                                    ) : (
-                                        <div className="relative">
-                                            <Search
-                                                size={16}
-                                                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-                                            />
-                                            <input
-                                                type="text"
-                                                value={userKeyword}
-                                                onChange={(e) => setUserKeyword(e.target.value)}
-                                                placeholder="Tìm người dùng theo email hoặc username..."
-                                                className="w-full rounded-lg border border-gray-300 py-2.5 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                                            />
-
-                                            {(searchingUsers || userOptions.length > 0) && (
-                                                <div className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-gray-200 bg-white shadow-lg">
-                                                    {searchingUsers && userOptions.length === 0 ? (
-                                                        <p className="px-3 py-2 text-sm text-gray-500">
-                                                            Đang tìm...
-                                                        </p>
-                                                    ) : (
-                                                        userOptions.map((user) => (
-                                                            <button
-                                                                key={user.id}
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setRecipient(user);
-                                                                    setUserOptions([]);
-                                                                    setUserKeyword("");
-                                                                }}
-                                                                className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-gray-50"
-                                                            >
-                                                                <span className="min-w-0">
-                                                                    <span className="block truncate font-medium text-gray-800">
-                                                                        {user.email}
-                                                                    </span>
-                                                                    <span className="block truncate text-xs text-gray-500">
-                                                                        {[user.username, user.role?.roleName]
-                                                                            .filter(Boolean)
-                                                                            .join(" · ")}
-                                                                    </span>
-                                                                </span>
-                                                                <ChevronRight size={15} className="text-gray-400" />
-                                                            </button>
-                                                        ))
-                                                    )}
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
+                                    </form>
                                 </div>
-
-                                {/* Tiêu đề */}
-                                <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                        Tiêu đề
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={subject}
-                                        onChange={(e) => setSubject(e.target.value)}
-                                        maxLength={200}
-                                        placeholder="VD: Phản hồi về sự cố thanh toán vé"
-                                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                                    />
-                                </div>
-
-                                {/* Nội dung */}
-                                <div>
-                                    <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                                        Nội dung
-                                    </label>
-                                    <TextEditor
-                                        name="contentHtml"
-                                        value={contentHtml}
-                                        onChange={(e) => setContentHtml(e.target.value)}
-                                        placeholder="Xin chào, chúng tôi đã kiểm tra vấn đề của bạn..."
-                                        minHeight={180}
-                                    />
-                                </div>
-                            </div>
-
-                            <div className="flex items-center justify-between border-t border-gray-100 p-4">
-                                <button
-                                    type="button"
-                                    onClick={resetCompose}
-                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                                >
-                                    Xoá nội dung
-                                </button>
-                                <button
-                                    type="submit"
-                                    disabled={sending}
-                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                                >
-                                    <Send size={15} />
-                                    {sending ? "Đang gửi..." : "Gửi email"}
-                                </button>
-                            </div>
-                        </form>
+                            )}
+                        </>
                     )}
                 </section>
             </div>

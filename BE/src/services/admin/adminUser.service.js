@@ -42,8 +42,7 @@ class AdminUserService {
     }
 
     // Lấy danh sách tài khoản, tìm kiếm, lọc vai trò và phân trang
-    async getUsers({ page = 1, keyword = "", role = "" } = {}) {
-        const currentPage = Math.max(1, Number(page) || 1);
+    async getUsers({ page = 1, keyword = "", role = "" } = {}) {        const currentPage = Math.max(1, Number(page) || 1);
         const pageSize = await resolvePageSize();
         const skip = (currentPage - 1) * pageSize;
 
@@ -135,6 +134,23 @@ class AdminUserService {
                 totalPages: Math.ceil(totalUsers / pageSize),
             },
         };
+    }
+
+    // Tra đúng một tài khoản theo email đã đăng ký (dùng khi admin phản hồi hỗ trợ).
+    // Không loại ADMIN, không phụ thuộc trang/phân trang, so khớp không phân biệt hoa thường.
+    async findUserByEmail(email) {
+        const value = typeof email === "string" ? email.trim() : "";
+        if (!value) return null;
+        return prisma.user.findFirst({
+            where: { email: { equals: value, mode: "insensitive" } },
+            select: {
+                id: true,
+                email: true,
+                username: true,
+                role: { select: { roleName: true } },
+                profile: { select: { fullName: true } },
+            },
+        });
     }
 
     // Lấy chi tiết tài khoản theo ID

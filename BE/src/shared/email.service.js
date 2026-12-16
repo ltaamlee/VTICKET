@@ -193,7 +193,7 @@ class EmailService {
      * Gửi email hỗ trợ do Admin soạn cho người dùng.
      * Nội dung là HTML do Admin nhập (đã sanitize ở tầng controller).
      */
-    async sendSupportEmail({ to, subject, contentHtml, adminName = "Đội ngũ VTicket" }) {
+    async sendSupportEmail({ to, subject, contentHtml, adminName = "Đội ngũ VTicket", replyTo }) {
         if (!this.transporter) {
             const error = new Error("Chưa cấu hình SMTP để gửi email hỗ trợ");
             error.code = "SMTP_NOT_CONFIGURED";
@@ -216,6 +216,7 @@ class EmailService {
         return this.transporter.sendMail({
             from: `"VTicket Support" <${process.env.EMAIL_USER}>`,
             to,
+            replyTo,
             subject: `[VTicket] ${subject}`,
             html: htmlContent,
         });

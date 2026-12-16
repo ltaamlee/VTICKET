@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { TableStateContent } from "./TableState";
 
 /**
@@ -124,7 +125,9 @@ export function DataCardList({
                 </div>
             ) : (
                 <div className={`space-y-3 ${listClassName}`}>
-                    {items.map((item, index) => renderItem(item, index))}
+                    {items.map((item, index) => (
+                        <Fragment key={item?.id ?? index}>{renderItem(item, index)}</Fragment>
+                    ))}
                 </div>
             )}
         </div>

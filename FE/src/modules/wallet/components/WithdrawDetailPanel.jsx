@@ -1,21 +1,26 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-    QrCode,
+    Banknote,
+    FileText,
+    UserRound,
+    Landmark,
     Copy,
     Check,
-    Landmark,
-    Clock,
     RefreshCw,
-    CircleAlert,
-    User,
+    CheckCircle2,
+    XCircle,
 } from "lucide-react";
 
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { Alert } from "../../../components/common/Arlet";
 import Badge from "../../../components/common/badge/Badge";
+import Button from "../../../components/common/button/Button";
+import ConfirmModal from "../../../components/common/ConfirmModal";
 import { WithdrawStatusBadge } from "./WalletStatCard";
 import {
     getWithdrawalDetail,
+    approveWithdrawal,
+    rejectWithdrawal,
     reconcileWithdrawal,
 } from "../services/walletService";
 import {
@@ -25,33 +30,45 @@ import {
     WITHDRAW_ACTIVE_STATUSES,
 } from "../constants/walletConstants";
 
-const LEDGER_STATUS_META = {
-    PENDING: { label: "Đang giữ", tone: "warning" },
-    COMPLETED: { label: "Hoàn tất", tone: "success" },
-    REVERSED: { label: "Đã đảo", tone: "neutral" },
-    FAILED: { label: "Thất bại", tone: "danger" },
-};
+// Trạng thái đã gửi chi trả, có thể treo do timeout -> cho phép đối soát.
+const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
 
-// Trạng thái có thể đối soát với provider (đang giữ tiền, có thể treo do timeout).
-const RECONCILABLE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
-
-function Row({ label, children }) {
+function Section({ icon: Icon, title, caption, children }) {
     return (
-        <div className="flex items-start justify-between gap-4 py-1.5">
-            <span className="shrink-0 text-xs text-gray-500">{label}</span>
-            <span className="min-w-0 text-right text-sm text-gray-900">{children}</span>
+        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5 sm:px-5">
+                {Icon && <Icon className="h-4 w-4 shrink-0 text-gray-400" />}
+                <h4 className="text-sm font-semibold text-gray-900">{title}</h4>
+                {caption && (
+                    <span className="text-[10px] font-medium text-gray-400">
+                        {caption}
+                    </span>
+                )}
+            </div>
+            <div className="px-4 py-4 sm:px-5">{children}</div>
+        </section>
+    );
+}
+
+function Field({ label, className = "", children }) {
+    return (
+        <div className={`min-w-0 ${className}`}>
+            <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                {label}
+            </dt>
+            <dd className="mt-0.5 min-w-0 break-words text-sm text-gray-900">
+                {children}
+            </dd>
         </div>
     );
 }
 
 /**
- * Chi tiết yêu cầu rút tiền (admin - chỉ giám sát):
- *  - Ảnh chụp tài khoản nhận tiền, phân rã số tiền, sổ cái liên quan.
- *  - Mã giao dịch phía provider (payoutReference) để tra soát.
- *  - Đối soát (reconcile) khi yêu cầu treo/timeout.
+ * Chi tiết yêu cầu rút tiền (admin - giám sát & đối soát).
  *
- * KHÔNG có thao tác chuyển tiền hay đổi trạng thái thủ công ở đây: chi trả do
- * payout adapter thực hiện, admin không được sửa số dư/trạng thái tuỳ tiện.
+ * Bố cục gọn theo 3 khu vực: thông tin yêu cầu, người nhận và tài khoản ngân hàng
+ * (ảnh chụp). Sổ cái giao dịch xem riêng ở trang Ví & giao dịch. Thao tác duyệt /
+ * từ chối / đối soát chỉ hiện theo trạng thái thực tế; không sửa số dư hay trạng thái tay.
  */
 export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
     const [detail, setDetail] = useState(null);
@@ -60,6 +77,9 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
     const [notice, setNotice] = useState(null);
     const [copied, setCopied] = useState("");
     const [processing, setProcessing] = useState(false);
+    const [approveOpen, setApproveOpen] = useState(false);
+    const [rejectOpen, setRejectOpen] = useState(false);
+    const [rejectReason, setRejectReason] = useState("");
 
     const load = useCallback(async () => {
         try {
@@ -83,11 +103,75 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
 
     const copy = async (text, key) => {
         try {
-            await navigator.clipboard.writeText(text);
+            await navigator.clipboard.writeText(String(text));
             setCopied(key);
             setTimeout(() => setCopied(""), 1500);
         } catch {
             /* clipboard có thể bị chặn - bỏ qua */
+        }
+    };
+
+    const renderCopy = (value, key) =>
+        value ? (
+            <button
+                type="button"
+                onClick={() => copy(value, key)}
+                title="Sao chép"
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
+            >
+                {copied === key ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-600" />
+                ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                )}
+            </button>
+        ) : null;
+
+    const handleApprove = async () => {
+        try {
+            setProcessing(true);
+            setError("");
+            const res = await approveWithdrawal(requestId);
+            const payoutStatus =
+                res.data?.payout?.status || res.data?.request?.status;
+            setNotice({
+                variant: payoutStatus === "FAILED" ? "warning" : "success",
+                message:
+                    payoutStatus === "PAID"
+                        ? "Đã duyệt và chi trả thành công."
+                        : payoutStatus === "FAILED"
+                          ? "Đã duyệt nhưng chi trả thất bại - tiền đã hoàn lại ví."
+                          : "Đã duyệt và gửi lệnh chi trả.",
+            });
+            setApproveOpen(false);
+            await load();
+            onChanged?.();
+        } catch (err) {
+            setError(err.message || "Duyệt yêu cầu thất bại");
+            setApproveOpen(false);
+        } finally {
+            setProcessing(false);
+        }
+    };
+
+    const handleReject = async () => {
+        try {
+            setProcessing(true);
+            setError("");
+            await rejectWithdrawal(requestId, rejectReason.trim());
+            setNotice({
+                variant: "warning",
+                message: "Đã từ chối yêu cầu và hoàn tiền giữ về ví.",
+            });
+            setRejectOpen(false);
+            setRejectReason("");
+            await load();
+            onChanged?.();
+        } catch (err) {
+            setError(err.message || "Từ chối yêu cầu thất bại");
+            setRejectOpen(false);
+        } finally {
+            setProcessing(false);
         }
     };
 
@@ -106,7 +190,10 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                       : outcome === "already_settled"
                         ? "Yêu cầu đã có kết quả cuối cùng."
                         : "Provider chưa trả kết quả cuối cùng. Vui lòng thử lại sau.";
-            setNotice({ variant: outcome === "FAILED" ? "warning" : "success", message });
+            setNotice({
+                variant: outcome === "FAILED" ? "warning" : "success",
+                message,
+            });
             await load();
             onChanged?.();
         } catch (err) {
@@ -116,236 +203,230 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
         }
     };
 
-    const renderFooter = () => {
-        if (!request) return null;
-        return (
-            <>
-                {isActive && RECONCILABLE_STATUSES.includes(request.status) && (
-                    <button
-                        type="button"
-                        onClick={handleReconcile}
-                        disabled={processing}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
-                    >
-                        <RefreshCw className={`h-4 w-4 ${processing ? "animate-spin" : ""}`} />
-                        Đối soát với cổng chi trả
-                    </button>
-                )}
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                    Đóng
-                </button>
-            </>
-        );
-    };
-
     // Cảnh báo: đang treo nhưng chưa có mã provider -> có thể đã timeout khi gửi.
     const isStuck =
-        request &&
-        request.status === "PROCESSING" &&
-        !request.payoutReference;
+        request && request.status === "PROCESSING" && !request.payoutReference;
+
+    const renderFooter = () => (
+        <>
+            {request?.status === "PENDING" && (
+                <>
+                    <Button
+                        variant="secondary"
+                        onClick={() => {
+                            setRejectReason("");
+                            setRejectOpen(true);
+                        }}
+                        disabled={processing}
+                        icon={XCircle}
+                        className="border-red-200 text-red-600 hover:bg-red-50"
+                    >
+                        Từ chối
+                    </Button>
+                    <Button
+                        variant="success"
+                        onClick={() => setApproveOpen(true)}
+                        disabled={processing}
+                        icon={CheckCircle2}
+                    >
+                        Duyệt &amp; chi trả
+                    </Button>
+                </>
+            )}
+            {isActive && RECONCILABLE_STATUSES.includes(request?.status) && (
+                <Button
+                    variant="primary"
+                    onClick={handleReconcile}
+                    loading={processing}
+                    icon={RefreshCw}
+                >
+                    Đối soát với cổng chi trả
+                </Button>
+            )}
+            <Button variant="secondary" onClick={onClose} disabled={processing}>
+                Đóng
+            </Button>
+        </>
+    );
 
     return (
-        <DetailPanel
-            title="Chi tiết yêu cầu rút tiền"
-            subtitle={request?.requestCode}
-            icon={QrCode}
-            size="xl"
-            onClose={onClose}
-            footer={renderFooter()}
-        >
-            {loading ? (
-                <div className="space-y-3">
-                    {[0, 1, 2, 3].map((i) => (
-                        <div key={i} className="h-16 animate-pulse rounded-xl bg-gray-100" />
-                    ))}
-                </div>
-            ) : !request ? (
-                <Alert variant="error">{error || "Không tìm thấy yêu cầu"}</Alert>
-            ) : (
-                <div className="space-y-5">
-                    {error && (
-                        <Alert variant="error" onClose={() => setError("")}>
-                            {error}
-                        </Alert>
-                    )}
-                    {notice && (
-                        <Alert variant={notice.variant} onClose={() => setNotice(null)}>
-                            {notice.message}
-                        </Alert>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-2">
-                        <WithdrawStatusBadge
-                            status={request.status}
-                            meta={WITHDRAW_STATUS_META}
-                        />
-                        <span className="text-xs text-gray-500">
-                            Tạo lúc {formatDateTime(request.createdAt)}
-                        </span>
+        <>
+            <DetailPanel
+                title="Yêu cầu rút tiền"
+                subtitle={
+                    request?.requestCode ? (
+                        <span className="font-mono">{request.requestCode}</span>
+                    ) : null
+                }
+                icon={Banknote}
+                size="xl"
+                onClose={onClose}
+                footer={renderFooter()}
+            >
+                {loading ? (
+                    <div className="space-y-3">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div
+                                key={i}
+                                className="h-20 animate-pulse rounded-xl bg-gray-100"
+                            />
+                        ))}
                     </div>
+                ) : !request ? (
+                    <Alert variant="error">
+                        {error || "Không tìm thấy yêu cầu"}
+                    </Alert>
+                ) : (
+                    <div className="space-y-4">
+                        {error && (
+                            <Alert variant="error" onClose={() => setError("")}>
+                                {error}
+                            </Alert>
+                        )}
+                        {notice && (
+                            <Alert
+                                variant={notice.variant}
+                                onClose={() => setNotice(null)}
+                            >
+                                {notice.message}
+                            </Alert>
+                        )}
+                        {isStuck && (
+                            <Alert variant="warning">
+                                Yêu cầu đang chờ đối soát: lần gọi cổng chi trả
+                                trước có thể đã timeout. Không hoàn tiền tự động
+                                để tránh chi trả hai lần - hãy đối soát với
+                                provider trước.
+                            </Alert>
+                        )}
 
-                    {isStuck && (
-                        <Alert variant="warning">
-                            Yêu cầu đang chờ đối soát: lần gọi cổng chi trả trước có thể đã
-                            timeout. Không hoàn tiền tự động để tránh chi trả hai lần - hãy
-                            đối soát với provider trước.
-                        </Alert>
-                    )}
-
-                    {/* Số tiền */}
-                    <section className="rounded-xl border border-gray-200 bg-gray-50 p-4">
-                        <div className="flex items-end justify-between">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                Số tiền chi trả
-                            </span>
-                            <span className="text-2xl font-bold text-emerald-600">
-                                {formatVnd(request.netAmount ?? request.amount)}
-                            </span>
-                        </div>
-                        <div className="mt-3 space-y-1 border-t border-gray-200 pt-2">
-                            <Row label="Số tiền yêu cầu">{formatVnd(request.amount)}</Row>
-                            <Row label="Phí rút">
-                                {request.fee ? `-${formatVnd(request.fee)}` : "Miễn phí"}
-                            </Row>
-                            <Row label="Thực nhận">
-                                <span className="font-semibold">
-                                    {formatVnd(request.netAmount ?? request.amount)}
-                                </span>
-                            </Row>
-                        </div>
-                    </section>
-
-                    {/* Người yêu cầu */}
-                    <section className="rounded-xl border border-gray-200 p-4">
-                        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900">
-                            <User className="h-4 w-4 text-gray-500" />
-                            Người yêu cầu
-                        </h4>
-                        <div className="space-y-1">
-                            <Row label="Họ tên">
-                                {request.user?.profile?.fullName || "—"}
-                            </Row>
-                            <Row label="Email">{request.user?.email || "—"}</Row>
-                            <Row label="Vai trò">
-                                {request.user?.role?.roleName ? (
-                                    <Badge tone="neutral" size="xs">
-                                        {request.user.role.roleName}
-                                    </Badge>
-                                ) : (
-                                    "—"
-                                )}
-                            </Row>
-                        </div>
-                    </section>
-
-                    {/* Tài khoản nhận tiền (ảnh chụp) */}
-                    <section className="rounded-xl border border-gray-200 p-4">
-                        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900">
-                            <Landmark className="h-4 w-4 text-gray-500" />
-                            Tài khoản nhận tiền
-                            <span className="text-[10px] font-medium text-gray-400">
-                                (ảnh chụp lúc tạo)
-                            </span>
-                        </h4>
-                        <div className="space-y-1">
-                            <Row label="Mã ngân hàng">
-                                {request.bankCode || "—"} · BIN {request.bankBin || "—"}
-                            </Row>
-                            <Row label="Ngân hàng">{request.bankName}</Row>
-                            <Row label="Số tài khoản">
-                                <span className="font-mono">{request.bankAccountNumber}</span>
-                            </Row>
-                            <Row label="Chủ tài khoản">{request.bankAccountName}</Row>
-                        </div>
-                    </section>
-
-                    {/* Xử lý / payout */}
-                    <section className="rounded-xl border border-gray-200 p-4">
-                        <h4 className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900">
-                            <Clock className="h-4 w-4 text-gray-500" />
-                            Chi trả
-                        </h4>
-                        <div className="space-y-1">
-                            <Row label="Cổng chi trả">{request.payoutProvider || "—"}</Row>
-                            <Row label="Mã giao dịch provider">
-                                {request.payoutReference ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => copy(request.payoutReference, "payout")}
-                                        className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2 py-0.5 font-mono text-xs hover:bg-gray-200"
-                                    >
-                                        {request.payoutReference}
-                                        {copied === "payout" ? (
-                                            <Check className="h-3 w-3 text-emerald-600" />
-                                        ) : (
-                                            <Copy className="h-3 w-3 text-gray-500" />
-                                        )}
-                                    </button>
-                                ) : (
-                                    "—"
-                                )}
-                            </Row>
-                            <Row label="Số lần gọi">{request.payoutAttempts ?? 0}</Row>
-                            <Row label="Kết thúc lúc">{formatDateTime(request.processedAt)}</Row>
-                            <Row label="Hoàn tiền giữ lúc">
-                                {formatDateTime(request.releasedAt)}
-                            </Row>
-                            {request.failureReason && (
-                                <Row label="Lý do thất bại">
-                                    <span className="inline-flex items-center gap-1 text-rose-600">
-                                        <CircleAlert className="h-3.5 w-3.5" />
-                                        {request.failureReason}
+                        {/* 1. Thông tin yêu cầu */}
+                        <Section icon={FileText} title="Thông tin yêu cầu">
+                            <div className="flex flex-wrap items-start justify-between gap-4">
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-medium uppercase tracking-wide text-gray-900">
+                                        Số tiền yêu cầu
+                                    </p>
+                                    <p className="mt-1 text-2xl font-semibold tabular-nums text-green-700">
+                                        {formatVnd(request.amount)}
+                                    </p>
+                                </div>
+                                <div className="flex flex-col items-start gap-1.5 sm:items-end">
+                                    <WithdrawStatusBadge
+                                        status={request.status}
+                                        meta={WITHDRAW_STATUS_META}
+                                    />
+                                    <span className="text-xs text-gray-500">
+                                        Yêu cầu lúc: {formatDateTime(request.createdAt)}
                                     </span>
-                                </Row>
-                            )}
-                            {request.note && <Row label="Ghi chú">{request.note}</Row>}
-                        </div>
-                    </section>
+                                </div>
+                            </div>
+                        </Section>
 
-                    {/* Sổ cái */}
-                    {detail.ledger?.length > 0 && (
-                        <section className="rounded-xl border border-gray-200 p-4">
-                            <h4 className="mb-3 text-sm font-semibold text-gray-900">
-                                Sổ cái liên quan
-                            </h4>
-                            <ol className="space-y-3">
-                                {detail.ledger.map((entry) => (
-                                    <li key={entry.id} className="flex gap-3">
-                                        <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-gray-300" />
-                                        <div className="min-w-0 flex-1">
-                                            <div className="flex flex-wrap items-center gap-2">
-                                                <span className="text-xs font-semibold text-gray-700">
-                                                    {entry.type}
-                                                </span>
-                                                <Badge
-                                                    size="xs"
-                                                    tone={
-                                                        LEDGER_STATUS_META[entry.status]?.tone ||
-                                                        "neutral"
-                                                    }
-                                                >
-                                                    {LEDGER_STATUS_META[entry.status]?.label ||
-                                                        entry.status}
-                                                </Badge>
-                                                <span className="text-xs text-gray-400">
-                                                    {formatDateTime(entry.createdAt)}
-                                                </span>
-                                            </div>
-                                            <p className="text-xs text-gray-600">
-                                                {entry.description}
-                                            </p>
-                                        </div>
-                                    </li>
-                                ))}
-                            </ol>
-                        </section>
-                    )}
-                </div>
-            )}
-        </DetailPanel>
+                        {/* 2. Người nhận */}
+                        <Section icon={UserRound} title="Người nhận">
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <Field label="Họ tên">
+                                    {request.user?.profile?.fullName || "—"}
+                                </Field>
+                                <Field label="Vai trò">
+                                    {request.user?.role?.roleName ? (
+                                        <Badge tone="neutral" size="xs">
+                                            {request.user.role.roleName}
+                                        </Badge>
+                                    ) : (
+                                        "—"
+                                    )}
+                                </Field>
+                                <Field label="Email" className="sm:col-span-2">
+                                    {request.user?.email || "—"}
+                                </Field>
+                            </dl>
+                        </Section>
+
+                        {/* 3. Tài khoản ngân hàng (ảnh chụp lúc tạo) */}
+                        <Section
+                            icon={Landmark}
+                            title="Tài khoản ngân hàng"
+                        >
+                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                <Field label="Ngân hàng">
+                                    {request.bankName || "—"}
+                                    {request.bankCode && (
+                                        <span className="ml-1 text-xs text-gray-400">
+                                            ({request.bankCode})
+                                        </span>
+                                    )}
+                                </Field>
+                                <Field label="BIN">
+                                    <span className="font-mono">
+                                        {request.bankBin || "—"}
+                                    </span>
+                                </Field>
+                                <Field
+                                    label="Số tài khoản"
+                                    className="sm:col-span-2"
+                                >
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className="font-mono">
+                                            {request.bankAccountNumber || "—"}
+                                        </span>
+                                        {renderCopy(
+                                            request.bankAccountNumber,
+                                            "account"
+                                        )}
+                                    </span>
+                                </Field>
+                                <Field
+                                    label="Chủ tài khoản"
+                                    className="sm:col-span-2"
+                                >
+                                    {request.bankAccountName || "—"}
+                                </Field>
+                            </dl>
+                        </Section>
+                    </div>
+                )}
+            </DetailPanel>
+
+            <ConfirmModal
+                isOpen={approveOpen}
+                onClose={() => !processing && setApproveOpen(false)}
+                onConfirm={handleApprove}
+                title="Duyệt yêu cầu rút tiền"
+                message={`Duyệt và chi trả ${formatVnd(request?.amount)}?`}
+                description="Hệ thống sẽ gửi lệnh chi trả tới cổng thanh toán. Tiền chỉ bị trừ khỏi ví khi cổng xác nhận đã chuyển."
+                confirmText="Duyệt & chi trả"
+                variant="success"
+                loading={processing}
+            />
+            <ConfirmModal
+                isOpen={rejectOpen}
+                onClose={() => !processing && setRejectOpen(false)}
+                onConfirm={handleReject}
+                title="Từ chối yêu cầu rút tiền"
+                message="Từ chối yêu cầu này?"
+                description="Tiền đang giữ sẽ được hoàn lại vào ví của người yêu cầu."
+                confirmText="Từ chối"
+                variant="danger"
+                loading={processing}
+            >
+                <label
+                    htmlFor="reject-reason"
+                    className="mt-4 block text-sm font-medium text-gray-700"
+                >
+                    Lý do (tuỳ chọn)
+                </label>
+                <textarea
+                    id="reject-reason"
+                    value={rejectReason}
+                    onChange={(e) => setRejectReason(e.target.value)}
+                    rows={3}
+                    maxLength={255}
+                    placeholder="VD: thông tin tài khoản nhận tiền không khớp"
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                />
+            </ConfirmModal>
+        </>
     );
 }

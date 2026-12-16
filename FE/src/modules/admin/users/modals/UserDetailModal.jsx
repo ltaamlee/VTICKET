@@ -1,10 +1,19 @@
-import { User, Mail, Shield, CheckCircle, Clock } from "lucide-react";
+import { useState } from "react";
+import { User, ZoomIn } from "lucide-react";
 
-import DetailPanel from "../../../../components/common/form/DetailPanel";
+import FormPanel, {
+    FORM_PANEL_INPUT_CLASS,
+    FORM_PANEL_LABEL_CLASS,
+} from "../../../../components/common/form/FormPanel";
+import ImagePreviewModal from "../../../../components/common/ImagePreviewModal";
 import Badge from "../../../../components/common/badge/Badge";
 import { getRoleBadge, getStatusBadge } from "../../../../utils/badgeHelpers";
 
+const READONLY_INPUT_CLASS = `${FORM_PANEL_INPUT_CLASS} bg-gray-50 text-gray-800`;
+
 function UserDetailModal({ user, onClose }) {
+    const [previewOpen, setPreviewOpen] = useState(false);
+
     if (!user) return null;
 
     const formattedDate = user.createdAt
@@ -15,93 +24,109 @@ function UserDetailModal({ user, onClose }) {
         : "Không xác định";
 
     const roleName = user.role?.roleName || user.role || "Chưa xác định";
+    const roleBadge = getRoleBadge(roleName);
+    const statusBadge = getStatusBadge(user.status);
+    const displayName = user.profile?.fullName || user.username || "Chưa cập nhật tên";
+
+    // Avatar cá nhân, nếu chưa có thì dùng logo Ban tổ chức.
+    const avatarUrl =
+        user.profile?.avatar || user.organizerProfile?.logo || "";
 
     return (
-        <DetailPanel
-            icon={User}
-            title="Chi tiết tài khoản"
-            subtitle={user.email}
-            onClose={onClose}
-            footer={
-                <button
-                    type="button"
-                    onClick={onClose}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
-                >
-                    Đóng
-                </button>
-            }
-        >
-            <div className="space-y-4 text-sm">
-                <div className="flex items-center gap-3 rounded-xl bg-gray-50 p-3.5">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-full bg-indigo-100 text-indigo-700">
-                        <User size={22} />
-                    </div>
-                    <div>
-                        <p className="font-semibold text-gray-900">
-                            {user.username || "Chưa cập nhật tên"}
-                        </p>
-                        <p className="text-xs text-gray-400">ID: {user.id}</p>
+        <>
+            <FormPanel
+                icon={User}
+                title="Chi tiết tài khoản"
+                subtitle={user.email}
+                onClose={onClose}
+                onSubmit={onClose}
+                footer={
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                    >
+                        Đóng
+                    </button>
+                }
+            >
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Ảnh đại diện</label>
+                    {avatarUrl ? (
+                        <button
+                            type="button"
+                            onClick={() => setPreviewOpen(true)}
+                            className="group relative block overflow-hidden rounded-xl border border-gray-200"
+                            title="Nhấn để xem ảnh"
+                        >
+                            <div className="flex h-40 w-full items-center justify-center bg-gray-50">
+                                <img
+                                    src={avatarUrl}
+                                    alt={displayName}
+                                    className="h-full w-full object-contain"
+                                />
+                            </div>
+
+                            <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
+                                    <ZoomIn size={14} />
+                                    Xem ảnh
+                                </span>
+                            </span>
+                        </button>
+                    ) : (
+                        <div className="flex h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 text-gray-400">
+                            <User size={32} />
+                            <span className="text-xs">Chưa có ảnh đại diện</span>
+                        </div>
+                    )}
+                </div>
+
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Tên tài khoản</label>
+                    <input value={displayName} readOnly className={READONLY_INPUT_CLASS} />
+                </div>
+
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Email</label>
+                    <input value={user.email || ""} readOnly className={READONLY_INPUT_CLASS} />
+                </div>
+
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Vai trò</label>
+                    <div className={`${READONLY_INPUT_CLASS} flex items-center`}>
+                        <Badge tone={roleBadge.tone}>{roleBadge.label}</Badge>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="rounded-lg border border-gray-100 p-3">
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                            <Mail size={15} />
-                            <span>Email</span>
-                        </div>
-                        <p className="mt-1 break-all font-medium text-gray-800">
-                            {user.email}
-                        </p>
-                    </div>
-
-                    <div className="rounded-lg border border-gray-100 p-3">
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                            <Shield size={15} />
-                            <span>Vai trò</span>
-                        </div>
-                        <div className="mt-1">
-                            <Badge tone={getRoleBadge(roleName).tone}>
-                                {getRoleBadge(roleName).label}
-                            </Badge>
-                        </div>
-                    </div>
-
-                    <div className="rounded-lg border border-gray-100 p-3">
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                            <CheckCircle size={15} />
-                            <span>Trạng thái</span>
-                        </div>
-                        <div className="mt-1">
-                            <Badge tone={getStatusBadge(user.status).tone}>
-                                {getStatusBadge(user.status).label}
-                            </Badge>
-                        </div>
-                    </div>
-
-                    <div className="rounded-lg border border-gray-100 p-3">
-                        <div className="flex items-center gap-2 text-xs text-gray-500">
-                            <CheckCircle size={15} />
-                            <span>Xác thực email</span>
-                        </div>
-                        <p className="mt-1 font-medium text-gray-800">
-                            {user.isVerified ? "Đã xác thực" : "Chưa xác thực"}
-                        </p>
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Trạng thái</label>
+                    <div className={`${READONLY_INPUT_CLASS} flex items-center`}>
+                        <Badge tone={statusBadge.tone}>{statusBadge.label}</Badge>
                     </div>
                 </div>
 
-                <div className="rounded-lg border border-gray-100 p-3">
-                    <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <Clock size={15} />
-                        <span>Ngày tạo</span>
-                    </div>
-                    <p className="mt-1 font-medium text-gray-800">
-                        {formattedDate}
-                    </p>
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Xác thực email</label>
+                    <input
+                        value={user.isVerified ? "Đã xác thực" : "Chưa xác thực"}
+                        readOnly
+                        className={READONLY_INPUT_CLASS}
+                    />
                 </div>
-            </div>
-        </DetailPanel>
+
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>Ngày tạo</label>
+                    <input value={formattedDate} readOnly className={READONLY_INPUT_CLASS} />
+                </div>
+            </FormPanel>
+
+            <ImagePreviewModal
+                isOpen={previewOpen}
+                src={{ url: avatarUrl, title: displayName }}
+                onClose={() => setPreviewOpen(false)}
+            />
+        </>
     );
 }
 

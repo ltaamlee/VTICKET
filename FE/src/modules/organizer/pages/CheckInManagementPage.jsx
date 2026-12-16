@@ -13,7 +13,6 @@ import Pagination from "../../../components/common/Pagination";
 import { TableStateRow } from "../../../components/common/table/TableState";
 import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { Alert } from "../../../components/common/Arlet";
-import DonutStatCard from "../../../components/common/stats/DonutStatCard";
 import IconButton from "../../../components/common/button/IconButton";
 import { getEvents } from "../services/eventService";
 import {
@@ -448,39 +447,114 @@ function CheckInManagementPage() {
 
             {eventId && (
                 <>
-                    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <DonutStatCard
-                            label="Tổng vé"
-                            value={totalCount}
-                            detail="Toàn bộ sức chứa sự kiện"
-                            percent={totalCount ? 100 : 0}
-                            color="#0ea5e9"
-                            loading={loading}
-                        />
-                        <DonutStatCard
-                            label="Đã check-in"
-                            value={checkedInCount}
-                            detail={`Trên ${totalCount.toLocaleString("vi-VN")} vé`}
-                            percent={checkInRate}
-                            color="#10b981"
-                            loading={loading}
-                        />
-                        <DonutStatCard
-                            label="Chưa check-in"
-                            value={issuedCount}
-                            detail={`Đã phát hành ${issuedCount.toLocaleString("vi-VN")}`}
-                            percent={totalCount ? Math.round((issuedCount / totalCount) * 100) : 0}
-                            color="#f59e0b"
-                            loading={loading}
-                        />
-                        <DonutStatCard
-                            label="Tỷ lệ check-in"
-                            value={`${checkInRate}%`}
-                            detail="Đã check-in / tổng vé"
-                            percent={checkInRate}
-                            color="#6366f1"
-                            loading={loading}
-                        />
+                    <section className="grid gap-3 lg:grid-cols-3">
+                        {/* Tổng quan: vòng tròn tỷ lệ check-in */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+                            <h2 className="text-base font-semibold text-slate-900">
+                                Tổng quan
+                            </h2>
+
+                            <div className="mt-4 flex flex-col items-center gap-6 sm:flex-row">
+                                <div className="flex flex-col items-center gap-2">
+                                    <div
+                                        className="flex h-36 w-36 items-center justify-center rounded-full"
+                                        style={{
+                                            background: `conic-gradient(#10b981 ${checkInRate * 3.6}deg, #e2e8f0 0deg)`,
+                                        }}
+                                    >
+                                        <div className="flex h-[116px] w-[116px] flex-col items-center justify-center rounded-full bg-white">
+                                            <span className="text-2xl font-bold text-emerald-600">
+                                                {checkInRate}%
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-slate-500">
+                                        Tỷ lệ check-in
+                                    </p>
+                                </div>
+
+                                <div className="flex w-full flex-1 flex-col gap-3">
+                                    <div className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
+                                        <span className="flex items-center gap-2 text-sm text-slate-600">
+                                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                                            Đã check-in
+                                        </span>
+                                        <span className="text-lg font-semibold text-slate-900">
+                                            {checkedInCount.toLocaleString("vi-VN")} vé
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
+                                        <span className="flex items-center gap-2 text-sm text-slate-600">
+                                            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                                            Chưa check-in
+                                        </span>
+                                        <span className="text-lg font-semibold text-slate-900">
+                                            {issuedCount.toLocaleString("vi-VN")} vé
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        {/* Chi tiết theo loại vé */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
+                            <h2 className="text-base font-semibold text-slate-900">
+                                Chi tiết theo loại vé
+                            </h2>
+
+                            <div className="mt-3 overflow-x-auto">
+                                <table className="w-full min-w-[640px] text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                                            <th className="px-3 py-2.5 font-semibold">Loại vé</th>
+                                            <th className="px-3 py-2.5 font-semibold">Giá bán</th>
+                                            <th className="px-3 py-2.5 font-semibold">Đã bán</th>
+                                            <th className="px-3 py-2.5 font-semibold">Đã check-in</th>
+                                            <th className="w-[30%] px-3 py-2.5 font-semibold">Tỉ lệ check-in</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {(stats?.byTicketType || []).length ? (
+                                            stats.byTicketType.map((type) => (
+                                                <tr key={type.id} className="text-slate-700">
+                                                    <td className="px-3 py-3 font-medium text-slate-900">
+                                                        {type.name}
+                                                    </td>
+                                                    <td className="px-3 py-3 whitespace-nowrap">
+                                                        {Number(type.price || 0).toLocaleString("vi-VN")}đ
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        {type.sold.toLocaleString("vi-VN")}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        {type.checkedIn.toLocaleString("vi-VN")} / {type.sold.toLocaleString("vi-VN")}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                                                <div
+                                                                    className="h-full rounded-full bg-emerald-500"
+                                                                    style={{ width: `${type.checkInRate}%` }}
+                                                                />
+                                                            </div>
+                                                            <span className="w-10 shrink-0 text-right text-xs font-semibold text-slate-600">
+                                                                {type.checkInRate}%
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        ) : (
+                                            <tr>
+                                                <td colSpan={5} className="px-3 py-8 text-center text-slate-400">
+                                                    {loading ? "Đang tải..." : "Chưa có dữ liệu vé"}
+                                                </td>
+                                            </tr>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </section>
 
                     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

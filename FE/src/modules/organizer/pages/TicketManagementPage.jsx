@@ -5,13 +5,17 @@ import {
     Search,
     Ticket,
     X,
+    Layers,
+    ShoppingBag,
+    CheckCircle2,
+    DoorOpen,
 } from "lucide-react";
 
 import IconButton from "../../../components/common/button/IconButton";
 import Pagination from "../../../components/common/Pagination";
 import { TableStateRow } from "../../../components/common/table/TableState";
 import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
-import DonutStatCard from "../../../components/common/stats/DonutStatCard";
+import StatCard from "../../../components/common/stats/StatCard";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEvents } from "../services/eventService";
 import {
@@ -307,36 +311,36 @@ function TicketManagementPage() {
             {eventId && (
                 <>
                     <StatsGrid columns={4}>
-                        <DonutStatCard
+                        <StatCard
                             label="Tổng sức chứa"
                             value={stats?.total ?? 0}
                             detail={`Đã bán ${(stats?.sold ?? 0).toLocaleString("vi-VN")}`}
-                            percent={stats?.total ? Math.round(((stats?.sold ?? 0) / stats.total) * 100) : 0}
-                            color="#2563eb"
+                            icon={Layers}
+                            iconBg="bg-blue-600"
                             loading={loading}
                         />
-                        <DonutStatCard
+                        <StatCard
                             label="Còn có thể bán"
                             value={stats?.available ?? 0}
                             detail={`Giữ chỗ ${(stats?.reserved ?? 0).toLocaleString("vi-VN")}`}
-                            percent={stats?.total ? Math.round(((stats?.available ?? 0) / stats.total) * 100) : 0}
-                            color="#0ea5e9"
+                            icon={DoorOpen}
+                            iconBg="bg-sky-500"
                             loading={loading}
                         />
-                        <DonutStatCard
+                        <StatCard
                             label="Đã bán"
                             value={stats?.sold ?? 0}
                             detail={`Trên tổng ${(stats?.total ?? 0).toLocaleString("vi-VN")} vé`}
-                            percent={stats?.total ? Math.round(((stats?.sold ?? 0) / stats.total) * 100) : 0}
-                            color="#059669"
+                            icon={ShoppingBag}
+                            iconBg="bg-emerald-600"
                             loading={loading}
                         />
-                        <DonutStatCard
+                        <StatCard
                             label="Đã check-in"
                             value={stats?.checkedIn ?? 0}
                             detail={`Trên ${(stats?.sold ?? 0).toLocaleString("vi-VN")} vé đã bán`}
-                            percent={stats?.sold ? Math.round(((stats?.checkedIn ?? 0) / stats.sold) * 100) : 0}
-                            color="#6366f1"
+                            icon={CheckCircle2}
+                            iconBg="bg-indigo-600"
                             loading={loading}
                         />
                     </StatsGrid>

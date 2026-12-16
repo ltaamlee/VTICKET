@@ -71,7 +71,7 @@ class AdminEventService extends BaseService {
                 EventStatus.APPROVED,
                 EventStatus.REJECTED,
                 EventStatus.CANCELLED,
-                EventStatus.COMPLETED,
+                EventStatus.ENDED,
                 EventStatus.SUSPENDED,
             ];
 
@@ -580,7 +580,7 @@ class AdminEventService extends BaseService {
 
         if (
             event.status === EventStatus.CANCELLED ||
-            event.status === EventStatus.COMPLETED
+            event.status === EventStatus.ENDED
         ) {
             this.throwError(
                 "Không thể hủy sự kiện đã bị hủy hoặc đã kết thúc"

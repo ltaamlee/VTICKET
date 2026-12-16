@@ -134,9 +134,6 @@ function AdminDashboardPage() {
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900">Tổng quan</h1>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Bức tranh toàn cảnh hoạt động của VTICKET.
-                    </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <DateRangeFilter value={dateRange} onChange={setDateRange} />
@@ -209,7 +206,7 @@ function AdminDashboardPage() {
                 </DashboardPanel>
 
                 {/* Recent activities */}
-                <DashboardPanel title="Hoạt động gần đây" description="Mới nhất trên toàn hệ thống">
+                <DashboardPanel title="Hoạt động gần đây">
                     {loading && !activities.length ? (
                         <PanelSkeleton rows={5} />
                     ) : activities.length ? (

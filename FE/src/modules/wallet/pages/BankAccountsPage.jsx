@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { CreditCard, Plus, Star, Trash2, Pencil } from "lucide-react";
+import { CreditCard, Plus, Star } from "lucide-react";
 
 import { Alert } from "../../../components/common/Arlet";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Badge } from "../../../components/common/badge/Badge";
+import IconButton from "../../../components/common/button/IconButton";
 import { BankLogo } from "../components/BankSelect";
 import BankAccountFormModal from "../components/BankAccountFormModal";
 import {
@@ -151,32 +152,25 @@ export default function BankAccountsPage({ embedded = false }) {
 
                         <div className="flex shrink-0 items-center gap-1">
                             {!account.isDefault && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleMakeDefault(account.id)}
-                                    disabled={processing}
+                                <IconButton
+                                    icon="lock"
                                     title="Đặt làm mặc định"
-                                    className="rounded-lg border border-amber-200 p-1.5 text-amber-600 transition hover:bg-amber-50 disabled:opacity-50"
-                                >
-                                    <Star className="h-3.5 w-3.5" />
-                                </button>
+                                    disabled={processing}
+                                    onClick={() => handleMakeDefault(account.id)}
+                                />
                             )}
-                            <button
-                                type="button"
-                                onClick={() => setFormTarget(account)}
+                            <IconButton
+                                icon="edit"
+                                variant="edit"
                                 title="Sửa"
-                                className="rounded-lg border border-gray-200 p-1.5 text-gray-600 transition hover:bg-gray-50"
-                            >
-                                <Pencil className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setDeleteTarget(account)}
+                                onClick={() => setFormTarget(account)}
+                            />
+                            <IconButton
+                                icon="delete"
+                                variant="delete"
                                 title="Xoá"
-                                className="rounded-lg border border-red-200 p-1.5 text-red-600 transition hover:bg-red-50"
-                            >
-                                <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                                onClick={() => setDeleteTarget(account)}
+                            />
                         </div>
                     </div>
                 </li>

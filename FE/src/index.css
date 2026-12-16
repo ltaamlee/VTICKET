@@ -99,13 +99,6 @@ html.dark textarea {
   border-color: #334155;
 }
 
-/* Bang du lieu dung chung cho moi vai tro (admin, organizer, khach hang):
-   noi dung chu den de de doc, dong tieu de in dam tren nen mau he thong.
-   Nen tieu de pha tu --primary-color (mau chu dao trong System Setting) voi
-   do dam vua du de thay ro, nen doi mau he thong la dong tieu de cua tat ca
-   cac bang doi theo.
-   - .admin-table: cac bang khu vuc quan tri
-   - .data-table: cac bang con lai (organizer, vi, ho so...) */
 :is(.admin-table, .data-table) thead {
   background-color: color-mix(in oklab, var(--primary-color, #2563eb) 18%, #ffffff);
   border-bottom: 1px solid color-mix(in oklab, var(--primary-color, #2563eb) 32%, #ffffff);

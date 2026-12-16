@@ -87,10 +87,18 @@ class OrganizerTicketService extends BaseService {
             legacyReserved,
             reservations,
             cancelled,
+            ticketStatusGroups,
         ] = await Promise.all([
             prisma.ticketType.findMany({
                 where: { eventId },
-                select: { id: true, zoneId: true, sessionId: true, capacity: true },
+                select: {
+                    id: true,
+                    name: true,
+                    price: true,
+                    zoneId: true,
+                    sessionId: true,
+                    capacity: true,
+                },
             }),
             prisma.eventSession.count({ where: { eventId } }),
             prisma.ticket.count({ where: { eventId, status: "ISSUED" } }),
@@ -101,6 +109,11 @@ class OrganizerTicketService extends BaseService {
                 select: { items: true },
             }),
             prisma.ticket.count({ where: { eventId, status: "CANCELLED" } }),
+            prisma.ticket.groupBy({
+                by: ["ticketTypeId", "status"],
+                where: { eventId },
+                _count: { _all: true },
+            }),
         ]);
 
         // Sức chứa thực tế: mỗi loại vé gốc (không gắn suất diễn) được nhân
@@ -118,6 +131,33 @@ class OrganizerTicketService extends BaseService {
         );
         const sold = issued + checkedIn;
 
+        // Thống kê chi tiết theo từng loại vé (cho trang check-in).
+        const countsByType = new Map();
+        for (const row of ticketStatusGroups) {
+            const entry = countsByType.get(row.ticketTypeId) || {
+                issued: 0,
+                checkedIn: 0,
+            };
+            if (row.status === "ISSUED") entry.issued += row._count._all;
+            else if (row.status === "CHECKED_IN") entry.checkedIn += row._count._all;
+            countsByType.set(row.ticketTypeId, entry);
+        }
+        const byTicketType = ticketTypes.map((type) => {
+            const entry = countsByType.get(type.id) || { issued: 0, checkedIn: 0 };
+            const soldCount = entry.issued + entry.checkedIn;
+            return {
+                id: type.id,
+                name: type.name,
+                price: type.price,
+                capacity: type.capacity,
+                sold: soldCount,
+                checkedIn: entry.checkedIn,
+                checkInRate: soldCount
+                    ? Math.round((entry.checkedIn / soldCount) * 100)
+                    : 0,
+            };
+        });
+
         return {
             total,
             available: Math.max(0, total - sold - reserved),
@@ -126,6 +166,7 @@ class OrganizerTicketService extends BaseService {
             issued,
             checkedIn,
             cancelled,
+            byTicketType,
         };
     }
 

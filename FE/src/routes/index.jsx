@@ -30,7 +30,7 @@ const CategoryPage = load(() => import("../modules/admin/pages/CategoryManagemen
 const AdminEventPage = load(() => import("../modules/admin/pages/EventManagementPage"));
 const ForumManagement = load(() => import("../modules/admin/pages/ForumManagement"));
 const SystemPage = load(() => import("../modules/admin/pages/SystemManagementPage"));
-const WithdrawManagementPage = load(() => import("../modules/admin/pages/WithdrawManagementPage"));
+const WithdrawManagementPage = load(() => import("../modules/admin/pages/WithdrawManagementPage")); 
 const SupportManagementPage = load(() => import("../modules/admin/pages/SupportManagementPage"));
 
 // Ví
@@ -124,6 +124,7 @@ function AppRoutes() {
               <Route path="forum" element={<ForumManagement />} />
               <Route path="wallet" element={<WalletPage />} />
               <Route path="withdrawals" element={<WithdrawManagementPage />} />
+              <Route path="wallet-transactions" element={<Navigate to="/admin/withdrawals" replace />} />
               <Route path="support" element={<SupportManagementPage />} />
               <Route path="profile" element={<ProfilePage embedded />} />
             </Route>

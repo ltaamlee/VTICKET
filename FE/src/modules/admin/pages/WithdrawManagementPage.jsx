@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import {
-    Wallet,
-    Clock,
-    Banknote,
-    Eye,
-    RefreshCw,
-    CheckCircle2,
-    XCircle,
-} from "lucide-react";
+import { Wallet, Clock, Banknote } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { TableState } from "../../../components/common/table/TableState";
 import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { Alert } from "../../../components/common/Arlet";
 import StatCard from "../../../components/common/stats/StatCard";
+import IconButton from "../../../components/common/button/IconButton";
 import { WithdrawStatusBadge } from "../../wallet/components/WalletStatCard";
 import WithdrawDetailPanel from "../../wallet/components/WithdrawDetailPanel";
 import { usePendingCounts } from "../../../contexts/PendingCountsContext";
@@ -24,6 +17,7 @@ import {
     rejectWithdrawal,
     reconcileWithdrawal,
 } from "../../wallet/services/walletService";
+import { getUsers } from "../services/userService";
 import {
     formatVnd,
     formatDateTime,
@@ -35,10 +29,10 @@ import {
 const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
 
 /**
- * Admin giám sát rút tiền:
- *  - Xem/tra cứu yêu cầu, mã giao dịch provider, chi tiết + sổ cái.
- *  - Đối soát (reconcile) các yêu cầu treo/timeout.
- *  - KHÔNG có thao tác sửa số dư hay đánh dấu chi trả thủ công.
+ * Admin giám sát rút tiền của Ban tổ chức / Admin:
+ *  - Xem/tra cứu yêu cầu rút tiền, duyệt/từ chối, đối soát với cổng chi trả.
+ *  - Lịch sử rút tiền là chính danh sách yêu cầu này (theo trạng thái/mã/organizer).
+ *  - Admin KHÔNG xem sổ cái ví của user; KHÔNG sửa số dư hay chi trả thủ công.
  */
 export default function WithdrawManagementPage() {
     const [summary, setSummary] = useState(null);
@@ -52,6 +46,9 @@ export default function WithdrawManagementPage() {
     const [notice, setNotice] = useState(null);
     const [processingId, setProcessingId] = useState(null);
     const [detailTarget, setDetailTarget] = useState(null);
+    const [organizerId, setOrganizerId] = useState("");
+    const [organizers, setOrganizers] = useState([]);
+
     const { refreshPendingCounts } = usePendingCounts();
 
     const loadSummary = useCallback(async () => {
@@ -66,7 +63,7 @@ export default function WithdrawManagementPage() {
     const loadRequests = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await listAllWithdrawals({ page, status, keyword });
+            const res = await listAllWithdrawals({ page, status, keyword, organizerId });
             setRequests(res.data?.requests || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
@@ -75,7 +72,34 @@ export default function WithdrawManagementPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, status, keyword]);
+    }, [page, status, keyword, organizerId]);
+
+    // Danh sách Ban tổ chức cho bộ lọc.
+    useEffect(() => {
+        let cancelled = false;
+        (async () => {
+            try {
+                const first = await getUsers({ page: 1, role: "ORGANIZER" });
+                const totalPages = first.data?.pagination?.totalPages || 1;
+                const rest = await Promise.all(
+                    Array.from({ length: totalPages - 1 }, (_, i) =>
+                        getUsers({ page: i + 2, role: "ORGANIZER" })
+                    )
+                );
+                if (!cancelled) {
+                    setOrganizers([
+                        ...(first.data?.users || []),
+                        ...rest.flatMap((res) => res.data?.users || []),
+                    ]);
+                }
+            } catch {
+                if (!cancelled) setOrganizers([]);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         loadSummary();
@@ -156,48 +180,38 @@ export default function WithdrawManagementPage() {
 
     const renderActions = (request) => (
         <>
-            <button
-                type="button"
-                onClick={() => setDetailTarget(request)}
+            <IconButton
+                icon="view"
+                variant="view"
                 title="Xem chi tiết"
-                className="rounded-lg border border-gray-200 p-1.5 text-gray-600 hover:bg-gray-50"
-            >
-                <Eye className="h-4 w-4" />
-            </button>
+                onClick={() => setDetailTarget(request)}
+            />
             {request.status === "PENDING" && (
                 <>
-                    <button
-                        type="button"
+                    <IconButton
+                        icon="approve"
+                        variant="approve"
+                        title="Duyệt & chi trả"
                         onClick={() => handleApprove(request)}
                         disabled={processingId === request.id}
-                        title="Duyệt & chi trả"
-                        className="rounded-lg border border-emerald-200 p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:opacity-50"
-                    >
-                        <CheckCircle2 className="h-4 w-4" />
-                    </button>
-                    <button
-                        type="button"
+                    />
+                    <IconButton
+                        icon="reject"
+                        variant="reject"
+                        title="Từ chối"
                         onClick={() => handleReject(request)}
                         disabled={processingId === request.id}
-                        title="Từ chối"
-                        className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-50"
-                    >
-                        <XCircle className="h-4 w-4" />
-                    </button>
+                    />
                 </>
             )}
             {RECONCILABLE_STATUSES.includes(request.status) && (
-                <button
-                    type="button"
+                <IconButton
+                    icon="refresh"
+                    variant="refresh"
+                    title="Đối soát với cổng chi trả"
                     onClick={() => handleReconcile(request)}
                     disabled={processingId === request.id}
-                    title="Đối soát với cổng chi trả"
-                    className="rounded-lg border border-blue-200 p-1.5 text-blue-600 hover:bg-blue-50 disabled:opacity-50"
-                >
-                    <RefreshCw
-                        className={`h-4 w-4 ${processingId === request.id ? "animate-spin" : ""}`}
-                    />
-                </button>
+                />
             )}
         </>
     );
@@ -207,7 +221,7 @@ export default function WithdrawManagementPage() {
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">Ví & Rút tiền</h1>
                 <p className="mt-1 text-sm text-gray-500">
-                    Duyệt yêu cầu rút tiền của Ban tổ chức và đối soát các giao dịch chi trả.
+                    Duyệt yêu cầu rút tiền của Ban tổ chức/Admin và đối soát các giao dịch chi trả.
                 </p>
             </div>
 
@@ -217,25 +231,29 @@ export default function WithdrawManagementPage() {
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <StatCard
-                    icon={Wallet}
                     label="Số dư ví hệ thống (Admin)"
                     value={summary?.platformWallet?.balance ?? 0}
-                    formatValue={formatVnd}
+                    formatValue={(v) => formatVnd(v)}
+                    icon={Wallet}
+                    iconBg="bg-rose-500"
+                    loading={!summary}
                 />
                 <StatCard
-                    icon={Clock}
                     label="Yêu cầu đang xử lý"
                     value={summary?.withdraw?.pendingCount ?? 0}
-                    iconBg="bg-amber-600"
+                    icon={Clock}
+                    iconBg="bg-amber-500"
+                    loading={!summary}
                 />
                 <StatCard
-                    icon={Banknote}
                     label="Tiền đang giữ chờ chi trả"
                     value={summary?.withdraw?.heldAmount ?? 0}
-                    formatValue={formatVnd}
+                    formatValue={(v) => formatVnd(v)}
+                    icon={Banknote}
                     iconBg="bg-emerald-600"
+                    loading={!summary}
                 />
             </div>
 
@@ -261,6 +279,23 @@ export default function WithdrawManagementPage() {
                     ))}
                 </div>
 
+                <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
+                <select
+                    value={organizerId}
+                    onChange={(e) => {
+                        setOrganizerId(e.target.value);
+                        setPage(1);
+                    }}
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
+                    aria-label="Lọc theo Ban tổ chức"
+                >
+                    <option value="">Tất cả Ban tổ chức</option>
+                    {organizers.map((user) => (
+                        <option key={user.id} value={user.id}>
+                            {user.profile?.fullName || user.email}
+                        </option>
+                    ))}
+                </select>
                 <form
                     onSubmit={(e) => {
                         e.preventDefault();
@@ -283,6 +318,7 @@ export default function WithdrawManagementPage() {
                         Tìm
                     </button>
                 </form>
+                </div>
             </div>
 
             {/* Danh sách yêu cầu */}
@@ -301,8 +337,14 @@ export default function WithdrawManagementPage() {
                             items={requests}
                             emptyTitle="Không có yêu cầu rút tiền nào"
                             emptyDescription="Các yêu cầu rút tiền mới sẽ xuất hiện tại đây."
-                            renderItem={(request) => (
+                            renderItem={(request, index) => (
                                 <DataCard
+                                    index={
+                                        ((pagination?.currentPage || 1) - 1) *
+                                            (pagination?.pageSize || 10) +
+                                        index +
+                                        1
+                                    }
                                     title={
                                         <span className="font-mono text-xs">{request.requestCode}</span>
                                     }
@@ -357,6 +399,7 @@ export default function WithdrawManagementPage() {
                             <table className="admin-table w-full min-w-[900px] table-fixed text-left text-sm text-gray-900">
                                 <thead className="text-xs">
                                     <tr>
+                                        <th className="w-12 px-3 py-3 font-semibold sm:px-4">STT</th>
                                         <th className="w-32 px-3 py-3 font-semibold sm:px-4">Mã</th>
                                         <th className="px-3 py-3 font-semibold sm:px-4">Người yêu cầu</th>
                                         <th className="w-28 px-3 py-3 font-semibold sm:px-4">Số tiền</th>
@@ -368,8 +411,14 @@ export default function WithdrawManagementPage() {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-100">
-                                    {requests.map((request) => (
+                                    {requests.map((request, index) => (
                                         <tr key={request.id} className="hover:bg-gray-50/60">
+                                            <td className="px-3 py-4 text-gray-500 sm:px-4">
+                                                {((pagination?.currentPage || 1) - 1) *
+                                                    (pagination?.pageSize || 10) +
+                                                    index +
+                                                    1}
+                                            </td>
                                             <td className="truncate px-3 py-4 font-mono text-xs text-gray-600 sm:px-4" title={request.requestCode}>
                                                 {request.requestCode}
                                             </td>
@@ -435,7 +484,7 @@ export default function WithdrawManagementPage() {
                 )}
             </section>
 
-            {/* Chi tiết yêu cầu (mã provider, sổ cái, đối soát) */}
+            {/* Chi tiết yêu cầu */}
             {detailTarget && (
                 <WithdrawDetailPanel
                     requestId={detailTarget.id}

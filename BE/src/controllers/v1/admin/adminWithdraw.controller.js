@@ -27,12 +27,13 @@ class AdminWithdrawController {
         const result = await this.withdrawals.listAllWithdrawRequests({
             status: req.query.status,
             keyword: req.query.keyword,
+            organizerId: req.query.organizerId,
             page: req.query.page,
         });
         return sendResponse(res, 200, "Lấy danh sách yêu cầu rút tiền thành công", result);
     });
 
-    // GET /admin/withdrawals/:id - chi tiết + QR VietQR + sổ cái
+    // GET /admin/withdrawals/:id - chi tiết + QR VietQR (không kèm sổ cái ví)
     detail = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.getWithdrawDetail(req.params.id);
         return sendResponse(res, 200, "Lấy chi tiết yêu cầu rút tiền thành công", result);

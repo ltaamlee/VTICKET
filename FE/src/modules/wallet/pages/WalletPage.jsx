@@ -94,7 +94,7 @@ export default function WalletPage({ embedded = false }) {
                 if (!syncPromise) {
                     syncPromise = (async () => {
                         // Đối soát cả PayOS (nếu lượt nạp được trả qua PayOS) lẫn SePay.
-                        await syncTopupPayos(reference).catch(() => {});
+                        await syncTopupPayos(reference).catch(() => { });
                         return syncTopup(reference);
                     })().finally(() => {
                         inFlightSyncRef.current.delete(reference);
@@ -195,29 +195,29 @@ export default function WalletPage({ embedded = false }) {
 
             {/* Lịch sử giao dịch */}
             <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">                <div className="border-b border-gray-100 px-5 py-4">
-                    <h2 className="text-sm font-bold text-gray-900">Lịch sử giao dịch</h2>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                        {WALLET_TX_FILTERS.filter((item) => {
-                            if (!item.roles) return true;
-                            return item.roles.includes(roleName);
-                        }).map((item) => (
-                            <button
-                                key={item.key}
-                                type="button"
-                                onClick={() => {
-                                    setTxType(item.key);
-                                    setTxPage(1);
-                                }}
-                                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${txType === item.key
-                                    ? "bg-blue-600 text-white shadow-sm"
-                                    : "text-gray-600 hover:bg-gray-100"
-                                    }`}
-                            >
-                                {item.label}
-                            </button>
-                        ))}
-                    </div>
+                <h2 className="text-sm font-bold text-gray-900">Lịch sử giao dịch</h2>
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                    {WALLET_TX_FILTERS.filter((item) => {
+                        if (!item.roles) return true;
+                        return item.roles.includes(roleName);
+                    }).map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => {
+                                setTxType(item.key);
+                                setTxPage(1);
+                            }}
+                            className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${txType === item.key
+                                ? "bg-blue-600 text-white shadow-sm"
+                                : "text-gray-600 hover:bg-gray-100"
+                                }`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
                 </div>
+            </div>
 
                 {loading ? (
                     <TableState
@@ -236,6 +236,9 @@ export default function WalletPage({ embedded = false }) {
                         <table className="data-table w-full min-w-[680px] border-collapse text-left text-sm">
                             <thead className="text-xs">
                                 <tr>
+                                    <th className="w-12 px-3 py-3 font-semibold sm:px-4">
+                                        STT
+                                    </th>
                                     <th className="w-[20%] px-4 py-3 font-semibold">
                                         Loại giao dịch
                                     </th>
@@ -258,7 +261,7 @@ export default function WalletPage({ embedded = false }) {
                             </thead>
 
                             <tbody className="divide-y divide-gray-100">
-                                {transactions.map((tx) => {
+                                {transactions.map((tx, index) => {
                                     const displayAmount =
                                         tx.amount === 0 && tx.withdrawAmount
                                             ? -tx.withdrawAmount
@@ -269,19 +272,25 @@ export default function WalletPage({ embedded = false }) {
                                             ? tx.status === "PENDING"
                                                 ? { label: "Đang yêu cầu", cls: "bg-amber-50 text-amber-700" }
                                                 : tx.status === "COMPLETED"
-                                                  ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
-                                                  : { label: "Đã huỷ / Từ chối", cls: "bg-gray-100 text-gray-600" }
+                                                    ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
+                                                    : { label: "Đã huỷ / Từ chối", cls: "bg-gray-100 text-gray-600" }
                                             : tx.status === "COMPLETED"
-                                              ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
-                                              : tx.status === "PENDING"
-                                                ? { label: "Đang xử lý", cls: "bg-amber-50 text-amber-700" }
-                                                : { label: "Thất bại", cls: "bg-red-50 text-red-600" };
+                                                ? { label: "Thành công", cls: "bg-emerald-50 text-emerald-700" }
+                                                : tx.status === "PENDING"
+                                                    ? { label: "Đang xử lý", cls: "bg-amber-50 text-amber-700" }
+                                                    : { label: "Thất bại", cls: "bg-red-50 text-red-600" };
 
                                     return (
                                         <tr
                                             key={tx.id}
                                             className="transition-colors hover:bg-gray-50/70"
                                         >
+                                            <td className="px-3 py-3 text-gray-500 sm:px-4">
+                                                {((txPagination?.currentPage || 1) - 1) *
+                                                    (txPagination?.pageSize || 10) +
+                                                    index +
+                                                    1}
+                                            </td>
                                             <td className="px-4 py-3">
                                                 <span className="flex items-center gap-2 font-medium text-gray-700">
                                                     {positive ? (
