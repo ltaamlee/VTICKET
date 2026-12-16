@@ -69,17 +69,26 @@ async function createResaleOrder({ userId, resaleId }) {
             throw new ConflictException("Vé vừa được người khác mua");
         }
 
-        return tx.resaleOrder.create({
-            data: {
-                orderCode: generateOrderCode(now),
-                userId,
+        const orderData = {
+            orderCode: generateOrderCode(now),
+            userId,
+            totalAmount,
+            platformFee,
+            sellerAmount,
+            method: "SEPAY",
+            status: "PENDING_PAYMENT",
+            expiresAt,
+        };
+
+        return tx.resaleOrder.upsert({
+            where: { resaleId },
+            create: {
                 resaleId,
-                totalAmount,
-                platformFee,
-                sellerAmount,
-                method: "SEPAY",
-                status: "PENDING_PAYMENT",
-                expiresAt,
+                ...orderData,
+            },
+            update: {
+                ...orderData,
+                paidAt: null,
             },
         });
     }).then(async (order) => {
