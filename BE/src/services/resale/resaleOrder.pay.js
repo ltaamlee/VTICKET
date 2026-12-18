@@ -134,9 +134,6 @@ async function finalizeResalePurchase(tx, { resaleOrderId }) {
     // Doanh thu của người bán (sau phí sàn) đã được ghi vào ResaleOrder.sellerAmount.
     // Việc chi trả cho người bán do quản trị viên xử lý, không tự động qua ví.
 
-    // Thông báo realtime cho người bán và người mua (nếu cấu hình cho phép)
-    await notifyResaleParticipants(order, listing);
-
     return { ticketCode: newTicketCode, qrToken: newQrToken };
 }
 
@@ -181,4 +178,5 @@ module.exports = {
     checkoutResaleOrder,
     finalizeResalePurchase,
     cancelResaleOrder,
+    notifyResaleParticipants,
 };
