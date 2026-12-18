@@ -2,6 +2,7 @@ const prisma = require("../../config/prisma");
 const { EventStatus, isValidEventStatus, getEventStatus, syncCompletedEvents } = require("../../shared/eventStatus");
 const notificationService = require("../notification/notification.service");
 const BaseService = require("../public/base.service");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 const notDraft = {
     status: {
@@ -20,10 +21,11 @@ class AdminEventService extends BaseService {
         keyword = "",
         status = "",
         categoryId = "",
+        organizerId = "",
     } = {}) {
         await syncCompletedEvents();
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = 10;
+        const pageSize = await resolvePageSize();
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =
@@ -69,7 +71,7 @@ class AdminEventService extends BaseService {
                 EventStatus.APPROVED,
                 EventStatus.REJECTED,
                 EventStatus.CANCELLED,
-                EventStatus.COMPLETED,
+                EventStatus.ENDED,
                 EventStatus.SUSPENDED,
             ];
 
@@ -86,6 +88,14 @@ class AdminEventService extends BaseService {
             }
 
             where.categoryId = categoryId;
+        }
+
+        if (organizerId) {
+            if (!/^[a-fA-F0-9]{24}$/.test(organizerId)) {
+                this.throwError("ID ban tổ chức không hợp lệ");
+            }
+
+            where.organizerId = organizerId;
         }
 
         const [events, totalEvents] = await Promise.all([
@@ -570,10 +580,10 @@ class AdminEventService extends BaseService {
 
         if (
             event.status === EventStatus.CANCELLED ||
-            event.status === EventStatus.COMPLETED
+            event.status === EventStatus.ENDED
         ) {
             this.throwError(
-                "Không thể hủy sự kiện đã bị hủy hoặc đã hoàn thành"
+                "Không thể hủy sự kiện đã bị hủy hoặc đã kết thúc"
             );
         }
 

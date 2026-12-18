@@ -1,11 +1,13 @@
 import { apiRequest } from "../../../services/api";
 
-export function getEvents({ page = 1, keyword = "", status = "" } = {}) {
+export function getEvents({ page = 1, keyword = "", status = "", categoryId = "", approvedOnly = false } = {}) {
     const params = new URLSearchParams({
         page: String(page),
         keyword,
         status,
+        categoryId,
     });
+    if (approvedOnly) params.set("approvedOnly", "true");
 
     return apiRequest(`/organizer/events?${params.toString()}`, {
         method: "GET",

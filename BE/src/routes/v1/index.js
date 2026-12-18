@@ -15,6 +15,8 @@ const chatbotRoutes = require('./chatbot.route');
 const settingRoutes = require('./setting.route');
 const resaleRoutes = require('./resale.route');
 const notificationRoutes = require('./notification.route');
+const walletRoutes = require('./wallet.route');
+const bankRoutes = require('./bank.route');
 
 router.use('/settings', settingRoutes);
 router.use('/auth', authRoutes);
@@ -30,6 +32,8 @@ router.use('/payments', paymentRoutes);
 router.use('/chatbot', chatbotRoutes);
 router.use('/resales', resaleRoutes);
 router.use('/notifications', notificationRoutes);
+router.use('/wallet', walletRoutes);
+router.use('/banks', bankRoutes);
 
 // router.use('/event', eventRoutes);
 // router.use('/category', categoryRoutes);

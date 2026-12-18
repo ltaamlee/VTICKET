@@ -8,7 +8,6 @@ import { getProfile } from "../../profile/services/profileService";
 import { getMyActivity } from "../services/forumService";
 import ForumPostFeed from "../components/ForumPostFeed";
 import ForumSidebar from "../components/ForumSidebar";
-import ForumNotice from "../components/ForumNotice";
 import ForumRightSearch from "../components/ForumRightSearch";
 import { useTaggableEvents } from "../hooks/useTaggableEvents";
 
@@ -19,7 +18,6 @@ function ForumListPage() {
     const [profileAvatar, setProfileAvatar] = useState("");
     const [profileName, setProfileName] = useState("");
 
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const keyword = searchParams.get("keyword") || "";
     const eventId = searchParams.get("eventId") || "";
     const sortBy = searchParams.get("sortBy") || "newest";
@@ -29,7 +27,6 @@ function ForumListPage() {
     const isSearchTab = searchParams.get("tab") === "search";
     const [searchInput, setSearchInput] = useState(keyword);
 
-    const [pageNotice, setPageNotice] = useState(null);
     const [activityItems, setActivityItems] = useState([]);
     const [activityLoading, setActivityLoading] = useState(false);
     const [activityError, setActivityError] = useState("");
@@ -98,14 +95,6 @@ function ForumListPage() {
         };
     }, [isActivityTab]);
 
-    const showNotice = useCallback((message, type = "info") => {
-        setPageNotice({ message, type });
-    }, []);
-
-    const dismissNotice = useCallback(() => {
-        setPageNotice(null);
-    }, []);
-
     const updateFilters = useCallback(
         (updates, { resetPage = true } = {}) => {
             const next = new URLSearchParams(searchParams);
@@ -162,15 +151,11 @@ function ForumListPage() {
                     isOpen={isSidebarOpen}
                     onToggle={handleToggleSidebar}
                     onOpenCreate={() => feedRef.current?.openCreate()}
-                    onNotify={showNotice}
                 />
 
                 {/* Cột chính giữa toàn màn hình: Feed bài viết */}
                 <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
                     <div className="mx-auto w-full max-w-2xl space-y-4">
-                        <ForumNotice notice={pageNotice} onDismiss={dismissNotice} />
-
-                        {/* Khung Profile khi ở tab Bài của tôi */}
                         {mine && user && (
                             <section
                                 aria-label="Thông tin trang cá nhân"
@@ -388,21 +373,12 @@ function ForumListPage() {
                                 <ForumPostFeed
                                     ref={feedRef}
                                     filters={{
-                                        page,
-                                        limit: 10,
                                         keyword,
                                         eventId,
                                         mine,
                                         liked,
                                         sortBy,
                                     }}
-                                    onPageChange={(nextPage) =>
-                                        updateFilters(
-                                            { page: nextPage > 1 ? nextPage : "" },
-                                            { resetPage: false }
-                                        )
-                                    }
-                                    onResetToFirstPage={() => updateFilters({}, { resetPage: true })}
                                     preloadedEvents={taggableEvents}
                                     hasActiveFilters={hasActiveFilters}
                                     onResetFilters={handleClearFilters}

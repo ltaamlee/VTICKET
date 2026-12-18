@@ -13,7 +13,7 @@ export function getOrganizerRequestStats() {
  * Lấy danh sách đơn đăng ký Ban Tổ Chức (có phân trang, tìm kiếm, lọc trạng thái)
  * @param {Object} options { page, limit, status, keyword }
  */
-export function getOrganizerRequests({ page = 1, limit = 10, status = "", keyword = "" } = {}) {
+export function getOrganizerRequests({ page = 1, limit, status = "", keyword = "" } = {}) {
     const params = new URLSearchParams();
     if (page) params.append("page", String(page));
     if (limit) params.append("limit", String(limit));

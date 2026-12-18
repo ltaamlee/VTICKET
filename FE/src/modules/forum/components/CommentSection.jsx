@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { MessageSquare } from "lucide-react";
 import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import {
@@ -14,7 +13,6 @@ function CommentSection({
     postId,
     eventOrganizerId = null,
     comments = [],
-    totalComments = 0,
     isAuthenticated = false,
     onRefreshPost,
     onRequireAuth,

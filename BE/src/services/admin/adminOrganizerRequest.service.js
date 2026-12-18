@@ -1,5 +1,6 @@
 const prisma = require('../../config/prisma');
 const emailService = require('../../shared/email.service');
+const { resolvePageSize } = require('../../shared/pageSize');
 const notificationService = require('../notification/notification.service');
 const {
     BadRequestException,
@@ -18,9 +19,9 @@ class AdminOrganizerRequestService {
      * @param {Object} params - { page, limit, status, keyword }
      * @returns {Promise<Object>} List of requests with pagination
      */
-    async getRequests({ page = 1, limit = 10, status = '', keyword = '' }) {
+    async getRequests({ page = 1, limit, status = '', keyword = '' }) {
         const pageNum = Math.max(1, parseInt(page, 10) || 1);
-        const limitNum = Math.max(1, Math.min(100, parseInt(limit, 10) || 10));
+        const limitNum = await resolvePageSize(limit);
         const skip = (pageNum - 1) * limitNum;
 
         const where = {};

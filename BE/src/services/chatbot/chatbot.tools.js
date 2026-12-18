@@ -339,6 +339,10 @@ async function executeTool(name, args = {}, user = null) {
           email,
           subject,
           message,
+          // Phải lưu null tường minh: Prisma+Mongo bỏ qua field null khi tạo,
+          // khiến bộ lọc deletedAt/readAt = null không khớp ticket mới.
+          readAt: null,
+          deletedAt: null,
         },
       });
       await sendSupportNotificationEmail(ticket, recipientEmail, eventName);
