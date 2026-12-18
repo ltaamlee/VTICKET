@@ -7,6 +7,12 @@ const {
     NotFoundException,
 } = require("../../exceptions");
 const BaseService = require("../public/base.service");
+const { resolvePageSize } = require("../../shared/pageSize");
+const {
+    getResaleSetting,
+    resolveEventResale,
+    computeMaxResalePrice,
+} = require("../../shared/resalePolicy");
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 const MAX_PRICE = 1_000_000_000;
@@ -23,9 +29,9 @@ class ResaleService extends BaseService{
         }
     }
 
-    pagination(page, pageSize) {
+    async pagination(page, pageSize) {
         const currentPage = Math.max(1, Math.floor(Number(page) || 1));
-        const size = Math.min(100, Math.max(1, Math.floor(Number(pageSize) || 20)));
+        const size = await resolvePageSize(pageSize);
 
         return {
             currentPage,
@@ -62,6 +68,10 @@ class ResaleService extends BaseService{
                         startAt: true,
                         endAt: true,
                         status: true,
+                        // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
+                        resaleEnabled: true,
+                        resaleEndAt: true,
+                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -115,6 +125,10 @@ class ResaleService extends BaseService{
                         startAt: true,
                         endAt: true,
                         status: true,
+                        // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
+                        resaleEnabled: true,
+                        resaleEndAt: true,
+                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -147,6 +161,25 @@ class ResaleService extends BaseService{
         };
     }
 
+    /**
+     * Thông tin công khai của người đăng bán vé.
+     * Không trả email/số điện thoại để tránh lộ thông tin liên hệ.
+     */
+    get sellerSummary() {
+        return {
+            select: {
+                id: true,
+                username: true,
+                profile: {
+                    select: {
+                        fullName: true,
+                        avatar: true,
+                    },
+                },
+            },
+        };
+    }
+
     // ==================== PUBLIC LISTINGS ====================
 
     /**
@@ -157,18 +190,100 @@ class ResaleService extends BaseService{
      * - `resaleMinPrice`: giá bán lại thấp nhất
      * - `resaleMaxPrice`: giá bán lại cao nhất
      */
-    async listResaleEvents({ page, pageSize, keyword, categoryId, sortBy, sortOrder }) {
-        const pageInfo = this.pagination(page, pageSize);
+    async listResaleEvents({
+        page,
+        pageSize,
+        keyword,
+        categoryId,
+        location,
+        timeFrame,
+        startDate,
+        endDate,
+        minPrice,
+        maxPrice,
+        sortBy,
+        sortOrder,
+    }) {
+        const pageInfo = await this.pagination(page, pageSize);
         const search = typeof keyword === "string" ? keyword.trim() : "";
+
+        // Khoảng thời gian diễn ra (theo khung nhanh hoặc ngày tùy chọn).
+        const now = new Date();
+        const startOfDay = (date) =>
+            new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        let fromDate = null;
+        let toDate = null;
+
+        if (timeFrame === "today") {
+            fromDate = startOfDay(now);
+            toDate = new Date(fromDate.getTime() + 24 * 60 * 60 * 1000);
+        } else if (timeFrame === "this_week") {
+            const day = now.getDay() === 0 ? 7 : now.getDay();
+            fromDate = startOfDay(new Date(now.getTime() - (day - 1) * 86400000));
+            toDate = new Date(fromDate.getTime() + 7 * 86400000);
+        } else if (timeFrame === "this_month") {
+            fromDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            toDate = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+        } else if (timeFrame === "upcoming") {
+            fromDate = now;
+        }
+
+        if (startDate) {
+            const parsed = new Date(startDate);
+            if (!Number.isNaN(parsed.getTime())) fromDate = parsed;
+        }
+        if (endDate) {
+            const parsed = new Date(endDate);
+            if (!Number.isNaN(parsed.getTime())) {
+                parsed.setHours(23, 59, 59, 999);
+                toDate = parsed;
+            }
+        }
+
+        const min = Number(minPrice);
+        const max = Number(maxPrice);
+        const hasPriceFilter =
+            (minPrice !== "" && minPrice !== undefined && Number.isFinite(min)) ||
+            (maxPrice !== "" && maxPrice !== undefined && Number.isFinite(max));
 
         const where = {
             status: "APPROVED",
             endAt: { gte: new Date() },
+            ...(fromDate || toDate
+                ? {
+                    startAt: {
+                        ...(fromDate ? { gte: fromDate } : {}),
+                        ...(toDate ? { lte: toDate } : {}),
+                    },
+                }
+                : {}),
+            ...(typeof location === "string" && location.trim()
+                ? {
+                    location: {
+                        contains: location.trim(),
+                        mode: "insensitive",
+                    },
+                }
+                : {}),
             tickets: {
                 some: {
                     status: "RESERVED",
                     checkInAt: undefined,
-                    resale: { status: "AVAILABLE" },
+                    resale: {
+                        status: "AVAILABLE",
+                        ...(hasPriceFilter
+                            ? {
+                                price: {
+                                    ...(minPrice !== "" && minPrice !== undefined && Number.isFinite(min)
+                                        ? { gte: min }
+                                        : {}),
+                                    ...(maxPrice !== "" && maxPrice !== undefined && Number.isFinite(max)
+                                        ? { lte: max }
+                                        : {}),
+                                },
+                            }
+                            : {}),
+                    },
                 },
             },
             ...(search
@@ -276,7 +391,7 @@ class ResaleService extends BaseService{
 
     // Lấy danh sách vé đang được bán lại
     async listListings({ page, pageSize, eventId, keyword }) {
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         if (eventId) {
             this.assertId(eventId, "ID sự kiện");
@@ -312,7 +427,10 @@ class ResaleService extends BaseService{
                 take: pageInfo.pageSize,
                 orderBy: { createdAt: "desc" },
                 // Công khai: không trả mã vé / qrToken
-                include: { ticket: this.publicTicketDetails },
+                include: {
+                    ticket: this.publicTicketDetails,
+                    seller: this.sellerSummary,
+                },
             }),
 
             this.prisma.reSale.count({ where }),
@@ -337,6 +455,7 @@ class ResaleService extends BaseService{
             },
             include: {
                 ticket: this.publicTicketDetails,
+                seller: this.sellerSummary,
             },
         });
 
@@ -349,7 +468,10 @@ class ResaleService extends BaseService{
         if (userId && listing.sellerId === userId) {
             const full = await this.prisma.reSale.findFirst({
                 where: { id: resaleId },
-                include: { ticket: this.ticketDetails },
+                include: {
+                    ticket: this.ticketDetails,
+                    seller: this.sellerSummary,
+                },
             });
 
             if (full) {
@@ -366,7 +488,18 @@ class ResaleService extends BaseService{
     async listMyTickets({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
+
+        const now = new Date();
+        const resaleSetting = await getResaleSetting();
+
+        // Sàn đang đóng -> không còn vé nào đăng bán được.
+        if (resaleSetting.enabled === false) {
+            return {
+                tickets: [],
+                pagination: this.paginationResult(pageInfo, 0),
+            };
+        }
 
         const where = {
             userId,
@@ -377,9 +510,13 @@ class ResaleService extends BaseService{
             resale: null,
             event: {
                 status: "APPROVED",
-                endAt: { gt: new Date() },
+                endAt: { gt: now },
             },
         };
+
+        // Hạn chót đăng bán / BTC bật-tắt resale được kiểm tra khi gắn cờ
+        // `canResell` bên dưới (KHÔNG lọc ở DB vì sự kiện cũ có thể chưa có
+        // field resaleEndAt / resaleEnabled -> lọc trong DB sẽ loại nhầm).
 
         const [tickets, total] = await Promise.all([
             this.prisma.ticket.findMany({
@@ -393,8 +530,21 @@ class ResaleService extends BaseService{
             this.prisma.ticket.count({ where }),
         ]);
 
+        // Chỉ trả về các vé thực sự được phép bán lại theo chính sách hiện hành
+        // (BTC bật resale, còn hạn chót, sự kiện đã duyệt).
+        const sellable = [];
+
+        for (const ticket of tickets) {
+            const policy = await resolveEventResale(ticket.event, {
+                setting: resaleSetting,
+                now,
+            });
+
+            if (policy.enabled) sellable.push(ticket);
+        }
+
         return {
-            tickets,
+            tickets: sellable,
             pagination: this.paginationResult(pageInfo, total),
         };
     }
@@ -403,7 +553,7 @@ class ResaleService extends BaseService{
     async listMyOwnedTickets({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = {
             userId,
@@ -477,25 +627,68 @@ class ResaleService extends BaseService{
 
         const now = new Date();
 
+        // Giai đoạn của sự kiện theo suất diễn (nếu có) hoặc theo sự kiện:
+        // UPCOMING = sắp diễn ra, ONGOING = đang diễn ra, ENDED = đã kết thúc.
+        const resolveEventPhase = (ticket) => {
+            const session = ticket.ticketType?.session;
+            const event = ticket.event || {};
+            const startAt = session?.startAt || event.startAt;
+            const endAt = session?.endAt || event.endAt;
+
+            if (!startAt) return "UPCOMING";
+            if (endAt && new Date(endAt) < now) return "ENDED";
+            if (new Date(startAt) <= now) return "ONGOING";
+            return "UPCOMING";
+        };
+
         // Gắn cờ bán lại được / không, để FE không phải tự suy luận
-        const decorated = tickets.map((ticket) => {
+        const resaleSetting = await getResaleSetting();
+        const policyCache = new Map();
+
+        const resolvePolicy = async (event) => {
+            const key = event?.id || "unknown";
+
+            if (!policyCache.has(key)) {
+                policyCache.set(
+                    key,
+                    await resolveEventResale(event, { setting: resaleSetting, now })
+                );
+            }
+
+            return policyCache.get(key);
+        };
+
+        const decorated = [];
+
+        for (const ticket of tickets) {
             const event = ticket.event || {};
             const resale = ticket.resale;
+            const policy = await resolvePolicy(event);
 
             const canResell =
                 !resale &&
                 ticket.status === "ISSUED" &&
                 !ticket.checkInAt &&
-                event.status === "APPROVED" &&
-                event.endAt > now;
+                policy.enabled;
 
-            return {
+            decorated.push({
                 ...ticket,
                 canResell,
+                resaleBlockedReason: canResell || resale ? null : policy.reason,
+                resaleDeadline: policy.deadline,
+                // Giá bán lại tối đa cho vé này (null khi không thể bán lại).
+                maxResalePrice: canResell
+                    ? computeMaxResalePrice({
+                        ticketTypePrice: ticket.ticketType?.price,
+                        eventMaxPrice: policy.maxPrice,
+                        setting: resaleSetting,
+                    })
+                    : null,
                 isOnResale: Boolean(resale && resale.status === "AVAILABLE"),
                 isResaleSold: Boolean(resale && resale.status === "SOLD"),
-            };
-        });
+                eventPhase: resolveEventPhase(ticket),
+            });
+        }
 
         return {
             tickets: decorated,
@@ -507,7 +700,7 @@ class ResaleService extends BaseService{
     async listMine({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = { sellerId: userId };
 
@@ -517,7 +710,10 @@ class ResaleService extends BaseService{
                 skip: pageInfo.skip,
                 take: pageInfo.pageSize,
                 orderBy: { updatedAt: "desc" },
-                include: { ticket: this.ticketDetails },
+                include: {
+                    ticket: this.ticketDetails,
+                    seller: this.sellerSummary,
+                },
             }),
 
             this.prisma.reSale.count({ where }),
@@ -553,6 +749,21 @@ class ResaleService extends BaseService{
             throw new BadRequestException("Giá bán không hợp lệ");
         }
 
+        // Cổng thanh toán chỉ nhận đơn có giá trị > 0.
+        if (normalizedPrice <= 0) {
+            throw new BadRequestException(
+                "Giá bán lại phải lớn hơn 0 đ"
+            );
+        }
+
+        const resaleSetting = await getResaleSetting();
+
+        if (resaleSetting.enabled === false) {
+            throw new ConflictException(
+                "Sàn bán lại vé đang tạm đóng trên hệ thống"
+            );
+        }
+
         try {
             return await this.prisma.$transaction(async (tx) => {
                 const ticket = await tx.ticket.findFirst({
@@ -584,6 +795,29 @@ class ResaleService extends BaseService{
                 ) {
                     throw new ConflictException(
                         "Vé này không đủ điều kiện để bán lại"
+                    );
+                }
+
+                // Chính sách resale của sự kiện (BTC) + toàn hệ thống (Admin).
+                const policy = await resolveEventResale(ticket.event, {
+                    setting: resaleSetting,
+                    now,
+                });
+
+                if (!policy.enabled) {
+                    throw new ConflictException(policy.reason);
+                }
+
+                // Giới hạn giá: không vượt giá gốc * hệ số, giới hạn sự kiện.
+                const maxPrice = computeMaxResalePrice({
+                    ticketTypePrice: ticket.ticketType?.price,
+                    eventMaxPrice: policy.maxPrice,
+                    setting: resaleSetting,
+                });
+
+                if (normalizedPrice > maxPrice) {
+                    throw new BadRequestException(
+                        `Giá bán lại tối đa cho vé này là ${maxPrice.toLocaleString("vi-VN")} đ`
                     );
                 }
 
@@ -722,10 +956,13 @@ class ResaleService extends BaseService{
 
     /**
      * Lấy chi tiết đơn mua vé bán lại.
+     *
+     * @param {boolean} sync - đối soát chủ động với SePay (dùng khi vừa quay
+     *   lại từ cổng thanh toán, phòng khi IPN đến trễ).
      */
-    async getPurchaseOrder({ userId, orderId }) {
+    async getPurchaseOrder({ userId, orderId, sync = false }) {
         const { getResaleOrder } = require("./resaleOrder.pay");
-        return getResaleOrder({ userId, orderId });
+        return getResaleOrder({ userId, orderId, sync });
     }
 
     /**
@@ -748,7 +985,7 @@ class ResaleService extends BaseService{
     async listPurchases({ userId, page, pageSize }) {
         this.assertId(userId, "ID người dùng");
 
-        const pageInfo = this.pagination(page, pageSize);
+        const pageInfo = await this.pagination(page, pageSize);
 
         const where = {
             buyerId: userId,

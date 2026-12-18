@@ -49,13 +49,10 @@ export default function EventSessionList({
                 <CalendarDays className="h-5 w-5 text-blue-600" />
                 <div>
                     <h2 className="font-bold text-gray-900">Chọn suất diễn</h2>
-                    <p className="text-xs text-gray-500">
-                        Sự kiện có {sessions.length} suất diễn
-                    </p>
                 </div>
             </div>
 
-            <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
+            <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl">
                 {sortedSessions.map((session) => {
                     const date = new Date(session.startAt);
                     const status = getSessionStatus(session, session.ticketStatus || ticketStatus);
@@ -67,15 +64,6 @@ export default function EventSessionList({
                             className={`flex flex-wrap items-center gap-4 p-4 transition ${isSelected ? "bg-blue-50/60" : "bg-white"
                                 }`}
                         >
-                            <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl bg-blue-600 text-white">
-                                <span className="text-[10px] font-medium uppercase">
-                                    {date.toLocaleDateString("vi-VN", { month: "short" })}
-                                </span>
-                                <span className="text-xl font-black leading-none">
-                                    {date.getDate()}
-                                </span>
-                            </div>
-
                             <div className="min-w-0 flex-1">
                                 <p className="flex items-center gap-1.5 text-sm font-bold text-gray-900">
                                     <Clock className="h-4 w-4 text-gray-400" />
@@ -97,18 +85,19 @@ export default function EventSessionList({
                                 {status.label}
                             </span>
 
-                            <button
-                                type="button"
-                                disabled={disabled || status.disabled}
-                                onClick={() => onSelectSession?.(session)}
-                                className={`inline-flex min-w-28 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isSelected
+                            {!status.disabled && (
+                                <button
+                                    type="button"
+                                    disabled={disabled}
+                                    onClick={() => onSelectSession?.(session)}
+                                    className={`inline-flex min-w-28 items-center justify-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${isSelected
                                         ? "bg-blue-600 text-white"
                                         : "border border-blue-600 text-blue-600 hover:bg-blue-50"
-                                    }`}
-                            >
-                                {isSelected && <Check className="h-4 w-4" />}
-                                {isSelected ? "Đã chọn" : "Chọn suất"}
-                            </button>
+                                        }`}
+                                >
+                                    {isSelected ? "Đã chọn" : "Chọn suất"}
+                                </button>
+                            )}
                         </li>
                     );
                 })}

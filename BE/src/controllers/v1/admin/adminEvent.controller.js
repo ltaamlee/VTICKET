@@ -16,13 +16,14 @@ class AdminEventController {
     });
 
     getEvents = asyncHandler(async (req, res) => {
-        const { page = 1, keyword = "", status = "", categoryId = "", } = req.query;
+        const { page = 1, keyword = "", status = "", categoryId = "", organizerId = "" } = req.query;
 
         const result = await this.adminEventService.getEvents({
             page,
             keyword,
             status,
             categoryId,
+            organizerId,
         });
 
         return sendResponse(res, 200, "Lấy danh sách sự kiện thành công", {

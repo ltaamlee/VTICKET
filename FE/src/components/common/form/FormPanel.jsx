@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
 
+import { Alert } from "../Arlet";
+
 const SIZE_CLASSES = {
     sm: "max-w-md",
     md: "max-w-lg",
@@ -35,6 +37,7 @@ function FormPanel({
     showFooter = true,
     overlayClassName = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4",
     panelClassName = "",
+    bodyRef,
     bodyClassName = "px-6 py-5",
     headerClassName = "border-b border-gray-200 px-6 py-4",
     footerClassName = "border-t border-gray-200 px-6 py-4",
@@ -97,12 +100,11 @@ function FormPanel({
                     className="flex min-h-0 flex-1 flex-col"
                 >
                     <div
+                        ref={bodyRef}
                         className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}
                     >
                         {error && (
-                            <p role="alert" className={FORM_PANEL_ERROR_CLASS}>
-                                {error}
-                            </p>
+                            <Alert variant="error">{error}</Alert>
                         )}
 
                         <div className="space-y-4">{children}</div>

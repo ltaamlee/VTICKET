@@ -1,6 +1,7 @@
 import { Outlet, useNavigate, Link } from "react-router-dom";
 import { useState, useRef, useEffect } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { PendingCountsProvider } from "../../contexts/PendingCountsContext";
 import AdminSidebar from "./AdminSidebar";
 import NotificationBell from "../../modules/notification/components/NotificationBell";
 import { Home, LogOut, ChevronDown } from "lucide-react";
@@ -38,7 +39,8 @@ function AdminLayout() {
     const avatarText = displayName.charAt(0).toUpperCase();
 
     return (
-        <div className="min-h-screen bg-gray-100">
+        <PendingCountsProvider>
+            <div className="min-h-screen bg-gray-100">
             <AdminSidebar
                 sidebarOpen={sidebarOpen}
                 setSidebarOpen={setSidebarOpen}
@@ -151,7 +153,8 @@ function AdminLayout() {
                     <Outlet />
                 </main>
             </div>
-        </div>
+            </div>
+        </PendingCountsProvider>
     );
 }
 

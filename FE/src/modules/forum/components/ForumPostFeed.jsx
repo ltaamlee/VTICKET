@@ -2,23 +2,20 @@ import { useCallback, useImperativeHandle, useState } from "react";
 import { MessagesSquare } from "lucide-react";
 import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
-import Pagination from "../../../components/common/Pagination";
 import { useForumPosts } from "../hooks/useForumPosts";
-import ForumNotice from "./ForumNotice";
 import PostCard from "./PostCard";
 import PostFormModal from "./PostFormModal";
+
+// Diễn đàn không phân trang: tải một lượt tối đa 100 bài viết gần nhất.
+const FORUM_FEED_LIMIT = 100;
 
 function ForumPostFeed({
     ref,
     filters,
-    onPageChange,
-    onResetToFirstPage,
     onTotalChange,
     lockedEvent = null,
     preloadedEvents,
     hideEventTag = false,
-    hasActiveFilters = false,
-    onResetFilters,
     emptyTitle = "Chưa tìm thấy bài viết nào",
     emptyDescription = "Hãy mở đầu cuộc trò chuyện bằng bài viết đầu tiên của bạn!",
     emptyAction = null,
@@ -30,12 +27,9 @@ function ForumPostFeed({
         isAuthenticated,
         redirectToLogin,
         posts,
-        pagination,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reactingPostId,
         deletingPost,
         setDeletingPost,
@@ -43,7 +37,7 @@ function ForumPostFeed({
         refreshPosts,
         handleReact,
         handleConfirmDelete,
-    } = useForumPosts({ ...filters, onTotalChange });
+    } = useForumPosts({ ...filters, page: 1, limit: FORUM_FEED_LIMIT, onTotalChange });
 
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [editingPost, setEditingPost] = useState(null);
@@ -77,19 +71,13 @@ function ForumPostFeed({
             mode === "update" ? "Đã cập nhật bài viết thành công." : createSuccessMessage,
             "success"
         );
-        if (mode === "create" && (filters?.page || 1) !== 1 && onResetToFirstPage) {
-            onResetToFirstPage();
-        } else {
-            await refreshPosts({ silent: true });
-        }
+        await refreshPosts({ silent: true });
     };
 
     const currentEventId = filters?.eventId;
 
     return (
         <div className="space-y-4">
-            <ForumNotice notice={notice} onDismiss={dismissNotice} />
-
             {loading ? (
                 <div className="space-y-4">
                     {Array.from({ length: skeletonCount }).map((_, idx) => (
@@ -154,14 +142,6 @@ function ForumPostFeed({
                             onDelete={(target) => setDeletingPost(target)}
                         />
                     ))}
-
-                    <div className="pt-2">
-                        <Pagination
-                            page={pagination.currentPage || filters?.page || 1}
-                            totalPages={pagination.totalPages || 1}
-                            onPageChange={onPageChange}
-                        />
-                    </div>
                 </div>
             )}
 

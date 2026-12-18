@@ -12,8 +12,14 @@ import { formatResalePrice } from "../constants/resaleConstants";
 export default function ResaleEventCard({ event }) {
     if (!event) return null;
 
-    const eventUrl = `/resales/events/${event.id}`;
+    // Ưu tiên slug để URL thân thiện, chỉ dùng id khi sự kiện chưa có slug.
+    const eventUrl = `/resales/events/${event.slug || event.id}`;
     const resaleCount = Number(event.resaleCount) || 0;
+
+    // Thumbnail dành cho điện thoại, banner dành cho laptop.
+    // Thiếu ảnh nào thì dùng ảnh còn lại làm dự phòng.
+    const mobileImage = event.thumbnailUrl || event.bannerUrl;
+    const desktopImage = event.bannerUrl || event.thumbnailUrl;
 
     const formatDate = (dateString) => {
         if (!dateString) return "";
@@ -27,17 +33,29 @@ export default function ResaleEventCard({ event }) {
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:border-blue-300 hover:shadow-md">
-            {/* Ảnh đại diện sự kiện */}
-            <Link to={eventUrl} className="relative block h-48 w-full overflow-hidden bg-gray-100">
-                {event.thumbnailUrl || event.bannerUrl ? (
+            {/* Ảnh đại diện: thumbnail (3:4) cho điện thoại, banner (16:9) cho laptop */}
+            <Link
+                to={eventUrl}
+                className="relative block aspect-[3/4] w-full overflow-hidden bg-gray-100 sm:aspect-video"
+            >
+                {mobileImage ? (
                     <img
-                        src={event.thumbnailUrl || event.bannerUrl}
+                        src={mobileImage}
                         alt={event.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:hidden"
                         loading="lazy"
                     />
-                ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gray-100 text-sm font-medium text-gray-400">
+                ) : null}
+                {desktopImage ? (
+                    <img
+                        src={desktopImage}
+                        alt={event.name}
+                        className="absolute inset-0 hidden h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:block"
+                        loading="lazy"
+                    />
+                ) : null}
+                {!mobileImage && !desktopImage && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gray-100 text-sm font-medium text-gray-400">
                         VTICKET EVENT
                     </div>
                 )}

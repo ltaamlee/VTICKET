@@ -65,7 +65,7 @@ async function processResaleOrderPaid(tx, { payload, receipt, transactionId, inv
     // tránh mất tiền: đơn được ghi nhận là đã thanh toán và giao dịch được
     // chuyển sang trạng thái cần hoàn tiền để đối soát thủ công.
     try {
-        await finalizeResalePurchase(tx, { resaleOrderId: resaleOrder.id });
+        await finalizeResalePurchase(tx, { resaleOrderId: resaleOrder.id, transactionId });
     } catch (error) {
         const isListingUnavailable =
             error?.code === "RESALE_LISTING_UNAVAILABLE" ||

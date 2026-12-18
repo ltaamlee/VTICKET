@@ -1,7 +1,8 @@
 const prisma = require("../../config/prisma");
 const { EventType } = require("@prisma/client");
 const generateSlug = require("../../utils/generateSlug");
-const { EventStatus, isValidEventStatus, getEventStatus, syncCompletedEvents } = require("../../shared/eventStatus");
+const { EventStatus, isValidEventStatus, getEventStatus, syncEndedEvents } = require("../../shared/eventStatus");
+const { resolvePageSize } = require("../../shared/pageSize");
 const BaseService = require("../public/base.service");
 const organizerZoneService = require("./zone/organizerZone.service");
 
@@ -52,6 +53,64 @@ class OrganizerEventService extends BaseService {
         if (!["AUTO", "MANUAL"].includes(value)) {
             this.throwError("Cách chọn ghế không hợp lệ");
         }
+    }
+
+    /**
+     * Kiểm tra & chuẩn hoá cấu hình resale của sự kiện.
+     * @returns {{resaleEnabled?: boolean, resaleEndAt?: Date|null, maxResalePrice?: number|null}}
+     */
+    validateResaleConfig({ resaleEnabled, resaleEndAt, maxResalePrice }, { startAt, endAt } = {}) {
+        const data = {};
+
+        if (resaleEnabled !== undefined) {
+            if (typeof resaleEnabled !== "boolean") {
+                this.throwError("Trạng thái bán lại vé không hợp lệ");
+            }
+            data.resaleEnabled = resaleEnabled;
+        }
+
+        if (resaleEndAt !== undefined) {
+            if (resaleEndAt === null || resaleEndAt === "") {
+                data.resaleEndAt = null;
+            } else {
+                const deadline = this.parseDate(
+                    resaleEndAt,
+                    "Hạn chót bán lại vé"
+                );
+
+                if (startAt && deadline > new Date(startAt)) {
+                    this.throwError(
+                        "Hạn chót bán lại vé không được sau thời gian bắt đầu sự kiện"
+                    );
+                }
+
+                if (endAt && deadline > new Date(endAt)) {
+                    this.throwError(
+                        "Hạn chót bán lại vé không được sau thời gian kết thúc sự kiện"
+                    );
+                }
+
+                data.resaleEndAt = deadline;
+            }
+        }
+
+        if (maxResalePrice !== undefined) {
+            if (maxResalePrice === null || maxResalePrice === "") {
+                data.maxResalePrice = null;
+            } else {
+                const price = Number(maxResalePrice);
+
+                if (!Number.isInteger(price) || price <= 0 || price > 1_000_000_000) {
+                    this.throwError(
+                        "Giá bán lại tối đa phải là số nguyên từ 1 đến 1.000.000.000"
+                    );
+                }
+
+                data.maxResalePrice = price;
+            }
+        }
+
+        return data;
     }
 
     async validateCategory(categoryId) {
@@ -166,18 +225,26 @@ class OrganizerEventService extends BaseService {
         page = 1,
         keyword = "",
         status = "",
+        categoryId = "",
+        approvedOnly = false,
     }) {
         this.validateOrganizer(organizerId);
-        await syncCompletedEvents();
+        await syncEndedEvents();
 
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = 10;
+        const pageSize = await resolvePageSize();
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =
             typeof keyword === "string" ? keyword.trim() : "";
 
         const where = { organizerId };
+
+        // Chỉ sự kiện đã được duyệt mới dùng được cho check-in.
+        // (Màn check-in gọi getEvents kèm approvedOnly=true.)
+        if (approvedOnly) {
+            where.status = "APPROVED";
+        }
 
         if (searchKeyword) {
             where.OR = [
@@ -202,6 +269,10 @@ class OrganizerEventService extends BaseService {
             }
 
             where.status = status;
+        }
+
+        if (categoryId) {
+            where.categoryId = categoryId;
         }
 
         const [events, totalEvents] = await Promise.all([
@@ -326,6 +397,9 @@ class OrganizerEventService extends BaseService {
         startAt,
         endAt,
         seatMapId,
+        resaleEnabled,
+        resaleEndAt,
+        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
         this.validateMaxTicketsPerOrder(maxTicketsPerOrder);
@@ -388,6 +462,11 @@ class OrganizerEventService extends BaseService {
             );
         }
 
+        const resaleConfig = this.validateResaleConfig(
+            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { startAt: startDate, endAt: endDate }
+        );
+
         try {
             return await prisma.$transaction(async (tx) => {
                 const event = await tx.event.create({
@@ -409,6 +488,7 @@ class OrganizerEventService extends BaseService {
                         endAt: endDate,
                         status: EventStatus.DRAFT,
                         seatMapId: seatMap ? seatMap.id : null,
+                        ...resaleConfig,
                     },
                 });
 
@@ -432,6 +512,61 @@ class OrganizerEventService extends BaseService {
         }
     }
 
+    /**
+     * BTC cập nhật riêng cấu hình bán lại vé (Resale) cho sự kiện.
+     * Cho phép cả khi sự kiện đã được duyệt (khác với updateEvent chung).
+     */
+    async updateResaleConfig({
+        eventId,
+        organizerId,
+        resaleEnabled,
+        resaleEndAt,
+        maxResalePrice,
+    }) {
+        this.validateOrganizer(organizerId);
+
+        const event = await prisma.event.findFirst({
+            where: { id: eventId, organizerId },
+            select: {
+                id: true,
+                status: true,
+                startAt: true,
+                endAt: true,
+                resaleEnabled: true,
+                resaleEndAt: true,
+                maxResalePrice: true,
+            },
+        });
+
+        if (!event) {
+            this.throwError("Không tìm thấy sự kiện", 404);
+        }
+
+        if (
+            resaleEnabled === undefined &&
+            resaleEndAt === undefined &&
+            maxResalePrice === undefined
+        ) {
+            this.throwError("Vui lòng cung cấp cấu hình bán lại vé");
+        }
+
+        const data = this.validateResaleConfig(
+            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { startAt: event.startAt, endAt: event.endAt }
+        );
+
+        return prisma.event.update({
+            where: { id: event.id },
+            data,
+            select: {
+                id: true,
+                resaleEnabled: true,
+                resaleEndAt: true,
+                maxResalePrice: true,
+            },
+        });
+    }
+
     async updateEvent({
         eventId,
         organizerId,
@@ -450,9 +585,11 @@ class OrganizerEventService extends BaseService {
         startAt,
         endAt,
         seatMapId,
+        resaleEnabled,
+        resaleEndAt,
+        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
-
         const existingEvent = await prisma.event.findFirst({
             where: {
                 id: eventId,
@@ -581,6 +718,21 @@ class OrganizerEventService extends BaseService {
         if (finalStartAt >= finalEndAt) {
             this.throwError(
                 "Thời gian kết thúc phải sau thời gian bắt đầu"
+            );
+        }
+
+        // Cấu hình resale: kiểm tra theo thời gian cuối cùng của sự kiện.
+        if (
+            resaleEnabled !== undefined ||
+            resaleEndAt !== undefined ||
+            maxResalePrice !== undefined
+        ) {
+            Object.assign(
+                data,
+                this.validateResaleConfig(
+                    { resaleEnabled, resaleEndAt, maxResalePrice },
+                    { startAt: finalStartAt, endAt: finalEndAt }
+                )
             );
         }
 

@@ -10,6 +10,10 @@ export default function EventCard({ event }) {
 
     const eventUrl = `/events/${event.slug || event.id}`;
 
+    // Điện thoại dùng thumbnail, máy tính dùng banner (fallback chéo nếu thiếu).
+    const mobileImage = event.thumbnailUrl || event.bannerUrl;
+    const desktopImage = event.bannerUrl || event.thumbnailUrl;
+
     // Format ngày giờ hiển thị
     const formatDate = (dateString) => {
         if (!dateString) return "";
@@ -35,17 +39,29 @@ export default function EventCard({ event }) {
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-gray-200/80 shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-blue-300">
-            {/* Ảnh đại diện sự kiện */}
-            <Link to={eventUrl} className="relative block h-48 w-full overflow-hidden bg-gray-100">
-                {event.thumbnailUrl || event.bannerUrl ? (
+            {/* Ảnh sự kiện: mobile = thumbnail (3:4), desktop = banner (16:9) */}
+            <Link
+                to={eventUrl}
+                className="relative block aspect-[3/4] w-full overflow-hidden bg-gray-100 sm:aspect-video"
+            >
+                {mobileImage ? (
                     <img
-                        src={event.thumbnailUrl || event.bannerUrl}
+                        src={mobileImage}
                         alt={event.name}
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:hidden"
                         loading="lazy"
                     />
-                ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 text-blue-400 font-semibold text-sm">
+                ) : null}
+                {desktopImage ? (
+                    <img
+                        src={desktopImage}
+                        alt={event.name}
+                        className="absolute inset-0 hidden h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:block"
+                        loading="lazy"
+                    />
+                ) : null}
+                {!mobileImage && !desktopImage && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 font-semibold text-sm text-blue-400">
                         VTICKET EVENT
                     </div>
                 )}

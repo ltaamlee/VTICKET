@@ -7,9 +7,9 @@ import RichText from "../../../../components/common/editor/RichText";
  */
 export default function EventDescription({ description, contactEmail, contactPhone }) {
     return (
-        <div className="space-y-8">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs">
-                <h2 className="text-xl font-bold text-slate-900 mb-6 flex items-center gap-2">
+        <div className="space-y-6">
+            <div>
+                <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                     <Info className="h-5 w-5 text-blue-600" />
                     Thông tin chi tiết sự kiện
                 </h2>
@@ -28,7 +28,7 @@ export default function EventDescription({ description, contactEmail, contactPho
 
             {/* Thông tin liên hệ hỗ trợ */}
             {(contactEmail || contactPhone) && (
-                <div className="rounded-2xl border border-blue-100 bg-blue-50/50 p-6 sm:p-8">
+                <div>
                     <h3 className="text-base font-bold text-slate-900 mb-3">
                         Hỗ trợ & Thông tin liên hệ
                     </h3>

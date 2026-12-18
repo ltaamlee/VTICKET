@@ -5,7 +5,6 @@ const DEFAULT_SETTINGS = {
     general: {
         title: "VTicket",
         logoUrl: "",
-        supportEmail: "",
         theme: "light",
         primaryColor: "#2563EB",
         defaultPageSize: 10,
@@ -57,6 +56,24 @@ const DEFAULT_SETTINGS = {
             VNPAY: { enabled: false, displayName: "VNPay", logo: "/images/payment/vnpay.png" },
             PAYOS: { enabled: false, displayName: "PayOS", logo: "/images/payment/payos.png" },
         },
+    },
+
+    withdraw: {
+        minAmount: 50000,
+        maxAmount: 500000000,
+        feeType: "NONE",
+        feeValue: 0,
+        maxPendingRequests: 3,
+    },
+
+    // Chinh sach san ban lai ve (Admin bat/tat toan he thong).
+    // - enabled: cho phep san ban lai hoat dong hay khong.
+    // - maxPriceMultiplier: gioi han gia ban lai theo gia goc (1.5 = toi da 150%).
+    // - allowOrganizerControl: BTC duoc tu bat/tat resale cho su kien cua minh.
+    resale: {
+        enabled: true,
+        maxPriceMultiplier: 1.5,
+        allowOrganizerControl: true,
     },
 };
 
@@ -242,7 +259,6 @@ class AdminSystemService {
             const {
                 title,
                 logoUrl,
-                supportEmail,
                 theme,
                 primaryColor,
                 defaultPageSize,
@@ -263,15 +279,6 @@ class AdminSystemService {
             ) {
                 throw this.validationError(
                     "Logo URL không hợp lệ."
-                );
-            }
-
-            if (
-                supportEmail !== undefined &&
-                typeof supportEmail !== "string"
-            ) {
-                throw this.validationError(
-                    "Email hỗ trợ không hợp lệ."
                 );
             }
 
@@ -567,6 +574,92 @@ class AdminSystemService {
                         );
                     }
                 }
+            }
+        }
+
+        // WITHDRAW - chính sách rút tiền từ ví
+        if (key === "withdraw") {
+            const { minAmount, maxAmount, feeType, feeValue, maxPendingRequests } = value;
+
+            const isMoney = (v) =>
+                typeof v === "number" && Number.isFinite(v) && v >= 0;
+
+            if (minAmount !== undefined && (!isMoney(minAmount) || minAmount < 0)) {
+                throw this.validationError("Hạn mức rút tối thiểu không hợp lệ.");
+            }
+
+            if (maxAmount !== undefined && (!isMoney(maxAmount) || maxAmount <= 0)) {
+                throw this.validationError("Hạn mức rút tối đa không hợp lệ.");
+            }
+
+            if (
+                minAmount !== undefined &&
+                maxAmount !== undefined &&
+                minAmount > maxAmount
+            ) {
+                throw this.validationError("Hạn mức tối thiểu không được lớn hơn hạn mức tối đa.");
+            }
+
+            if (
+                feeType !== undefined &&
+                !["NONE", "FIXED", "PERCENT"].includes(feeType)
+            ) {
+                throw this.validationError("Loại phí rút tiền không hợp lệ.");
+            }
+
+            if (feeValue !== undefined && !isMoney(feeValue)) {
+                throw this.validationError("Giá trị phí rút tiền không hợp lệ.");
+            }
+
+            if (feeType === "PERCENT" && feeValue !== undefined && feeValue > 100) {
+                throw this.validationError("Phí phần trăm không được vượt quá 100%.");
+            }
+
+            if (
+                maxPendingRequests !== undefined &&
+                (
+                    !Number.isInteger(maxPendingRequests) ||
+                    maxPendingRequests < 1 ||
+                    maxPendingRequests > 50
+                )
+            ) {
+                throw this.validationError(
+                    "Số yêu cầu rút chờ xử lý tối đa phải từ 1 đến 50."
+                );
+            }
+        }
+
+        // RESALE - chính sách sàn bán lại vé
+        if (key === "resale") {
+            const { enabled, maxPriceMultiplier, allowOrganizerControl } = value;
+
+            if (enabled !== undefined && typeof enabled !== "boolean") {
+                throw this.validationError(
+                    "Trạng thái sàn bán lại phải là true hoặc false."
+                );
+            }
+
+            if (
+                maxPriceMultiplier !== undefined &&
+                (
+                    typeof maxPriceMultiplier !== "number" ||
+                    !Number.isFinite(maxPriceMultiplier) ||
+                    maxPriceMultiplier < 1 ||
+                    maxPriceMultiplier > 10
+                )
+            ) {
+                throw this.validationError(
+                    "Hệ số giá bán lại tối đa phải từ 1 đến 10."
+                );
+            }
+
+            if (
+                allowOrganizerControl !== undefined &&
+                typeof allowOrganizerControl !== "boolean"
+            ) {
+                throw this.validationError(
+                    "Quyền cấu hình resale của Ban tổ chức phải là true hoặc false."
+                );
             }
         }
     }

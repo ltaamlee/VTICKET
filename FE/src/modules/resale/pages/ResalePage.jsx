@@ -1,28 +1,42 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search, RotateCcw, Ticket } from "lucide-react";
+import { Repeat2 } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import Pagination from "../../../components/common/Pagination";
 import ResaleEventCard from "../components/ResaleEventCard";
+import EventFilterBar from "../../event/components/list/EventFilterBar";
+import SellTicketModal from "../components/SellTicketModal";
 import { listResaleEvents } from "../services/resaleService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
 
-const PAGE_SIZE = 9;
-
-/**
- * ResalePage - Sàn vé bán lại.
- *
- * Hiển thị theo dạng Card Sự Kiện (giống trang /events): gom các sự kiện
- * đang có vé bán lại. Bấm vào card sẽ mở danh sách các vé bán lại của sự kiện.
- */
 const ResalePage = () => {
+    const PAGE_SIZE = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
+    const { isAuthenticated } = useAuth();
+    const { showAlert } = useAlert();
+    // Admin có thể tắt sàn bán lại toàn hệ thống.
+    const { settings } = useSystemSettings();
+    const resaleEnabled = settings?.resaleEnabled !== false;
+    const [sellOpen, setSellOpen] = useState(false);
 
+    // Bộ lọc đọc từ URL
     const keyword = searchParams.get("keyword") || "";
+    const location = searchParams.get("location") || "";
+    const timeFrame = searchParams.get("timeFrame") || "";
+    const startDate = searchParams.get("startDate") || "";
+    const endDate = searchParams.get("endDate") || "";
+    const minPrice = searchParams.get("minPrice") || "";
+    const maxPrice = searchParams.get("maxPrice") || "";
+    const sortParam = searchParams.get("sort") || "startAt_asc";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
 
-    const [searchInput, setSearchInput] = useState(keyword);
+    const [sortBy, sortOrder] = sortParam.split("_");
+
     const [events, setEvents] = useState([]);
     const [pagination, setPagination] = useState({
         currentPage: 1,
@@ -34,16 +48,17 @@ const ResalePage = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        setSearchInput(keyword);
-    }, [keyword]);
-
     const updateSearchParams = useCallback(
         (updates) => {
             const nextParams = new URLSearchParams(searchParams);
 
             Object.entries(updates).forEach(([key, value]) => {
-                if (value === "" || value === null || value === undefined) {
+                if (
+                    value === "" ||
+                    value === null ||
+                    value === undefined ||
+                    value === false
+                ) {
                     nextParams.delete(key);
                 } else {
                     nextParams.set(key, String(value));
@@ -55,6 +70,12 @@ const ResalePage = () => {
         [searchParams, setSearchParams]
     );
 
+    const handleFilterChange = (key, value) =>
+        updateSearchParams({ [key]: value, page: "" });
+
+    const handleResetFilters = () => setSearchParams({});
+
+    // Tải sự kiện có vé bán lại
     useEffect(() => {
         let isMounted = true;
 
@@ -67,6 +88,14 @@ const ResalePage = () => {
                     page,
                     pageSize: PAGE_SIZE,
                     keyword,
+                    location,
+                    timeFrame,
+                    startDate,
+                    endDate,
+                    minPrice,
+                    maxPrice,
+                    sortBy: sortBy || "startAt",
+                    sortOrder: sortOrder || "asc",
                 });
 
                 if (!isMounted) return;
@@ -74,7 +103,6 @@ const ResalePage = () => {
                 const result = response?.data?.data ?? response?.data ?? {};
 
                 setEvents(result?.events ?? result?.items ?? []);
-
                 setPagination(
                     result?.pagination ?? {
                         currentPage: page,
@@ -90,12 +118,9 @@ const ResalePage = () => {
                     err?.response?.data?.message ||
                         "Không thể tải danh sách sự kiện bán lại. Vui lòng thử lại."
                 );
-
                 setEvents([]);
             } finally {
-                if (isMounted) {
-                    setLoading(false);
-                }
+                if (isMounted) setLoading(false);
             }
         };
 
@@ -104,179 +129,101 @@ const ResalePage = () => {
         return () => {
             isMounted = false;
         };
-    }, [page, keyword]);
-
-    const handleSearchSubmit = (e) => {
-        e.preventDefault();
-
-        updateSearchParams({
-            keyword: searchInput.trim(),
-            page: "",
-        });
-    };
-
-    const handleResetFilters = () => {
-        setSearchInput("");
-
-        updateSearchParams({
-            keyword: "",
-            page: "",
-        });
-    };
+    }, [
+        page,
+        keyword,
+        location,
+        timeFrame,
+        startDate,
+        endDate,
+        minPrice,
+        maxPrice,
+        sortBy,
+        sortOrder,
+        PAGE_SIZE,
+    ]);
 
     const handlePageChange = (nextPage) => {
-        updateSearchParams({
-            page: nextPage > 1 ? nextPage : "",
-        });
-
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth",
-        });
+        updateSearchParams({ page: nextPage > 1 ? nextPage : "" });
+        window.scrollTo({ top: 0, behavior: "smooth" });
     };
 
-    const total = pagination?.total ?? pagination?.totalEvents ?? events.length;
+    const total = pagination?.total ?? events.length;
 
     return (
-        <div className="min-h-screen bg-gray-50 text-gray-900">
+        <div className="flex min-h-screen flex-col bg-white text-gray-900">
             <Header />
 
-            <main>
-                {/* Hero */}
-                <section className="border-b border-gray-200 bg-white">
-                    <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-12">
-                        <div className="max-w-2xl">
-                            <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
-                                Vé đã bán lại
-                            </h1>
-
-                            <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                                Chọn một sự kiện để xem các vé đang được rao bán lại.
-                                Mọi giao dịch đều có mã vé và mã QR mới được tạo
-                                riêng cho người mua.
-                            </p>
-                        </div>
+            <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
+                {/* Tiêu đề */}
+                <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+                    <div>
+                        <h1 className="text-2xl font-semibold tracking-tight text-gray-900 sm:text-3xl">
+                            RESALE MARKETPLACE
+                        </h1>
                     </div>
-                </section>
 
-                {/* Marketplace */}
-                <section className="mx-auto max-w-7xl px-5 py-10 sm:px-8 lg:py-12">
-                    {/* Search */}
-                    <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
-                        <form
-                            onSubmit={handleSearchSubmit}
-                            className="flex flex-col gap-3 sm:flex-row"
+                    {isAuthenticated && resaleEnabled && (
+                        <button
+                            type="button"
+                            onClick={() => setSellOpen(true)}
+                            className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
                         >
-                            <div className="relative flex-1">
-                                <Search
-                                    size={19}
-                                    className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"
-                                />
-
-                                <input
-                                    type="text"
-                                    value={searchInput}
-                                    onChange={(e) =>
-                                        setSearchInput(e.target.value)
-                                    }
-                                    placeholder="Tìm kiếm theo tên sự kiện..."
-                                    className="h-12 w-full rounded-lg border border-transparent bg-gray-50 pl-11 pr-4 text-sm text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-blue-200 focus:bg-white focus:ring-2 focus:ring-blue-50"
-                                />
-                            </div>
-
-                            <button
-                                type="submit"
-                                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg bg-blue-600 px-7 text-sm font-semibold text-white transition hover:bg-blue-700"
-                            >
-                                <Search size={17} />
-                                Tìm kiếm
-                            </button>
-
-                            <button
-                                type="button"
-                                onClick={handleResetFilters}
-                                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg px-5 text-sm font-medium text-gray-500 transition hover:bg-gray-100 hover:text-gray-800"
-                            >
-                                <RotateCcw size={15} />
-                                Đặt lại
-                            </button>
-                        </form>
-                    </div>
-
-                    {/* Heading */}
-                    <div className="mb-6 mt-10 flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-                        <h2 className="text-xl font-semibold text-gray-900">
-                            Sự kiện đang có vé bán lại
-                        </h2>
-
-                        {!loading && !error && (
-                            <p className="text-sm text-gray-500">
-                                Tìm thấy{" "}
-                                <span className="font-semibold text-gray-900">
-                                    {total}
-                                </span>{" "}
-                                sự kiện
-                            </p>
-                        )}
-                    </div>
-
-                    {/* Thông báo lỗi */}
-                    {error && (
-                        <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                            {error}
-                        </div>
+                            <Repeat2 className="h-4 w-4" />
+                            Bán vé
+                        </button>
                     )}
+                </div>
 
-                    {/* Danh sách card sự kiện */}
-                    <div className="min-h-[300px]">
-                        {loading ? (
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {[0, 1, 2, 3, 4, 5].map((index) => (
-                                    <div
-                                        key={index}
-                                        className="h-80 animate-pulse rounded-xl border border-gray-200 bg-white"
-                                    />
-                                ))}
-                            </div>
-                        ) : events.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-white px-4 py-16 text-center">
-                                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-blue-500">
-                                    <Ticket className="h-7 w-7" />
-                                </div>
+                {!resaleEnabled && (
+                    <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-800">
+                        Sàn bán lại vé đang tạm đóng. Bạn vẫn xem được vé đăng bán
+                        trước đó nhưng không thể đăng bán hoặc mua vé mới.
+                    </div>
+                )}
 
-                                <h3 className="text-base font-semibold text-gray-900">
-                                    Chưa có sự kiện bán lại
-                                </h3>
-                                <p className="mt-1.5 max-w-md text-sm text-gray-500">
-                                    Hiện chưa có sự kiện nào có vé đang được rao bán
-                                    lại. Hãy quay lại sau nhé.
-                                </p>
-
-                                <button
-                                    type="button"
-                                    onClick={handleResetFilters}
-                                    className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-xs font-medium text-white transition hover:bg-blue-700"
-                                >
-                                    <RotateCcw className="h-4 w-4" />
-                                    Xóa tất cả bộ lọc
-                                </button>
-                            </div>
-                        ) : (
-                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                                {events.map((event) => (
-                                    <ResaleEventCard
-                                        key={event.id}
-                                        event={event}
-                                    />
-                                ))}
+                <div className="flex items-start gap-8">
+                    <div className="min-w-0 flex-1">
+                        {/* Thanh lọc và sắp xếp - không còn danh mục */}
+                        {error && (
+                            <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
+                                {error}
                             </div>
                         )}
-                    </div>
 
-                    {/* Pagination */}
-                    {!loading &&
-                        !error &&
-                        (pagination?.totalPages || 0) > 1 && (
+                        <div className="min-h-[300px]">
+                            {loading ? (
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                                    {[0, 1, 2, 3, 4, 5].map((index) => (
+                                        <div
+                                            key={index}
+                                            className="h-80 animate-pulse rounded-xl border border-gray-200 bg-white"
+                                        />
+                                    ))}
+                                </div>
+                            ) : events.length === 0 ? (
+                                <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 bg-white px-4 py-16 text-center">
+                                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-blue-50 text-blue-500">
+                                        <Repeat2 className="h-7 w-7" />
+                                    </div>
+
+                                    <h3 className="text-base font-semibold text-gray-900">
+                                        Chưa có sự kiện bán lại
+                                    </h3>
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                                    {events.map((event) => (
+                                        <ResaleEventCard
+                                            key={event.id}
+                                            event={event}
+                                        />
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {!loading && !error && (pagination?.totalPages || 0) > 1 && (
                             <div className="mt-10 flex justify-center">
                                 <Pagination
                                     page={pagination.currentPage}
@@ -285,8 +232,19 @@ const ResalePage = () => {
                                 />
                             </div>
                         )}
-                </section>
+                    </div>
+                </div>
             </main>
+
+            {sellOpen && (
+                <SellTicketModal
+                    onClose={() => setSellOpen(false)}
+                    onSuccess={(message) => {
+                        setSellOpen(false);
+                        showAlert("success", message);
+                    }}
+                />
+            )}
 
             <Footer />
         </div>

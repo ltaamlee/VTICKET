@@ -4,7 +4,6 @@ const controller = require("../../controllers/v1/notification/notification.contr
 
 const router = express.Router();
 
-// Thông báo in-app dùng chung cho cả 3 vai trò: USER / ORGANIZER / ADMIN.
 router.use(authenticate);
 
 router.get("/", controller.list);

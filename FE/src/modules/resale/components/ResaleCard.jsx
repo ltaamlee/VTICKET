@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Ticket, TrendingDown, TrendingUp, Minus } from "lucide-react";
+import { Clock, MapPin, Ticket, UserRound, ArrowRight } from "lucide-react";
 
+import { Badge } from "../../../components/common/badge/Badge";
 import {
     getResaleStatus,
     getResaleEventDate,
-    getResalePriceDiff,
     formatResalePrice,
 } from "../constants/resaleConstants";
 
@@ -27,48 +27,43 @@ export default function ResaleCard({
     const seat = ticket.seat;
     const status = getResaleStatus(listing.status);
     const eventDate = getResaleEventDate(listing);
-    const priceDiff = getResalePriceDiff(listing);
 
-    const DiffIcon = !priceDiff
-        ? Minus
-        : priceDiff.diff === 0
-          ? Minus
-          : priceDiff.isCheaper
-            ? TrendingDown
-            : TrendingUp;
+    const seller = listing.seller || {};
+    const sellerName =
+        seller.profile?.fullName || seller.username || "Người dùng VTicket";
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:border-blue-300 hover:shadow-md sm:flex-row">
-            {/* Cuống vé: ngày / tháng / năm */}
+            {/* Ngày sự kiện – không dùng gạch đứt nét giữa các phần */}
             {eventDate && (
-                <div className="flex shrink-0 items-center justify-center gap-2 border-b border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-center sm:w-28 sm:flex-col sm:gap-0.5 sm:border-b-0 sm:border-r sm:py-5">
-                    <span className="text-2xl font-extrabold leading-none text-gray-900 sm:text-3xl">
+                <div className="flex shrink-0 items-center justify-center gap-2 bg-blue-50 px-4 py-3 text-center sm:w-28 sm:flex-col sm:gap-0.5 sm:py-5">
+                    <span className="text-2xl font-extrabold leading-none text-blue-700 sm:text-3xl">
                         {eventDate.getDate()}
                     </span>
-                    <span className="text-xs font-medium text-gray-600">
+                    <span className="text-xs font-semibold text-blue-700">
                         Tháng {eventDate.getMonth() + 1}
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-blue-500">
                         {eventDate.getFullYear()}
                     </span>
                 </div>
             )}
 
-            {/* Thumbnail sự kiện */}
-            {event.thumbnailUrl ? (
-                <div className="relative h-36 shrink-0 overflow-hidden bg-gray-100 sm:h-auto sm:w-44">
+            {/* Thumbnail sự kiện - khung 3:4 cho điện thoại, dải dọc bên cạnh trên laptop */}
+            <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-gray-100 sm:aspect-auto sm:h-auto sm:w-44">
+                {event.thumbnailUrl ? (
                     <img
                         src={event.thumbnailUrl}
                         alt={event.name || "Sự kiện"}
                         className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                         loading="lazy"
                     />
-                </div>
-            ) : (
-                <div className="flex h-32 shrink-0 items-center justify-center bg-gray-100 text-gray-300 sm:h-auto sm:w-44">
-                    <Ticket className="h-10 w-10" />
-                </div>
-            )}
+                ) : (
+                    <div className="flex h-full w-full items-center justify-center text-gray-300">
+                        <Ticket className="h-10 w-10" />
+                    </div>
+                )}
+            </div>
 
             {/* Nội dung */}
             <div className="flex flex-1 flex-col justify-between gap-4 p-5">
@@ -81,11 +76,9 @@ export default function ResaleCard({
                     </Link>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        <span
-                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${status.className}`}
-                        >
+                        <Badge tone={status.tone} variant="outline">
                             {status.label}
-                        </span>
+                        </Badge>
                         <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
                             {ticketType.name || "Vé điện tử"}
                         </span>
@@ -113,6 +106,13 @@ export default function ResaleCard({
                                 <span className="line-clamp-1">{event.location}</span>
                             </p>
                         )}
+                        <p className="flex items-center gap-1.5">
+                            <UserRound className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                            Người đăng bán:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {sellerName}
+                            </span>
+                        </p>
                     </div>
                 </div>
 
@@ -122,10 +122,9 @@ export default function ResaleCard({
                             Giá bán lại
                         </span>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-lg font-bold text-blue-600">
+                            <span className="text-xl font-extrabold text-rose-600 sm:text-2xl">
                                 {formatResalePrice(listing.price)}
                             </span>
-                            
                         </div>
                     </div>
 
@@ -136,9 +135,10 @@ export default function ResaleCard({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => onPurchase(listing)}
-                                    className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    Mua vé này
+                                    Mua ngay
+                                    <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
                             )}
                             {onCancel && listing.status === "AVAILABLE" && (
@@ -161,9 +161,10 @@ export default function ResaleCard({
                     ) : (
                         <Link
                             to={`/resales/${listing.id}`}
-                            className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-gray-800"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700"
                         >
-                            Xem chi tiết
+                            Mua ngay
+                            <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                     )}
                 </div>

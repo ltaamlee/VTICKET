@@ -13,15 +13,22 @@ const adminEventController = require("../../controllers/v1/admin/adminEvent.cont
 const adminSystemController = require("../../controllers/v1/admin/adminSystem.controller")
 const adminOrganizerRequestController = require("../../controllers/v1/admin/adminOrganizerRequest.controller");
 const adminForumController = require("../../controllers/v1/admin/adminForum.controller");
+const adminWithdrawController = require("../../controllers/v1/admin/adminWithdraw.controller");
+const adminSupportController = require("../../controllers/v1/admin/adminSupport.controller");
 
 router.use(authenticate);
 router.use(authorize("ADMIN"));
 
 router.get("/dashboard", adminDashboardController.getDashboardData);
+router.get("/dashboard/activities", adminDashboardController.getRecentActivities);
+router.get("/dashboard/alerts", adminDashboardController.getSystemAlerts);
+router.get("/pending-counts", adminDashboardController.getPendingCounts);
 
 // Users
 router.get("/users", adminUserController.getUsers)
 router.get("/user-stats", adminUserController.getUserStats);
+// Tra tài khoản theo email - phải đặt TRƯỚC /users/:id để không bị hiểu là id.
+router.get("/users/lookup", adminUserController.findByEmail);
 router.put("/users/:id", adminUserController.updateUser);
 router.delete("/users/:id", adminUserController.deleteUser);
 
@@ -66,5 +73,30 @@ router.get("/forum/posts/:id", adminForumController.getPostDetail);
 router.patch("/forum/posts/:id/status", adminForumController.updatePostStatus);
 router.get("/forum/comments", adminForumController.getComments);
 router.patch("/forum/comments/:id/status", adminForumController.updateCommentStatus);
+
+// Quản lý ví hệ thống & yêu cầu rút tiền (duyệt yêu cầu của Organizer / đối soát)
+router.get("/wallet", adminWithdrawController.summary);
+router.get("/withdrawals", adminWithdrawController.list);
+router.get("/withdrawals/:id", adminWithdrawController.detail);
+router.post("/withdrawals/:id/approve", adminWithdrawController.approve);
+router.post("/withdrawals/:id/reject", adminWithdrawController.reject);
+router.post("/withdrawals/:id/reconcile", adminWithdrawController.reconcile);
+router.get("/topups", adminWithdrawController.listTopups);
+
+// Hỗ trợ khách hàng qua email
+router.get("/support/stats", adminSupportController.stats);
+router.get("/support/emails", adminSupportController.list);
+router.get("/support/emails/:id", adminSupportController.detail);
+router.post("/support/emails", adminSupportController.send);
+
+// Hộp thư đến: yêu cầu hỗ trợ do người dùng gửi (form CSKH / chatbot)
+router.get("/support/tickets", adminSupportController.tickets);
+router.get("/support/tickets/:id", adminSupportController.ticketDetail);
+router.patch("/support/tickets/:id/status", adminSupportController.updateTicket);
+router.patch("/support/tickets/:id/read", adminSupportController.markTicketRead);
+router.patch("/support/tickets/:id/star", adminSupportController.starTicket);
+router.patch("/support/tickets/:id/delete", adminSupportController.deleteTicket);
+router.patch("/support/tickets/:id/restore", adminSupportController.restoreTicket);
+router.post("/support/tickets/:id/reply", adminSupportController.replyTicket);
 
 module.exports = router;

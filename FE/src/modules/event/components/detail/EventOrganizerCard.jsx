@@ -7,8 +7,8 @@ export default function EventOrganizerCard({ organizer }) {
     if (!organizer) return null;
 
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-xs space-y-6">
-            <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+        <div>
+            <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-blue-600" />
                 Về Ban tổ chức
             </h2>
@@ -50,7 +50,7 @@ export default function EventOrganizerCard({ organizer }) {
                     )}
 
                     {/* Các kênh liên hệ */}
-                    <div className="pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-600 border-t border-slate-100">
+                    <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-600">
                         {organizer.email && (
                             <div className="flex items-center gap-2">
                                 <Mail className="h-4 w-4 text-slate-400 shrink-0" />

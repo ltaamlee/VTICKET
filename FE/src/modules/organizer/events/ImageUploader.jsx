@@ -55,7 +55,9 @@ function ImageUploader({
             return;
         }
 
-        setFile(selectedFile);
+        validateAspectRatio(selectedFile).then((valid) => {
+            if (valid) setFile(selectedFile);
+        });
     };
 
     const handleDrop = (e) => {
@@ -74,7 +76,54 @@ function ImageUploader({
     };
 
     const aspectClass =
-        ratio === "16:9" ? "aspect-video" : "aspect-square";
+        ratio === "16:9"
+            ? "aspect-video"
+            : ratio === "4:3"
+                ? "aspect-[4/3]"
+                : "aspect-square";
+
+    // Ràng buộc tỉ lệ ảnh khi upload (ví dụ thumbnail phải là 3:4).
+    const parseRatio = (value) => {
+        const match = /^(\d+(?:\.\d+)?):(\d+(?:\.\d+)?)$/.exec(
+            String(value || "").trim()
+        );
+        if (!match) return null;
+        const width = Number(match[1]);
+        const height = Number(match[2]);
+        if (!width || !height) return null;
+        return width / height;
+    };
+
+    const validateAspectRatio = (selectedFile) =>
+        new Promise((resolve) => {
+            const expected = parseRatio(ratio);
+            if (!expected) {
+                resolve(true);
+                return;
+            }
+
+            const url = URL.createObjectURL(selectedFile);
+            const image = new Image();
+            image.onload = () => {
+                const actual = image.naturalWidth / image.naturalHeight;
+                // Cho phép sai lệch 2% để tránh làm khó ảnh căn chỉnh tay.
+                const ok = Math.abs(actual - expected) / expected <= 0.02;
+                if (!ok) {
+                    onAlert?.(
+                        "error",
+                        `Ảnh phải có tỉ lệ ${ratio} (hiện tại ${image.naturalWidth}×${image.naturalHeight}).`
+                    );
+                }
+                URL.revokeObjectURL(url);
+                resolve(ok);
+            };
+            image.onerror = () => {
+                URL.revokeObjectURL(url);
+                onAlert?.("error", "Không đọc được ảnh đã chọn.");
+                resolve(false);
+            };
+            image.src = url;
+        });
 
     return (
         <div className="min-w-0 space-y-2">

@@ -30,7 +30,7 @@ const statItems = [
         label: "Tổng bình luận",
         icon: MessageSquare,
         bg: "bg-white",
-        iconBg: "bg-indigo-600",
+        iconBg: "bg-green-600",
     },
     {
         key: "hiddenComments",
