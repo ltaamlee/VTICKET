@@ -18,7 +18,7 @@ const FILTERS = [
 
 export default function MyTicketsPage() {
     const [filter, setFilter] = useState("all");
-    const [page, setPage] = useState(1);
+    const [sortBy, setSortBy] = useState("upcoming");    const [page, setPage] = useState(1);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -54,21 +54,45 @@ export default function MyTicketsPage() {
     const tickets = useMemo(() => data?.tickets || [], [data]);
 
     const filteredTickets = useMemo(() => {
-        switch (filter) {
-            case "upcoming":
-                return tickets.filter((t) => t.eventPhase === "UPCOMING");
-            case "ongoing":
-                return tickets.filter((t) => t.eventPhase === "ONGOING");
-            case "ended":
-                return tickets.filter((t) => t.eventPhase === "ENDED");
-            case "used":
-                return tickets.filter(
-                    (t) => t.status === "CHECKED_IN" || t.checkInAt
-                );
-            default:
-                return tickets;
-        }
-    }, [tickets, filter]);
+        const base = (() => {
+            switch (filter) {
+                case "upcoming":
+                    return tickets.filter((t) => t.eventPhase === "UPCOMING");
+                case "ongoing":
+                    return tickets.filter((t) => t.eventPhase === "ONGOING");
+                case "ended":
+                    return tickets.filter((t) => t.eventPhase === "ENDED");
+                case "used":
+                    return tickets.filter(
+                        (t) => t.status === "CHECKED_IN" || t.checkInAt
+                    );
+                default:
+                    return tickets;
+            }
+        })();
+
+        // Vé đã kết thúc hoặc đã sử dụng luôn xếp cuối, phần còn lại sắp theo lựa chọn.
+        const startedAt = (ticket) => {
+            const value = ticket.ticketType?.session?.startAt || ticket.event?.startAt;
+            const time = value ? new Date(value).getTime() : Number.MAX_SAFE_INTEGER;
+            return Number.isNaN(time) ? Number.MAX_SAFE_INTEGER : time;
+        };
+        const isInactive = (ticket) =>
+            ticket.eventPhase === "ENDED" ||
+            ticket.status === "CHECKED_IN" ||
+            Boolean(ticket.checkInAt);
+
+        return [...base].sort((a, b) => {
+            const inactiveDiff = Number(isInactive(a)) - Number(isInactive(b));
+            if (inactiveDiff !== 0) return inactiveDiff;
+            if (sortBy === "newest") return startedAt(b) - startedAt(a);
+            if (sortBy === "name") {
+                return (a.event?.name || "").localeCompare(b.event?.name || "", "vi");
+            }
+            // Mặc định "Sắp diễn ra": vé gần thời điểm hiện tại nhất lên đầu.
+            return startedAt(a) - startedAt(b);
+        });
+    }, [tickets, filter, sortBy]);
 
     return (
         <div className="space-y-6">
@@ -78,34 +102,39 @@ export default function MyTicketsPage() {
                     <h1 className="text-2xl font-bold text-gray-900">
                         Vé của tôi
                     </h1>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Quản lý các vé đã mua và xem mã QR khi đến cổng check-in.
-                    </p>
                 </div>
-                <Link
-                    to="/resales"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm transition hover:border-blue-300 hover:text-blue-600"
-                >
-                    Sàn vé bán lại
-                </Link>
             </div>
 
-            {/* Bộ lọc */}
-            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
-                {FILTERS.map((item) => (
-                    <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => setFilter(item.key)}
-                        className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                            filter === item.key
-                                ? "bg-blue-600 text-white shadow-sm"
-                                : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
-                        }`}
+            {/* Bộ lọc + sắp xếp */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 pb-2">
+                <div className="flex flex-wrap items-center gap-1">
+                    {FILTERS.map((item) => (
+                        <button
+                            key={item.key}
+                            type="button"
+                            onClick={() => setFilter(item.key)}
+                            className={`px-3 py-1.5 text-xs font-semibold transition ${
+                                filter === item.key
+                                    ? "border-b-2 border-blue-600 text-blue-600"
+                                    : "text-gray-500 hover:text-gray-900"
+                            }`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+                <label className="flex items-center gap-2 text-xs text-gray-500">
+                    Sắp xếp
+                    <select
+                        value={sortBy}
+                        onChange={(e) => setSortBy(e.target.value)}
+                        className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 outline-none transition focus:border-blue-500"
                     >
-                        {item.label}
-                    </button>
-                ))}
+                        <option value="upcoming">Sắp diễn ra</option>
+                        <option value="newest">Mới nhất</option>
+                        <option value="name">Tên (A-Z)</option>
+                    </select>
+                </label>
             </div>
 
             {error && (
@@ -120,7 +149,7 @@ export default function MyTicketsPage() {
                     {[0, 1, 2].map((index) => (
                         <div
                             key={index}
-                            className="h-44 animate-pulse rounded-xl border border-gray-200 bg-white"
+                            className="h-36 animate-pulse rounded-lg border border-gray-200 bg-white"
                         />
                     ))}
                 </div>

@@ -68,9 +68,10 @@ function getTicketOwner(ticket) {
     );
 }
 
-function TicketManagementPage() {
+function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
+    const isEmbedded = Boolean(sharedEventId);
     const [events, setEvents] = useState([]);
-    const [eventId, setEventId] = useState("");
+    const [eventId, setEventId] = useState(sharedEventId);
     const [eventsLoading, setEventsLoading] = useState(true);
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
@@ -88,6 +89,7 @@ function TicketManagementPage() {
     const [refreshKey] = useState(0);
 
     useEffect(() => {
+        if (isEmbedded) return undefined;
         let cancelled = false;
 
         async function loadEvents() {
@@ -139,7 +141,7 @@ function TicketManagementPage() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [isEmbedded]);
 
     const loadTickets = useCallback(async () => {
         if (!eventId) {
@@ -246,6 +248,7 @@ function TicketManagementPage() {
 
     return (
         <div className="space-y-6">
+            {!isEmbedded && (
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-slate-900">
@@ -278,6 +281,7 @@ function TicketManagementPage() {
                     </select>
                 </label>
             </div>
+            )}
 
             {error && !eventId && (
                 <div
@@ -347,6 +351,7 @@ function TicketManagementPage() {
 
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
+                            {!isEmbedded && (
                             <div className="min-w-0">
                                 <h2 className="truncate font-semibold text-slate-900">
                                     {selectedEvent?.name || "Danh sách vé"}
@@ -359,6 +364,7 @@ function TicketManagementPage() {
                                     </p>
                                 )}
                             </div>
+                            )}
                             <div className="flex flex-col gap-2 sm:flex-row">
                                 <form
                                     onSubmit={handleSearch}

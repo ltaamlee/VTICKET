@@ -1,18 +1,11 @@
 ﻿import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-    Clock,
-    MapPin,
-    Ticket,
-    Receipt,
-    ArrowLeft,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Alert } from "../../../components/common/Arlet";
-import { Badge } from "../../../components/common/badge/Badge";
 import {
     getResaleListing,
     purchaseResaleListing,
@@ -20,10 +13,29 @@ import {
 import {
     getResaleStatus,
     getResaleEventDate,
-    getResalePriceDiff,
     formatResalePrice,
 } from "../constants/resaleConstants";
 import { useAuth } from "../../../contexts/AuthContext";
+
+function formatDateTime(value) {
+    if (!value) return "—";
+    return new Date(value).toLocaleString("vi-VN");
+}
+
+function InfoLine({ label, value, mono = false }) {
+    return (
+        <div className="flex items-start justify-between gap-4 text-sm">
+            <span className="shrink-0 text-slate-500">{label}</span>
+            <span
+                className={`min-w-0 break-words text-right font-medium text-slate-900 ${
+                    mono ? "font-mono" : ""
+                }`}
+            >
+                {value || "—"}
+            </span>
+        </div>
+    );
+}
 
 export default function ResaleDetailPage() {
     const { id } = useParams();
@@ -82,7 +94,6 @@ export default function ResaleDetailPage() {
 
             setConfirmOpen(false);
 
-            // Chuyển tới trang thanh toán đơn mua vé bán lại
             navigate(`/resales/orders/${encodeURIComponent(orderId)}`);
         } catch (err) {
             setPurchaseError(
@@ -95,10 +106,10 @@ export default function ResaleDetailPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen flex-col bg-gray-50">
+            <div className="flex min-h-screen flex-col bg-slate-50">
                 <Header />
-                <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
-                    <div className="h-80 animate-pulse rounded-xl border border-gray-200 bg-white" />
+                <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
+                    <div className="h-72 animate-pulse rounded-xl border border-slate-200 bg-white" />
                 </main>
                 <Footer />
             </div>
@@ -107,15 +118,15 @@ export default function ResaleDetailPage() {
 
     if (error || !listing) {
         return (
-            <div className="flex min-h-screen flex-col bg-gray-50">
+            <div className="flex min-h-screen flex-col bg-slate-50">
                 <Header />
-                <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700">
+                <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
+                    <Alert variant="error">
                         {error || "Không tìm thấy tin bán vé"}
-                    </div>
+                    </Alert>
                     <Link
                         to="/resales"
-                        className="mt-5 inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                        className="mt-5 inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
                         <ArrowLeft className="h-4 w-4" />
                         Quay lại danh sách
@@ -132,7 +143,11 @@ export default function ResaleDetailPage() {
     const seat = ticket.seat;
     const status = getResaleStatus(listing.status);
     const eventDate = getResaleEventDate(listing);
-    const priceDiff = getResalePriceDiff(listing);
+
+    const sellerName =
+        listing.seller?.profile?.fullName ||
+        listing.seller?.username ||
+        "Người dùng VTicket";
 
     const isSold = listing.status !== "AVAILABLE";
     const isOwnListing = user?.id && listing.sellerId === user.id;
@@ -147,13 +162,13 @@ export default function ResaleDetailPage() {
     };
 
     return (
-        <div className="flex min-h-screen flex-col bg-gray-50">
+        <div className="flex min-h-screen flex-col bg-slate-50">
             <Header />
 
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6">
                 <Link
                     to="/resales"
-                    className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-blue-600"
+                    className="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 transition hover:text-slate-900"
                 >
                     <ArrowLeft className="h-4 w-4" />
                     Quay lại danh sách vé bán lại
@@ -161,205 +176,153 @@ export default function ResaleDetailPage() {
 
                 <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
                     {/* Cột trái: thông tin vé */}
-                    <div className="space-y-6">
-                        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                            {event.thumbnailUrl ? (
-                                <div className="relative h-56 w-full overflow-hidden bg-gray-100 sm:h-64">
-                                    <img
-                                        src={event.thumbnailUrl}
-                                        alt={event.name || "Sự kiện"}
-                                        className="h-full w-full object-cover"
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                        {event.thumbnailUrl && (
+                            <div className="h-56 w-full overflow-hidden sm:h-64">
+                                <img
+                                    src={event.thumbnailUrl}
+                                    alt={event.name || "Sự kiện"}
+                                    className="h-full w-full object-cover"
+                                />
+                            </div>
+                        )}
+
+                        <div className="p-6 sm:p-8">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-rose-500">
+                                Vé bán lại
+                            </p>
+
+                            <h1 className="mt-1.5 text-xl font-semibold leading-snug text-slate-900 sm:text-2xl">
+                                {event.name || "Sự kiện"}
+                            </h1>
+
+                            <p className="mt-1 text-sm text-slate-500">
+                                Trạng thái:{" "}
+                                <span className="font-medium text-slate-900">
+                                    {status.label}
+                                </span>
+                            </p>
+
+                            <section className="mt-6">
+                                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-900">
+                                    Thông tin vé
+                                </h2>
+
+                                <div className="mt-3 space-y-3 border-y border-slate-200 py-4">
+                                    <InfoLine
+                                        label="Loại vé"
+                                        value={ticketType.name || "Vé điện tử"}
                                     />
-                                </div>
-                            ) : (
-                                <div className="flex h-40 w-full items-center justify-center bg-gray-100 text-gray-300">
-                                    <Ticket className="h-12 w-12" />
-                                </div>
-                            )}
-
-                            <div className="space-y-4 p-6">
-                                <div className="flex flex-wrap items-start justify-between gap-3">
-                                    <h1 className="text-xl font-semibold leading-snug text-gray-900 sm:text-2xl">
-                                        {event.name || "Sự kiện"}
-                                    </h1>
-                                    <Badge tone={status.tone} variant="outline">
-                                        {status.label}
-                                    </Badge>
-                                </div>
-
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="rounded-xl bg-gray-50 p-3">
-                                        <p className="text-[11px] font-medium text-gray-400">
-                                            Loại vé
-                                        </p>
-                                        <p className="mt-1 text-sm font-semibold text-gray-800">
-                                            {ticketType.name || "Vé điện tử"}
-                                        </p>
-                                    </div>
-
-                                    {ticketType.session?.startAt && (
-                                        <div className="rounded-xl bg-gray-50 p-3">
-                                            <p className="text-[11px] font-medium text-gray-400">
-                                                Thời gian
-                                            </p>
-                                            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-                                                <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                                {new Date(
-                                                    ticketType.session.startAt
-                                                ).toLocaleString("vi-VN")}
-                                            </p>
-                                        </div>
-                                    )}
-
-                                    {event.location && (
-                                        <div className="rounded-xl bg-gray-50 p-3">
-                                            <p className="text-[11px] font-medium text-gray-400">
-                                                Địa điểm
-                                            </p>
-                                            <p className="mt-1 flex items-center gap-1.5 text-sm font-semibold text-gray-700">
-                                                <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                                                <span className="line-clamp-2">
-                                                    {event.location}
-                                                </span>
-                                            </p>
-                                        </div>
-                                    )}
-
+                                    <InfoLine
+                                        label="Thời gian"
+                                        value={formatDateTime(
+                                            ticketType.session?.startAt
+                                        )}
+                                    />
+                                    <InfoLine
+                                        label="Địa điểm"
+                                        value={event.location}
+                                    />
                                     {seat && (
-                                        <div className="rounded-xl bg-gray-50 p-3">
-                                            <p className="text-[11px] font-medium text-gray-400">
-                                                Ghế
-                                            </p>
-                                            <p className="mt-1 text-sm font-semibold text-gray-800">
-                                                {seat.rowLabel}
-                                                {seat.seatNumber}
-                                                {seat.zone?.name
+                                        <InfoLine
+                                            label="Ghế"
+                                            value={`${seat.rowLabel}${seat.seatNumber}${
+                                                seat.zone?.name
                                                     ? ` · ${seat.zone.name}`
-                                                    : ""}
-                                            </p>
-                                        </div>
+                                                    : ""
+                                            }`}
+                                        />
+                                    )}
+                                    {ticket.ticketCode && (
+                                        <InfoLine
+                                            label="Mã vé"
+                                            value={ticket.ticketCode}
+                                            mono
+                                        />
                                     )}
                                 </div>
-                            </div>
-                        </div>
+                            </section>
 
-                        {/* Bảng thông tin giao dịch */}
-                        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                            <div className="flex items-center gap-2 border-b border-gray-100 bg-gray-50/80 px-4 py-2.5 text-xs font-semibold text-gray-700">
-                                <Receipt className="h-4 w-4 text-gray-500" />
-                                Thông tin giao dịch
-                            </div>
-                            <div className="divide-y divide-gray-100 p-4 text-xs">
-                                {ticket.ticketCode && (
-                                    <div className="flex justify-between py-1.5">
-                                        <span className="text-gray-400">Mã vé</span>
-                                        <span className="font-mono font-semibold text-gray-800">
-                                            {ticket.ticketCode}
-                                        </span>
-                                    </div>
-                                )}
-                                <div className="flex justify-between py-1.5">
-                                    <span className="text-gray-400">Người đăng bán</span>
-                                    <span className="font-semibold text-gray-700">
-                                        {listing.seller?.profile?.fullName ||
-                                            listing.seller?.username ||
-                                            "Người dùng VTicket"}
-                                    </span>
+                            <section className="mt-6">
+                                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-900">
+                                    Thông tin giao dịch
+                                </h2>
+
+                                <div className="mt-3 space-y-3 border-y border-slate-200 py-4">
+                                    <InfoLine
+                                        label="Người đăng bán"
+                                        value={sellerName}
+                                    />
+                                    <InfoLine
+                                        label="Thời điểm đăng bán"
+                                        value={
+                                            listing.createdAt
+                                                ? formatDateTime(listing.createdAt)
+                                                : "—"
+                                        }
+                                    />
+                                    {eventDate && (
+                                        <InfoLine
+                                            label="Thời gian sự kiện"
+                                            value={formatDateTime(eventDate)}
+                                        />
+                                    )}
                                 </div>
-                                <div className="flex justify-between py-1.5">
-                                    <span className="text-gray-400">Thời điểm đăng bán</span>
-                                    <span className="font-semibold text-gray-700">
-                                        {listing.createdAt
-                                            ? new Date(
-                                                  listing.createdAt
-                                              ).toLocaleString("vi-VN")
-                                            : "—"}
-                                    </span>
-                                </div>
-                                {eventDate && (
-                                    <div className="flex justify-between py-1.5">
-                                        <span className="text-gray-400">
-                                            Thời gian sự kiện
-                                        </span>
-                                        <span className="font-semibold text-gray-700">
-                                            {eventDate.toLocaleString("vi-VN")}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
+                            </section>
                         </div>
                     </div>
 
                     {/* Cột phải: giá & thao tác */}
                     <aside className="lg:sticky lg:top-24 lg:self-start">
-                        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <div>
-                                <p className="text-xs font-medium text-gray-400">
-                                    Giá bán lại
-                                </p>
-                                <p className="mt-1 text-3xl font-extrabold text-blue-600">
-                                    {formatResalePrice(listing.price)}
-                                </p>
-
-                                {priceDiff && (
-                                    <p
-                                        className={`mt-2 inline-flex items-center gap-1 text-xs font-semibold ${
-                                            priceDiff.diff > 0
-                                                ? "text-amber-600"
-                                                : priceDiff.diff === 0
-                                                ? "text-gray-500"
-                                                : "text-emerald-600"
-                                        }`}
-                                    >
-                    
-                                    </p>
-                                )}
-
-                                {ticketType.price > 0 && (
-                                    <p className="mt-1 text-xs text-gray-400">
-                                        Giá vé gốc:{" "}
-                                        <span className="font-semibold text-gray-600">
-                                            {formatResalePrice(ticketType.price)}
-                                        </span>
-                                    </p>
-                                )}
-                            </div>
-
-                            {purchaseError && (
-                                <Alert variant="error" className="px-3 py-2 text-xs">
-                                    {purchaseError}
-                                </Alert>
-                            )}
-
-                            {isOwnListing ? (
-                                <div className="rounded-xl bg-gray-50 px-4 py-3 text-center text-xs font-medium text-gray-500">
-                                    Đây là tin bán của chính bạn
-                                </div>
-                            ) : isSold ? (
-                                <div className="rounded-xl bg-gray-100 px-4 py-3 text-center text-xs font-semibold text-gray-500">
-                                    Vé này đã không còn khả dụng
-                                </div>
-                            ) : (
-                                <button
-                                    type="button"
-                                    onClick={handleBuyClick}
-                                    className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700"
-                                >
-                                    Mua vé này
-                                </button>
-                            )}
-
-                            <p className="text-center text-[11px] leading-relaxed text-gray-400">
-                                Vé được giữ lại cho bạn trong thời gian thanh toán.
-                                Mã vé và QR mới được tạo khi thanh toán thành công.
+                        <div className="rounded-xl border border-slate-200 bg-white p-6">
+                            <p className="text-sm text-slate-500">Giá bán lại</p>
+                            <p className="mt-1 text-3xl font-bold tracking-tight text-rose-600">
+                                {formatResalePrice(listing.price)}
                             </p>
 
-                            <Link
-                                to="/resales"
-                                className="block w-full rounded-lg border border-gray-200 px-5 py-2.5 text-center text-xs font-medium text-gray-700 transition hover:border-blue-300 hover:text-blue-600"
-                            >
-                                Đến sàn vé bán lại
-                            </Link>
+                            {ticketType.price > 0 && (
+                                <p className="mt-1.5 text-xs text-slate-500">
+                                    Giá vé gốc:{" "}
+                                    <span className="font-medium text-slate-900">
+                                        {formatResalePrice(ticketType.price)}
+                                    </span>
+                                </p>
+                            )}
+
+                            <div className="mt-5 border-t border-slate-200 pt-5">
+                                {purchaseError && (
+                                    <Alert
+                                        variant="error"
+                                        className="mb-3 px-3 py-2 text-xs"
+                                    >
+                                        {purchaseError}
+                                    </Alert>
+                                )}
+
+                                {isOwnListing ? (
+                                    <p className="text-sm text-slate-500">
+                                        Đây là tin bán của chính bạn.
+                                    </p>
+                                ) : isSold ? (
+                                    <p className="text-sm font-medium text-slate-500">
+                                        Vé này đã không còn khả dụng.
+                                    </p>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        onClick={handleBuyClick}
+                                        className="w-full rounded-md bg-rose-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-rose-700"
+                                    >
+                                        Mua vé này
+                                    </button>
+                                )}
+
+                                <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+                                    Vé được giữ lại cho bạn trong thời gian
+                                    thanh toán. Mã vé và QR mới được tạo khi
+                                    thanh toán thành công.
+                                </p>
+                            </div>
                         </div>
                     </aside>
                 </div>

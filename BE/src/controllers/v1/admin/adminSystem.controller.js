@@ -32,6 +32,8 @@ class AdminSystemController {
             primaryColor: general.primaryColor || appearance.primaryColor || "#2563EB",
             defaultPageSize: general.defaultPageSize || 10,
             defaultLanguage: localization.defaultLanguage || "vi",
+            // Sàn bán lại đang mở hay đóng (để FE ẩn nút bán vé khi cần).
+            resaleEnabled: settings?.resale?.enabled !== false,
         });
     });
 
@@ -62,6 +64,12 @@ class AdminSystemController {
         if (key === 'notification') {
             const { invalidateConfigCache } = require('../../../services/notification/notification.service');
             invalidateConfigCache();
+        }
+
+        // Cấu hình resale vừa thay đổi -> xóa cache để áp dụng ngay
+        if (key === 'resale') {
+            const { invalidateResalePolicyCache } = require('../../../shared/resalePolicy');
+            invalidateResalePolicyCache();
         }
 
         return sendResponse(res, 200, "Cập nhật cấu hình thành công", setting.value);

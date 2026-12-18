@@ -327,7 +327,7 @@ export default function AccountLayout({ children, embedded = false }) {
                     onClick={() => setSidebarOpen(true)}
                     aria-label="Mở menu tài khoản"
                     aria-expanded={sidebarOpen}
-                    className="fixed bottom-4 right-4 z-30 flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-blue-700"
+                    className="fixed bottom-24 right-4 z-[60] flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-blue-700"
                 >
                     <svg
                         className="h-5 w-5"

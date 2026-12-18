@@ -35,6 +35,7 @@ router.get("/events/stats", organizerEventController.getEventStats);
 router.get("/events/:id", organizerEventController.getEventDetail);
 router.post("/events", organizerEventController.createEvent);
 router.put("/events/:id", organizerEventController.updateEvent);
+router.patch("/events/:id/resale", organizerEventController.updateResaleConfig);
 router.delete("/events/:id", organizerEventController.deleteEvent);
 router.patch("/events/:id/submit", organizerEventController.submitEvent);
 

@@ -4,13 +4,12 @@ import Header from "../../../layout/Header"
 import Footer from "../../../layout/Footer";
 import EventDetailHeader from "../components/detail/EventDetailHeader";
 import EventInfoTabs from "../components/detail/EventInfoTabs";
+import EventSeatMapPreview from "../components/detail/EventSeatMapPreview";
 import EventDescription from "../components/detail/EventDescription";
 import EventTicketList from "../components/detail/EventTicketList";
 import EventSessionList from "../components/detail/EventSessionList";
-import EventSeatMapPreview from "../components/detail/EventSeatMapPreview";
 import EventBookingWorkspace from "../components/detail/EventBookingWorkspace";
 import EventOrganizerCard from "../components/detail/EventOrganizerCard";
-import EventBookingSidebar from "../components/detail/EventBookingSidebar";
 import { getEventDetail } from "../services/eventService";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
@@ -371,7 +370,7 @@ export default function EventDetailPage({ booking = false }) {
     }
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col">
+        <div className="min-h-screen bg-white flex flex-col">
             <Header />
 
             {resetError && <Alert variant="error" className="mx-auto mt-4 w-full max-w-7xl px-4">
@@ -386,21 +385,27 @@ export default function EventDetailPage({ booking = false }) {
                 hasSeatMap={Boolean(event.seatMap)}
             />
 
-            {/* Thân trang: Nội dung chi tiết & Khung đặt vé nổi */}
+            {/* Thân trang: Nội dung chi tiết theo Tab */}
             <main className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 flex-1 w-full">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-                    {/* Cột trái (8 cột): Nội dung chi tiết theo Tab */}
-                    <div className="lg:col-span-8 space-y-8">
-                        {activeTab === "overview" && (
+                <div className="w-full">
+                    {activeTab === "overview" && (
+                        <div className="w-full space-y-6">
                             <EventDescription
                                 description={event.description}
                                 contactEmail={event.contactEmail}
                                 contactPhone={event.contactPhone}
                             />
-                        )}
+                            <EventOrganizerCard organizer={event.organizer} />
+                        </div>
+                    )}
 
-                        {activeTab === "tickets" && (
-                            <div id="tickets-section" className="space-y-6">
+                    {activeTab === "tickets" && (
+                        <div id="tickets-section" className="grid gap-6 lg:grid-cols-2 lg:items-start">
+                            {/* Cột trái: sơ đồ chỗ ngồi */}
+                            <EventSeatMapPreview seatMap={event.seatMap} />
+
+                            {/* Cột phải: suất diễn + giá vé */}
+                            <div className="space-y-6">
                                 {sessions.length > 0 && (
                                     <EventSessionList
                                         sessions={sessions}
@@ -414,31 +419,17 @@ export default function EventDetailPage({ booking = false }) {
                                         }}
                                     />
                                 )}
-                                {event.seatMap && (
-                                    <EventSeatMapPreview seatMap={event.seatMap} />
-                                )}
                                 <EventTicketList
                                     ticketTypes={ticketTypes}
                                     readOnly now={now}
                                 />
                             </div>
-                        )}
+                        </div>
+                    )}
 
-                        {activeTab === "organizer" && (
-                            <EventOrganizerCard organizer={event.organizer} />
-                        )}
-                    </div>
-
-                    {/* Cột phải (4 cột): Sidebar đặt vé nổi */}
-                    <div className="lg:col-span-4">
-                        <EventBookingSidebar
-                            event={event}
-                            onBuyClick={handleBuyClick}
-                            selectedSession={selectedSession}
-                            canBuy={canBuy}
-                            blocked={Boolean(resetError)}
-                        />
-                    </div>
+                    {activeTab === "organizer" && (
+                        <EventOrganizerCard organizer={event.organizer} />
+                    )}
                 </div>
             </main>
 

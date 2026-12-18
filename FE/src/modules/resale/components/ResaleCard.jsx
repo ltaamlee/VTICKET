@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Clock, MapPin, Ticket, UserRound } from "lucide-react";
+import { Clock, MapPin, Ticket, UserRound, ArrowRight } from "lucide-react";
 
 import { Badge } from "../../../components/common/badge/Badge";
 import {
@@ -34,23 +34,23 @@ export default function ResaleCard({
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition duration-300 hover:border-blue-300 hover:shadow-md sm:flex-row">
-            {/* Cuống vé: ngày / tháng / năm */}
+            {/* Ngày sự kiện – không dùng gạch đứt nét giữa các phần */}
             {eventDate && (
-                <div className="flex shrink-0 items-center justify-center gap-2 border-b border-dashed border-gray-200 bg-gray-50 px-4 py-3 text-center sm:w-28 sm:flex-col sm:gap-0.5 sm:border-b-0 sm:border-r sm:py-5">
-                    <span className="text-2xl font-extrabold leading-none text-gray-900 sm:text-3xl">
+                <div className="flex shrink-0 items-center justify-center gap-2 bg-blue-50 px-4 py-3 text-center sm:w-28 sm:flex-col sm:gap-0.5 sm:py-5">
+                    <span className="text-2xl font-extrabold leading-none text-blue-700 sm:text-3xl">
                         {eventDate.getDate()}
                     </span>
-                    <span className="text-xs font-medium text-gray-600">
+                    <span className="text-xs font-semibold text-blue-700">
                         Tháng {eventDate.getMonth() + 1}
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-blue-500">
                         {eventDate.getFullYear()}
                     </span>
                 </div>
             )}
 
-            {/* Thumbnail sự kiện - kích thước cố định, ảnh luôn vừa khung */}
-            <div className="relative h-36 w-full shrink-0 overflow-hidden bg-gray-100 sm:h-auto sm:w-44">
+            {/* Thumbnail sự kiện - khung 3:4 cho điện thoại, dải dọc bên cạnh trên laptop */}
+            <div className="relative aspect-[3/4] w-full shrink-0 overflow-hidden bg-gray-100 sm:aspect-auto sm:h-auto sm:w-44">
                 {event.thumbnailUrl ? (
                     <img
                         src={event.thumbnailUrl}
@@ -122,10 +122,9 @@ export default function ResaleCard({
                             Giá bán lại
                         </span>
                         <div className="flex items-baseline gap-2">
-                            <span className="text-lg font-bold text-blue-600">
+                            <span className="text-xl font-extrabold text-rose-600 sm:text-2xl">
                                 {formatResalePrice(listing.price)}
                             </span>
-                            
                         </div>
                     </div>
 
@@ -136,9 +135,10 @@ export default function ResaleCard({
                                     type="button"
                                     disabled={busy}
                                     onClick={() => onPurchase(listing)}
-                                    className="rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
                                 >
-                                    Mua vé này
+                                    Mua ngay
+                                    <ArrowRight className="h-3.5 w-3.5" />
                                 </button>
                             )}
                             {onCancel && listing.status === "AVAILABLE" && (
@@ -161,9 +161,10 @@ export default function ResaleCard({
                     ) : (
                         <Link
                             to={`/resales/${listing.id}`}
-                            className="rounded-lg bg-gray-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-gray-800"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-rose-700"
                         >
-                            Xem chi tiết
+                            Mua ngay
+                            <ArrowRight className="h-3.5 w-3.5" />
                         </Link>
                     )}
                 </div>

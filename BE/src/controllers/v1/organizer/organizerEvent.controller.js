@@ -56,6 +56,21 @@ class OrganizerEventController {
         return sendResponse( res, 201, "Tạo sự kiện thành công", result );
     });
 
+    // Cập nhật cấu hình bán lại vé (Resale) cho sự kiện
+    updateResaleConfig = asyncHandler(async (req, res) => {
+        const { id } = req.params;
+
+        const result = await this.organizerEventService.updateResaleConfig({
+            eventId: id,
+            organizerId: req.user.id,
+            resaleEnabled: req.body.resaleEnabled,
+            resaleEndAt: req.body.resaleEndAt,
+            maxResalePrice: req.body.maxResalePrice,
+        });
+
+        return sendResponse( res, 200, "Cập nhật cấu hình bán lại vé thành công", result );
+    });
+
     // Cập nhật sự kiện
     updateEvent = asyncHandler(async (req, res) => {
         const { id } = req.params;

@@ -56,8 +56,7 @@ const ResaleDetailPage = load(() => import("../modules/resale/pages/ResaleDetail
 // Ban tổ chức
 const OrganizerEventPage = load(() => import("../modules/organizer/pages/EventManagementPage"));
 const OrganizerDashboardPage = load(() => import("../modules/organizer/pages/DashboardPage"));
-const OrganizerTicketPage = load(() => import("../modules/organizer/pages/TicketManagementPage"));
-const OrganizerCheckInPage = load(() => import("../modules/organizer/pages/CheckInManagementPage"));
+const OrganizerTicketPage = load(() => import("../modules/organizer/pages/TicketWorkspacePage"));
 const SeatMapEditorPage = load(() => import("../modules/organizer/pages/SeatMapEditorPage"));
 
 function PageLoader() {
@@ -136,7 +135,7 @@ function AppRoutes() {
               <Route path="dashboard" element={<OrganizerDashboardPage />} />
               <Route path="events" element={<OrganizerEventPage />} />
               <Route path="tickets" element={<OrganizerTicketPage />} />
-              <Route path="check-in" element={<OrganizerCheckInPage />} />
+              <Route path="check-in" element={<Navigate to="/organizer/tickets?tab=check-in" replace />} />
               <Route path="wallet" element={<WalletPage />} />
               {/* Đã gộp vào Ví & rút tiền. */}
               <Route path="bank-accounts" element={<Navigate to="/organizer/wallet" replace />} />

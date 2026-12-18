@@ -8,6 +8,11 @@ const {
 } = require("../../exceptions");
 const BaseService = require("../public/base.service");
 const { resolvePageSize } = require("../../shared/pageSize");
+const {
+    getResaleSetting,
+    resolveEventResale,
+    computeMaxResalePrice,
+} = require("../../shared/resalePolicy");
 
 const OBJECT_ID = /^[a-f\d]{24}$/i;
 const MAX_PRICE = 1_000_000_000;
@@ -63,6 +68,10 @@ class ResaleService extends BaseService{
                         startAt: true,
                         endAt: true,
                         status: true,
+                        // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
+                        resaleEnabled: true,
+                        resaleEndAt: true,
+                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -116,6 +125,10 @@ class ResaleService extends BaseService{
                         startAt: true,
                         endAt: true,
                         status: true,
+                        // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
+                        resaleEnabled: true,
+                        resaleEndAt: true,
+                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -477,6 +490,17 @@ class ResaleService extends BaseService{
 
         const pageInfo = await this.pagination(page, pageSize);
 
+        const now = new Date();
+        const resaleSetting = await getResaleSetting();
+
+        // Sàn đang đóng -> không còn vé nào đăng bán được.
+        if (resaleSetting.enabled === false) {
+            return {
+                tickets: [],
+                pagination: this.paginationResult(pageInfo, 0),
+            };
+        }
+
         const where = {
             userId,
             status: "ISSUED",
@@ -486,9 +510,13 @@ class ResaleService extends BaseService{
             resale: null,
             event: {
                 status: "APPROVED",
-                endAt: { gt: new Date() },
+                endAt: { gt: now },
             },
         };
+
+        // Hạn chót đăng bán / BTC bật-tắt resale được kiểm tra khi gắn cờ
+        // `canResell` bên dưới (KHÔNG lọc ở DB vì sự kiện cũ có thể chưa có
+        // field resaleEndAt / resaleEnabled -> lọc trong DB sẽ loại nhầm).
 
         const [tickets, total] = await Promise.all([
             this.prisma.ticket.findMany({
@@ -502,8 +530,21 @@ class ResaleService extends BaseService{
             this.prisma.ticket.count({ where }),
         ]);
 
+        // Chỉ trả về các vé thực sự được phép bán lại theo chính sách hiện hành
+        // (BTC bật resale, còn hạn chót, sự kiện đã duyệt).
+        const sellable = [];
+
+        for (const ticket of tickets) {
+            const policy = await resolveEventResale(ticket.event, {
+                setting: resaleSetting,
+                now,
+            });
+
+            if (policy.enabled) sellable.push(ticket);
+        }
+
         return {
-            tickets,
+            tickets: sellable,
             pagination: this.paginationResult(pageInfo, total),
         };
     }
@@ -601,25 +642,53 @@ class ResaleService extends BaseService{
         };
 
         // Gắn cờ bán lại được / không, để FE không phải tự suy luận
-        const decorated = tickets.map((ticket) => {
+        const resaleSetting = await getResaleSetting();
+        const policyCache = new Map();
+
+        const resolvePolicy = async (event) => {
+            const key = event?.id || "unknown";
+
+            if (!policyCache.has(key)) {
+                policyCache.set(
+                    key,
+                    await resolveEventResale(event, { setting: resaleSetting, now })
+                );
+            }
+
+            return policyCache.get(key);
+        };
+
+        const decorated = [];
+
+        for (const ticket of tickets) {
             const event = ticket.event || {};
             const resale = ticket.resale;
+            const policy = await resolvePolicy(event);
 
             const canResell =
                 !resale &&
                 ticket.status === "ISSUED" &&
                 !ticket.checkInAt &&
-                event.status === "APPROVED" &&
-                event.endAt > now;
+                policy.enabled;
 
-            return {
+            decorated.push({
                 ...ticket,
                 canResell,
+                resaleBlockedReason: canResell || resale ? null : policy.reason,
+                resaleDeadline: policy.deadline,
+                // Giá bán lại tối đa cho vé này (null khi không thể bán lại).
+                maxResalePrice: canResell
+                    ? computeMaxResalePrice({
+                        ticketTypePrice: ticket.ticketType?.price,
+                        eventMaxPrice: policy.maxPrice,
+                        setting: resaleSetting,
+                    })
+                    : null,
                 isOnResale: Boolean(resale && resale.status === "AVAILABLE"),
                 isResaleSold: Boolean(resale && resale.status === "SOLD"),
                 eventPhase: resolveEventPhase(ticket),
-            };
-        });
+            });
+        }
 
         return {
             tickets: decorated,
@@ -680,6 +749,21 @@ class ResaleService extends BaseService{
             throw new BadRequestException("Giá bán không hợp lệ");
         }
 
+        // Cổng thanh toán chỉ nhận đơn có giá trị > 0.
+        if (normalizedPrice <= 0) {
+            throw new BadRequestException(
+                "Giá bán lại phải lớn hơn 0 đ"
+            );
+        }
+
+        const resaleSetting = await getResaleSetting();
+
+        if (resaleSetting.enabled === false) {
+            throw new ConflictException(
+                "Sàn bán lại vé đang tạm đóng trên hệ thống"
+            );
+        }
+
         try {
             return await this.prisma.$transaction(async (tx) => {
                 const ticket = await tx.ticket.findFirst({
@@ -711,6 +795,29 @@ class ResaleService extends BaseService{
                 ) {
                     throw new ConflictException(
                         "Vé này không đủ điều kiện để bán lại"
+                    );
+                }
+
+                // Chính sách resale của sự kiện (BTC) + toàn hệ thống (Admin).
+                const policy = await resolveEventResale(ticket.event, {
+                    setting: resaleSetting,
+                    now,
+                });
+
+                if (!policy.enabled) {
+                    throw new ConflictException(policy.reason);
+                }
+
+                // Giới hạn giá: không vượt giá gốc * hệ số, giới hạn sự kiện.
+                const maxPrice = computeMaxResalePrice({
+                    ticketTypePrice: ticket.ticketType?.price,
+                    eventMaxPrice: policy.maxPrice,
+                    setting: resaleSetting,
+                });
+
+                if (normalizedPrice > maxPrice) {
+                    throw new BadRequestException(
+                        `Giá bán lại tối đa cho vé này là ${maxPrice.toLocaleString("vi-VN")} đ`
                     );
                 }
 

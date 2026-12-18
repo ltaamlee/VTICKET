@@ -33,7 +33,7 @@ class EventService {
      * @returns {Promise<{ events: Array, pagination: Object }>}
      */
     async getEvents(queryParams = {}) {
-        await EventStatus.syncCompletedEvents();
+        await EventStatus.syncEndedEvents();
         const {
             page = 1,
             limit,

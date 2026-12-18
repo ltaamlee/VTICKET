@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { AlertCircle, Ticket } from "lucide-react";
+import { AlertCircle, Check, Ticket, ShieldCheck, ArrowRight } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
@@ -10,21 +10,19 @@ import EventDetailHeader from "../../event/components/detail/EventDetailHeader";
 import EventInfoTabs from "../../event/components/detail/EventInfoTabs";
 import EventDescription from "../../event/components/detail/EventDescription";
 import EventOrganizerCard from "../../event/components/detail/EventOrganizerCard";
-import EventBookingSidebar from "../../event/components/detail/EventBookingSidebar";
 import { getEventDetail } from "../../event/services/eventService";
-import { listResaleListings } from "../services/resaleService";
+import { listResaleListings, purchaseResaleListing } from "../services/resaleService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 
-/**
- * ResaleEventTicketsPage - Chi tiết MỘT sự kiện trên sàn vé bán lại.
- *
- * Bố cục giống trang chi tiết sự kiện (/events/:id): header vé, thanh tab,
- * sidebar bên phải; khác ở chỗ tab "vé" hiển thị các card vé đang bán lại.
- */
 export default function ResaleEventTicketsPage() {
     const PAGE_SIZE = useDefaultPageSize();
-    const { eventId } = useParams();
+    // Tham số URL có thể là slug (ưu tiên) hoặc id của sự kiện.
+    const { eventId: eventKey } = useParams();
     const navigate = useNavigate();
+    const { isAuthenticated } = useAuth();
+    const { showAlert } = useAlert();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
@@ -44,6 +42,7 @@ export default function ResaleEventTicketsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState("tickets");
+    const [purchasingId, setPurchasingId] = useState(null);
 
     const updateSearchParams = useCallback(
         (updates) => {
@@ -65,10 +64,10 @@ export default function ResaleEventTicketsPage() {
     // Thông tin sự kiện (giống trang chi tiết event)
     useEffect(() => {
         let isMounted = true;
-        if (!eventId) return undefined;
+        if (!eventKey) return undefined;
 
         setEventLoading(true);
-        getEventDetail(eventId)
+        getEventDetail(eventKey)
             .then((res) => {
                 if (isMounted) {
                     setEvent(res.data);
@@ -89,12 +88,15 @@ export default function ResaleEventTicketsPage() {
         return () => {
             isMounted = false;
         };
-    }, [eventId]);
+    }, [eventKey]);
 
-    // Danh sách vé bán lại của sự kiện
+    // Danh sách vé bán lại của sự kiện.
+    // API lọc vé theo id sự kiện, nên chờ thông tin sự kiện được tải xong
+    // (URL có thể là slug) rồi mới dùng `event.id`.
     useEffect(() => {
         let isMounted = true;
-        if (!eventId) return undefined;
+        const resolvedEventId = event?.id;
+        if (!resolvedEventId) return undefined;
 
         const fetchListings = async () => {
             try {
@@ -104,7 +106,7 @@ export default function ResaleEventTicketsPage() {
                 const response = await listResaleListings({
                     page,
                     pageSize: PAGE_SIZE,
-                    eventId,
+                    eventId: resolvedEventId,
                 });
 
                 if (!isMounted) return;
@@ -142,7 +144,7 @@ export default function ResaleEventTicketsPage() {
         return () => {
             isMounted = false;
         };
-    }, [page, eventId, PAGE_SIZE]);
+    }, [page, event?.id, PAGE_SIZE]);
 
     const handlePageChange = (nextPage) => {
         updateSearchParams({ page: nextPage > 1 ? nextPage : "" });
@@ -150,7 +152,28 @@ export default function ResaleEventTicketsPage() {
     };
 
     const goToEvent = () => {
-        if (event?.id) navigate(`/events/${encodeURIComponent(event.id)}`);
+        if (event?.slug || event?.id) {
+            navigate(`/events/${encodeURIComponent(event.slug || event.id)}`);
+        }
+    };
+
+    const handlePurchase = async (listing) => {
+        if (!isAuthenticated) {
+            navigate("/login", { state: { from: `/resales/${listing.id}` } });
+            return;
+        }
+
+        setPurchasingId(listing.id);
+        try {
+            const res = await purchaseResaleListing(listing.id);
+            const orderId = res?.data?.id;
+            if (!orderId) throw new Error("Không tạo được đơn mua vé bán lại");
+            navigate(`/resales/orders/${encodeURIComponent(orderId)}`);
+        } catch (err) {
+            showAlert("error", err?.message || "Không thể mua vé. Vui lòng thử lại.");
+        } finally {
+            setPurchasingId(null);
+        }
     };
 
     // --- Trạng thái tải / lỗi ---
@@ -204,7 +227,7 @@ export default function ResaleEventTicketsPage() {
     const total = pagination?.total ?? listings.length;
 
     return (
-        <div className="min-h-screen bg-gray-50 flex flex-col">
+        <div className="min-h-screen bg-white flex flex-col">
             <Header />
 
             <EventDetailHeader
@@ -224,11 +247,14 @@ export default function ResaleEventTicketsPage() {
                     {/* Cột trái: nội dung theo tab */}
                     <div className="lg:col-span-8 space-y-8">
                         {activeTab === "overview" && (
-                            <EventDescription
-                                description={event.description}
-                                contactEmail={event.contactEmail}
-                                contactPhone={event.contactPhone}
-                            />
+                            <>
+                                <EventDescription
+                                    description={event.description}
+                                    contactEmail={event.contactEmail}
+                                    contactPhone={event.contactPhone}
+                                />
+                                <EventOrganizerCard organizer={event.organizer} />
+                            </>
                         )}
 
                         {activeTab === "tickets" && (
@@ -239,10 +265,6 @@ export default function ResaleEventTicketsPage() {
                                             <Ticket className="h-5 w-5 text-blue-600" />
                                             Vé đang bán lại
                                         </h2>
-                                        <p className="mt-1 text-xs text-slate-500">
-                                            Vé được người dùng khác đăng bán lại cho
-                                            sự kiện này.
-                                        </p>
                                     </div>
 
                                     {!loading && !error && (
@@ -250,6 +272,15 @@ export default function ResaleEventTicketsPage() {
                                             {total} vé
                                         </span>
                                     )}
+                                </div>
+
+                                <div className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+                                    <div className="flex items-start gap-2.5">
+                                        <Check className="mt-0.5 h-4 w-4 shrink-0" />
+                                        <div>
+                                            Chọn <strong>Mua ngay</strong> ở bất kỳ tin đăng nào để giữ vé và tiếp tục thanh toán. Vé chỉ chuyển sang tài khoản của bạn sau khi thanh toán thành công.
+                                        </div>
+                                    </div>
                                 </div>
 
                                 {error && (
@@ -294,6 +325,8 @@ export default function ResaleEventTicketsPage() {
                                                 key={listing.id}
                                                 listing={listing}
                                                 showActions
+                                                onPurchase={handlePurchase}
+                                                busy={purchasingId === listing.id}
                                             />
                                         ))}
                                     </div>
@@ -313,19 +346,34 @@ export default function ResaleEventTicketsPage() {
                             </div>
                         )}
 
-                        {activeTab === "organizer" && (
-                            <EventOrganizerCard organizer={event.organizer} />
-                        )}
                     </div>
 
                     {/* Cột phải: sidebar */}
                     <div className="lg:col-span-4">
-                        <EventBookingSidebar
-                            event={event}
-                            onBuyClick={goToEvent}
-                            selectedSession={null}
-                            canBuy
-                        />
+                            <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+                                <div className="flex items-start gap-2.5 rounded-xl bg-emerald-50 px-3.5 py-3 text-xs font-medium leading-relaxed text-emerald-800">
+                                    <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+                                    Mua vé an toàn: chọn một tin đăng phù hợp bên trái, bấm <strong>Mua ngay</strong>, sau đó hoàn tất thanh toán.
+                                </div>
+
+                                <h2 className="text-sm font-bold uppercase tracking-wide text-gray-500">
+                                    Vé đang bán lại
+                                </h2>
+
+                                {!loading && !error && (
+                                    <p className="text-sm text-gray-600">
+                                        Đang có <strong className="text-gray-900">{total} vé</strong> của sự kiện này được đăng bán lại.
+                                    </p>
+                                )}
+
+                                <Link
+                                    to="/resales"
+                                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-600 transition hover:text-blue-700"
+                                >
+                                    Xem các sự kiện khác
+                                    <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                            </div>
                     </div>
                 </div>
             </main>

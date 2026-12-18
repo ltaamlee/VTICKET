@@ -336,7 +336,7 @@ export default function SeatMapPreview({
                                             cx={posX + cell.x + cell.width / 2}
                                             cy={posY + cell.y + cell.height / 2}
                                             r={Math.max(1, Math.min(cell.width, cell.height) * 0.35)}
-                                            fill={seat?.selected ? "#10b981" : canSelect ? "#ffffff" : "#ef4444"}
+                                            fill={seat?.selected ? "#4f46e5" : canSelect ? "#ffffff" : "#fb7185"}
                                             role={seat ? "button" : undefined} tabIndex={canSelect ? 0 : undefined}
                                             aria-label={seat ? label : undefined} aria-pressed={seat ? Boolean(seat.selected) : undefined}
                                             aria-disabled={seat ? !canSelect : undefined}

@@ -10,6 +10,7 @@ const {
     ConflictException,
     NotFoundException,
 } = require("./resaleOrder.shared");
+const { resolveEventResale } = require("../../shared/resalePolicy");
 
 /**
  * Tạo đơn mua vé bán lại (chưa thanh toán).
@@ -47,6 +48,14 @@ async function createResaleOrder({ userId, resaleId }) {
         listing.ticket.event.endAt <= now
     ) {
         throw new ConflictException("Vé trong tin bán không còn đủ điều kiện giao dịch");
+    }
+
+    // Chính sách resale có thể vừa bị thay đổi (Admin tắt sàn, BTC tắt resale,
+    // quá hạn chót) sau khi tin bán đã được tạo -> chặn mua.
+    const policy = await resolveEventResale(listing.ticket.event, { now });
+
+    if (!policy.enabled) {
+        throw new ConflictException(policy.reason);
     }
 
     const feeRate = await getPlatformFeeRate();

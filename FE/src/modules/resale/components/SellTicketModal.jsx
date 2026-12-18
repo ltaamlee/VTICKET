@@ -66,6 +66,12 @@ export default function SellTicketModal({ onClose, onSuccess }) {
     const selectedTicket = tickets.find((t) => t.id === selectedId) || null;
     const originalPrice = Number(selectedTicket?.ticketType?.price || 0);
 
+    // Giới hạn giá bán lại do BE tính theo giá gốc + chính sách sự kiện/hệ thống.
+    const maxPrice = Number.isFinite(Number(selectedTicket?.maxResalePrice)) &&
+        Number(selectedTicket?.maxResalePrice) > 0
+        ? Number(selectedTicket.maxResalePrice)
+        : RESALE_MAX_PRICE;
+
     const suggestions = useMemo(() => {
         if (!originalPrice) return [];
         return [
@@ -75,7 +81,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         ];
     }, [originalPrice]);
 
-    const isOverMax = price > RESALE_MAX_PRICE;
+    const isOverMax = price > maxPrice;
     const diffPercent = originalPrice
         ? Math.round(((price - originalPrice) / originalPrice) * 100)
         : 0;
@@ -93,7 +99,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         }
         if (isOverMax) {
             setError(
-                `Giá bán không được vượt quá ${RESALE_MAX_PRICE.toLocaleString("vi-VN")} đ.`
+                `Giá bán không được vượt quá ${maxPrice.toLocaleString("vi-VN")} đ.`
             );
             return;
         }
@@ -147,8 +153,8 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                             Không có vé nào để bán lại
                         </p>
                         <p className="mt-1 text-xs text-gray-500">
-                            Chỉ vé đã mua, chưa check-in và sự kiện còn diễn ra mới
-                            đăng bán được.
+                            Chỉ vé đã mua, chưa check-in và sự kiện còn trong thời
+                            hạn cho phép bán lại mới đăng bán được.
                         </p>
                     </div>
                 ) : (
@@ -261,7 +267,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                     <button
                                         key={item.label}
                                         type="button"
-                                        disabled={submitting}
+                                        disabled={submitting || item.value > maxPrice}
                                         onClick={() => setPrice(item.value)}
                                         className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed ${
                                             price === item.value
@@ -316,6 +322,13 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                       : `Cao hơn giá gốc ${diffPercent}%`}
                             </p>
                         )}
+
+                        <p className="mt-2 text-xs text-gray-400">
+                            Giá bán lại tối đa:{" "}
+                            <span className="font-semibold text-gray-600">
+                                {formatResalePrice(maxPrice)}
+                            </span>
+                        </p>
                     </div>
                 </>
             )}

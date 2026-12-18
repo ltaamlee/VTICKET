@@ -3,12 +3,12 @@
  */
 export default function OrderSummaryCard({ order, totalTickets, children }) {
     return (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="border-b border-slate-100 pb-4 text-base font-semibold text-slate-900">
+        <div className="lg:sticky lg:top-24">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
                 Tóm tắt đơn hàng
             </h2>
 
-            <dl className="mt-4 space-y-3 text-sm">
+            <dl className="mt-3 space-y-3 border-y border-slate-200 py-4 text-sm">
                 {order.orderCode && (
                     <div className="flex items-start justify-between gap-3">
                         <dt className="text-slate-500">Mã đơn hàng</dt>
@@ -22,15 +22,15 @@ export default function OrderSummaryCard({ order, totalTickets, children }) {
                     <dd className="font-semibold text-slate-900">{totalTickets} vé</dd>
                 </div>
 
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
+                <div className="flex items-baseline justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
                     <dt>Tổng thanh toán</dt>
-                    <dd className="text-blue-600">
+                    <dd className="text-lg text-blue-600">
                         {Number(order.totalAmount || 0).toLocaleString("vi-VN")} đ
                     </dd>
                 </div>
             </dl>
 
-            {children && <div className="mt-6 space-y-3">{children}</div>}
+            {children && <div className="mt-5 space-y-4">{children}</div>}
         </div>
     );
 }

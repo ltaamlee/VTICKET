@@ -111,88 +111,113 @@ function renderInfoRow(label, value, { last = false } = {}) {
 }
 
 /**
- * Thẻ vé điện tử (e-ticket) trong email, phong cách boarding pass:
- * tên sự kiện nổi bật, ngày giờ, lưới thông tin, đường đứt cuống vé và QR.
+ * Thẻ vé điện tử (e-ticket) trong email, phong cách thẻ đen:
+ * ảnh sự kiện, tên sự kiện, địa điểm, hàng ngày/giờ/ghế và ô QR trắng.
  */
 function renderTicketCard({
     eventName,
     ticketTypeName,
     ticketCode,
-    sessionText,
     dateText = "",
     timeText = "",
     zoneName,
     seatLabel,
+    locationName = "",
+    imageUrl = "",
     qrCid,
     badge = "",
 }) {
-    const detailCell = (label, value, { mono = false, align = "left" } = {}) => `<td style="padding:10px 0 0;vertical-align:top;text-align:${align};">
-        <div style="font-size:10px;letter-spacing:0.6px;text-transform:uppercase;color:#94A3B8;">${escapeHtml(label)}</div>
-        <div style="margin-top:3px;font-size:13px;font-weight:600;line-height:1.4;color:${BRAND.ink};${mono ? "font-family:Consolas,Menlo,monospace;" : ""}">${value}</div>
+    const ink = "#FAFAFA";
+    const muted = "#A1A1AA";
+    const labelColor = "#D4D4D8";
+    const surface = "#18181B";
+    const divider = "#3F3F46";
+
+    const metaCell = (label, value, { first = false } = {}) => `<td style="padding:0 ${first ? "0" : "14px"};${first ? "" : `border-left:1px solid ${divider};`}vertical-align:top;">
+        <div style="font-size:11px;font-weight:600;letter-spacing:0.4px;text-transform:uppercase;color:${labelColor};">${escapeHtml(label)}</div>
+        <div style="margin-top:5px;font-size:14px;font-weight:600;line-height:1.4;color:${ink};">${escapeHtml(value || "—")}</div>
       </td>`;
 
-    const zoneSeat = [zoneName, seatLabel ? `Ghế ${seatLabel}` : ""]
-        .filter(Boolean)
-        .join(" · ");
+    const seatMeta = seatLabel
+        ? metaCell("Ghế", seatLabel)
+        : metaCell("Khu vực", zoneName || "Khu vực chung");
 
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ffffff;border:1px solid #E2E8F0;border-radius:12px;">
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;background:${surface};border-radius:10px;overflow:hidden;">
+      ${
+          imageUrl
+              ? `<tr>
+                   <td style="padding:0;line-height:0;">
+                     <img src="${escapeHtml(imageUrl)}" alt="${escapeHtml(eventName)}" width="536" style="display:block;width:100%;max-width:536px;height:auto;" />
+                   </td>
+                 </tr>`
+              : ""
+      }
       <tr>
-        <td style="padding:16px 18px 0;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+        <td style="padding:22px 22px 20px;">
+          <div style="font-size:10px;font-weight:600;letter-spacing:0.8px;text-transform:uppercase;color:${muted};">
+            Vé điện tử · VTicket${badge ? ` · ${escapeHtml(badge)}` : ""}
+          </div>
+          <div style="margin-top:6px;font-size:18px;line-height:1.35;font-weight:700;color:${ink};">${escapeHtml(eventName)}</div>
+          <div style="margin-top:3px;font-size:13px;line-height:1.5;color:${labelColor};">${escapeHtml(ticketTypeName)}</div>
+
+          ${
+              locationName
+                  ? `<div style="margin-top:16px;">
+                       <div style="font-size:14px;font-weight:600;color:#F4F4F5;">${escapeHtml(locationName)}</div>
+                       <div style="margin-top:2px;font-size:12px;color:${muted};">Địa điểm tổ chức</div>
+                     </div>`
+                  : ""
+          }
+
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;padding-top:16px;border-top:1px solid ${divider};">
             <tr>
-              <td style="vertical-align:top;">
-                <div style="font-size:10px;letter-spacing:0.8px;text-transform:uppercase;color:#94A3B8;">Vé điện tử · VTicket${badge ? ` · ${escapeHtml(badge)}` : ""}</div>
-                <div style="margin-top:4px;font-size:18px;line-height:1.3;font-weight:800;color:${BRAND.ink};">${escapeHtml(eventName)}</div>
-                <div style="margin-top:4px;font-size:13px;line-height:1.5;color:${BRAND.body};">
-                  ${dateText ? `<span style="font-weight:600;">${escapeHtml(dateText)}</span>` : ""}
-                  ${timeText ? `${dateText ? " · " : ""}${escapeHtml(timeText)}` : ""}
-                </div>
-              </td>
-              ${
-                  qrCid
-                      ? `<td width="128" align="right" style="vertical-align:top;padding-left:12px;">
-                           <img src="cid:${escapeHtml(qrCid)}" alt="Mã QR vé" width="112" height="112" style="display:block;border:1px solid #E2E8F0;border-radius:8px;" />
-                           <div style="margin-top:4px;font-size:10px;color:#94A3B8;text-align:center;">Quét khi check-in</div>
-                         </td>`
-                      : ""
-              }
+              ${metaCell("Ngày", dateText, { first: true })}
+              ${metaCell("Giờ", timeText)}
+              ${seatMeta}
             </tr>
           </table>
         </td>
       </tr>
-      <tr>
-        <td style="padding:14px 18px 0;">
-          <div style="border-top:1px dashed #CBD5E1;"></div>
-        </td>
-      </tr>
-      <tr>
-        <td style="padding:0 18px 16px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-            <tr>
-              ${detailCell("Hạng vé", escapeHtml(ticketTypeName))}
-              ${detailCell("Khu vực / Ghế", escapeHtml(zoneSeat || "Khu vực chung"))}
-              ${detailCell("Mã vé", escapeHtml(ticketCode), { mono: true, align: "right" })}
-            </tr>
-          </table>
-        </td>
-      </tr>
+      ${
+          qrCid
+              ? `<tr>
+                   <td style="padding:0 22px 22px;">
+                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding-top:16px;border-top:1px solid ${divider};">
+                       <tr>
+                         <td style="vertical-align:middle;">
+                           <div style="font-size:11px;font-weight:600;letter-spacing:0.4px;text-transform:uppercase;color:${labelColor};">Mã vé</div>
+                           <div style="margin-top:4px;font-size:13px;font-weight:600;color:${ink};font-family:Consolas,Menlo,monospace;">${escapeHtml(ticketCode)}</div>
+                           <div style="margin-top:10px;font-size:11px;line-height:1.5;color:${muted};">Xuất trình mã QR này tại cổng soát vé.</div>
+                         </td>
+                         <td width="150" align="right" style="vertical-align:middle;">
+                           <table role="presentation" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:8px;">
+                             <tr>
+                               <td style="padding:10px;line-height:0;">
+                                 <img src="cid:${escapeHtml(qrCid)}" alt="Mã QR vé" width="120" height="120" style="display:block;" />
+                               </td>
+                             </tr>
+                           </table>
+                         </td>
+                       </tr>
+                     </table>
+                   </td>
+                 </tr>`
+              : ""
+      }
     </table>`;
 }
 
 /**
- * Tiêu đề một khối trong email (nhãn tiếng Việt + phụ đề tiếng Anh).
+ * Tiêu đề một khối trong email.
  */
-function renderSectionHeading(vi, en) {
-    return `<div style="margin:0 0 10px;">
-        <div style="font-size:14px;font-weight:700;color:${BRAND.ink};">${escapeHtml(vi)}</div>
-        ${en ? `<div style="margin-top:1px;font-size:11px;color:#94A3B8;">${escapeHtml(en)}</div>` : ""}
-      </div>`;
+function renderSectionHeading(text) {
+    return `<div style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${BRAND.muted};">${escapeHtml(text)}</div>`;
 }
 
 /**
  * Bảng thông tin dạng "nhãn - giá trị" có tiêu đề khối.
  */
-function renderInfoTable({ headingVi, headingEn, rows = [], footerHtml = "" }) {
+function renderInfoTable({ heading, rows = [], footerHtml = "" }) {
     const cells = rows
         .filter(Boolean)
         .map(([label, value, options = {}]) => `<tr>
@@ -201,10 +226,10 @@ function renderInfoTable({ headingVi, headingEn, rows = [], footerHtml = "" }) {
           </tr>`)
         .join("");
 
-    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ffffff;border:1px solid #E2E8F0;border-radius:12px;">
+    return `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ffffff;border:1px solid ${BRAND.border};border-radius:8px;">
       <tr>
         <td style="padding:16px 18px;">
-          ${renderSectionHeading(headingVi, headingEn)}
+          ${heading ? renderSectionHeading(heading) : ""}
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">${cells}</table>
           ${footerHtml}
         </td>

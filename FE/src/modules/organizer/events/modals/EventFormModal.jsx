@@ -60,6 +60,9 @@ function createInitialFormData(event, isEdit, categories) {
             saleEndAt: "",
             maxTicketsPerOrder: "",
             seatSelectionMode: "AUTO",
+            resaleEnabled: true,
+            resaleEndAt: "",
+            maxResalePrice: "",
             bannerUrl: "",
             thumbnailUrl: "",
             seatMapId: "",
@@ -87,6 +90,9 @@ function createInitialFormData(event, isEdit, categories) {
         saleEndAt: toLocalDateTime(event.saleEndAt),
         maxTicketsPerOrder: event.maxTicketsPerOrder ?? "",
         seatSelectionMode: event.seatSelectionMode || "AUTO",
+        resaleEnabled: event.resaleEnabled !== false,
+        resaleEndAt: toLocalDateTime(event.resaleEndAt),
+        maxResalePrice: event.maxResalePrice ?? "",
         bannerUrl: event.bannerUrl || "",
         thumbnailUrl: event.thumbnailUrl || "",
         seatMapId: event.seatMapId || event.seatMap?.id || "",
@@ -248,6 +254,26 @@ function EventFormModal({
         }
 
         if (
+            formData.resaleEnabled !== false &&
+            formData.resaleEndAt &&
+            new Date(formData.resaleEndAt) > new Date(formData.startAt)
+        ) {
+            return showStepError(
+                1,
+                "Hạn chót bán lại vé không được sau thời gian bắt đầu sự kiện."
+            );
+        }
+
+        if (
+            formData.resaleEnabled !== false &&
+            formData.maxResalePrice !== "" &&
+            (!Number.isInteger(Number(formData.maxResalePrice)) ||
+                Number(formData.maxResalePrice) < 1)
+        ) {
+            return showStepError(1, "Giá bán lại tối đa phải là số nguyên dương.");
+        }
+
+        if (
             draftSessions.some(
                 (session) =>
                     new Date(session.startAt) < new Date(formData.startAt) ||
@@ -316,6 +342,15 @@ function EventFormModal({
                     ? null
                     : Number(formData.maxTicketsPerOrder),
                 seatSelectionMode: formData.seatSelectionMode,
+
+                // Cấu hình bán lại vé
+                resaleEnabled: formData.resaleEnabled !== false,
+                resaleEndAt: formData.resaleEnabled !== false && formData.resaleEndAt
+                    ? new Date(formData.resaleEndAt).toISOString()
+                    : null,
+                maxResalePrice: formData.resaleEnabled !== false && formData.maxResalePrice !== ""
+                    ? Number(formData.maxResalePrice)
+                    : null,
 
                 bannerUrl,
                 thumbnailUrl,
@@ -461,6 +496,7 @@ function EventFormModal({
             overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-5"
             panelClassName="h-[min(92dvh,900px)] max-w-6xl shadow-2xl"
             headerClassName="shrink-0 border-b border-gray-100 px-5 py-4 sm:px-7"
+            bodyRef={scrollRef}
             bodyClassName="px-4 py-5 sm:px-7 sm:py-6"
             footerClassName="shrink-0 border-t border-gray-100 bg-white px-4 py-3 sm:px-7 sm:py-4"
             closeButtonClassName="shrink-0 rounded-lg p-2 text-gray-500 transition hover:bg-gray-100"
@@ -583,10 +619,7 @@ function EventFormModal({
                 </div>
             }
         >
-            <div
-                ref={scrollRef}
-                className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-            >
+            <div ref={scrollRef}>
                 <section
                     ref={(element) => {
                         stepContentRefs.current[0] = element;

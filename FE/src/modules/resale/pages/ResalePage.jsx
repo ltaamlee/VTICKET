@@ -12,12 +12,16 @@ import { listResaleEvents } from "../services/resaleService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
 
 const ResalePage = () => {
     const PAGE_SIZE = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
     const { isAuthenticated } = useAuth();
     const { showAlert } = useAlert();
+    // Admin có thể tắt sàn bán lại toàn hệ thống.
+    const { settings } = useSystemSettings();
+    const resaleEnabled = settings?.resaleEnabled !== false;
     const [sellOpen, setSellOpen] = useState(false);
 
     // Bộ lọc đọc từ URL
@@ -147,7 +151,7 @@ const ResalePage = () => {
     const total = pagination?.total ?? events.length;
 
     return (
-        <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
+        <div className="flex min-h-screen flex-col bg-white text-gray-900">
             <Header />
 
             <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -159,7 +163,7 @@ const ResalePage = () => {
                         </h1>
                     </div>
 
-                    {isAuthenticated && (
+                    {isAuthenticated && resaleEnabled && (
                         <button
                             type="button"
                             onClick={() => setSellOpen(true)}
@@ -170,6 +174,13 @@ const ResalePage = () => {
                         </button>
                     )}
                 </div>
+
+                {!resaleEnabled && (
+                    <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-800">
+                        Sàn bán lại vé đang tạm đóng. Bạn vẫn xem được vé đăng bán
+                        trước đó nhưng không thể đăng bán hoặc mua vé mới.
+                    </div>
+                )}
 
                 <div className="flex items-start gap-8">
                     <div className="min-w-0 flex-1">

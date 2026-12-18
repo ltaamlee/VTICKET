@@ -837,15 +837,40 @@ async function payWithWallet({ userId, orderId }) {
     const walletService = require("../wallet/wallet.service");
 
     const orderCode = await prisma.$transaction(async (tx) => {
+        const now = new Date();
         const order = await tx.order.findFirst({
             where: { id: orderId, userId },
             include: {
                 orderItems: { include: { tickets: { include: { seat: true } }, ticketType: { include: { zone: true } } } },
             },
         });
-        if (!order) throw new NotFoundException("Không tìm thấy đơn hàng");
 
-        const now = new Date();
+        // Đơn giữ vé chưa được chốt thành Order: trừ ví rồi chốt đơn ngay trong cùng transaction.
+        if (!order) {
+            const reservation = await tx.bookingReservation.findFirst({ where: { id: orderId, userId } });
+            if (!reservation) throw new NotFoundException("Không tìm thấy đơn hàng");
+            if (reservation.status !== "PENDING_PAYMENT" || reservation.expiresAt <= now) {
+                throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
+            }
+            await validateBookingReservation(tx, reservation);
+
+            await walletService.debitWallet(tx, {
+                userId,
+                amount: reservation.totalAmount,
+                type: "WALLET_PAYMENT",
+                description: `Thanh toán đơn giữ vé ${reservation.reference}`,
+                referenceType: "ORDER",
+                referenceId: reservation.id,
+                idempotencyKey: `WALLET_PAY:${reservation.id}`,
+            });
+
+            const finalized = await finalizeBookingReservation(tx, reservation, now);
+            await tx.payment.create({
+                data: { orderId: finalized.id, transactionCode: `WALLET-${finalized.id}`, amount: finalized.totalAmount, method: "WALLET", status: "SUCCESS", paidAt: now },
+            });
+            return finalized.orderCode;
+        }
+
         if (order.status !== "PENDING_PAYMENT" || !order.expiresAt || order.expiresAt <= now) {
             throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
         }

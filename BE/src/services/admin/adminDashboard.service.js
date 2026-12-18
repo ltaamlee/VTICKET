@@ -1,16 +1,3 @@
-/**
- * Admin Dashboard Service - số liệu tổng quan cho trang quản trị.
- *
- * Nguyên tắc doanh thu:
- *  - Chỉ tính các giao dịch ĐÃ THÀNH CÔNG: Payment SUCCESS (thanh toán vé qua
- *    SePay/PayOS/ví) và đơn bán lại đã thanh toán.
- *  - KHÔNG cộng tiền nạp ví vào doanh thu: nạp ví chỉ chuyển tiền vào số dư cá
- *    nhân (WalletTopup PAID), không phải doanh thu của nền tảng - nạp ví rồi
- *    mua vé sẽ bị tính hai lần nếu cộng cả hai.
- *  - KHÔNG coi số dư ví người dùng là doanh thu.
- *  - Không tính đơn chưa thanh toán hoặc đã huỷ.
- */
-
 const prisma = require("../../config/prisma");
 const { parseDateRange, toVnDateString } = require("../../utils/dateRange");
 
@@ -105,7 +92,15 @@ class AdminDashboardService {
             prisma.event.count(),
             prisma.event.count({ where: { status: { in: ["APPROVED", "ENDED"] } } }),
             prisma.event.count({ where: { status: "PENDING" } }),
-            prisma.event.groupBy({ by: ["status"], _count: { _all: true } }),
+            // Dùng raw aggregate vì DB có thể còn giá trị COMPLETED từ schema cũ
+            // (Prisma client hiện tại chỉ nhận ENDED -> groupBy sẽ throw).
+            prisma.$runCommandRaw({
+                aggregate: "events",
+                pipeline: [
+                    { $group: { _id: "$status", count: { $sum: 1 } } },
+                ],
+                cursor: {},
+            }),
             prisma.event.findMany({
                 where: inRange("createdAt"),
                 select: { createdAt: true },
@@ -274,10 +269,13 @@ class AdminDashboardService {
                     status: group.status,
                     count: group._count._all,
                 })),
-                eventStatus: eventStatusGroups.map((group) => ({
-                    status: group.status,
-                    count: group._count._all,
-                })),
+                eventStatus: Object.entries(
+                    (eventStatusGroups.cursor?.firstBatch || []).reduce((acc, group) => {
+                        const status = group._id === "COMPLETED" ? "ENDED" : group._id;
+                        acc[status] = (acc[status] || 0) + group.count;
+                        return acc;
+                    }, {})
+                ).map(([status, count]) => ({ status, count })),
                 eventsByDay,
             },
 

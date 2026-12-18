@@ -68,7 +68,6 @@ export default function TicketDetailModal({ ticket, onClose }) {
         <DetailPanel
             icon={TicketIcon}
             title="Chi tiết vé"
-            subtitle={event.name || "Vé điện tử"}
             onClose={onClose}
             size="md"
             footer={
@@ -113,12 +112,25 @@ export default function TicketDetailModal({ ticket, onClose }) {
                         !isOnResale &&
                         !isResaleSold &&
                         !isCheckedIn && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500">
+                            <span
+                                title={ticket.resaleBlockedReason || undefined}
+                                className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500"
+                            >
                                 <Ban className="h-3.5 w-3.5" />
                                 Không thể bán lại
                             </span>
                         )}
                 </div>
+
+                {!ticket.canResell &&
+                    !isOnResale &&
+                    !isResaleSold &&
+                    !isCheckedIn &&
+                    ticket.resaleBlockedReason && (
+                        <p className="rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-500">
+                            {ticket.resaleBlockedReason}
+                        </p>
+                    )}
 
                 {/* Thông tin sự kiện / vé */}
                 <div className="rounded-xl border border-gray-100 px-4">
