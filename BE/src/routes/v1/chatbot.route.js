@@ -15,10 +15,20 @@ const chatbotLimiter = rateLimit({
   },
 });
 
-router.post('/message', chatbotLimiter, optionalAuthenticate, chatbotController.sendMessage);
-router.post('/support', chatbotLimiter, optionalAuthenticate, chatbotController.createSupportTicket);
-router.get('/sessions', authenticate, chatbotController.getSessions);
-router.get('/sessions/:id', authenticate, chatbotController.getSessionDetail);
+const allowGuestOrUser = (req, res, next) => {
+  if (req.user && req.user.role !== 'USER') {
+    return res.status(403).json({
+      success: false,
+      message: 'Chatbot chỉ khả dụng cho khách và người dùng',
+    });
+  }
+  return next();
+};
+
+router.post('/message', chatbotLimiter, optionalAuthenticate, allowGuestOrUser, chatbotController.sendMessage);
+router.post('/support', chatbotLimiter, optionalAuthenticate, allowGuestOrUser, chatbotController.createSupportTicket);
+router.get('/sessions', authenticate, allowGuestOrUser, chatbotController.getSessions);
+router.get('/sessions/:id', authenticate, allowGuestOrUser, chatbotController.getSessionDetail);
 
 module.exports = router;
 
