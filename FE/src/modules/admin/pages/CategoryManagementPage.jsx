@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Plus, CheckCircle, XCircle } from "lucide-react";
+import { Plus } from "lucide-react";
 
 import { getCategories } from "../services/categoryService";
 
@@ -8,10 +8,12 @@ import CategoryTable from "../categories/components/CategoryTable";
 import CategoryFormPanel from "../categories/modals/CategoryFormPanel";
 
 import Pagination from "../../../components/common/Pagination";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import Button from "../../../components/common/button/Button";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function CategoryPage() {
+    const pageSize = useDefaultPageSize();
     const [keyword, setKeyword] = useState("");
     const [categories, setCategories] = useState([]);
 
@@ -22,8 +24,8 @@ function CategoryPage() {
     const [error, setError] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
 
-    const [alert, setAlert] = useState(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    const { showAlert: showGlobalAlert } = useAlert();
 
     const handleRefresh = () => {
         setRefreshKey((prev) => prev + 1);
@@ -50,12 +52,7 @@ function CategoryPage() {
     };
 
     const handleAlert = (type, message) => {
-        setAlert({
-            variant: type === "success" ? "success" : "error",
-            title: type === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: type === "success" ? CheckCircle : XCircle,
-        });
+        showGlobalAlert(type, message);
     };
 
     useEffect(() => {
@@ -69,12 +66,14 @@ function CategoryPage() {
                 const result = await getCategories({
                     page,
                     keyword,
+                    pageSize,
                 });
 
                 if (cancelled) return;
 
-                setCategories(result.data || []);
-                setTotalPages(result.pagination?.totalPages || 1);
+                // API trả về: { data: { categories, pagination } }
+                setCategories(result.data?.categories || []);
+                setTotalPages(result.data?.pagination?.totalPages || 1);
             } catch (err) {
                 if (cancelled) return;
 
@@ -98,7 +97,7 @@ function CategoryPage() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, refreshKey]);
+    }, [page, keyword, refreshKey, pageSize]);
 
     const handleCreateSuccess = (message) => {
         setShowCreateModal(false);
@@ -108,21 +107,6 @@ function CategoryPage() {
 
     return (
         <div className="space-y-6">
-            {alert && (
-                <div className="fixed right-5 top-5 z-50 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">
@@ -158,7 +142,7 @@ function CategoryPage() {
                     categories={categories}
                     loading={loading}
                     currentPage={page}
-                    pageSize={10}
+                    pageSize={pageSize}
                     onRefresh={handleRefresh}
                     onAlert={handleAlert}
                 />

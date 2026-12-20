@@ -30,9 +30,14 @@ class AdminUserController {
         });
     });
 
+    // Tra tài khoản theo email đã đăng ký (dùng cho trang hỗ trợ)
+    findByEmail = asyncHandler(async (req, res) => {
+        const result = await this.adminUserService.findUserByEmail(req.query.email);
+        return sendResponse(res, 200, "Tra cứu tài khoản theo email thành công", result);
+    });
+
     // Xem chi tiết người dùng
-    getUserDetail = asyncHandler(async (req, res) => {
-        const { id } = req.params;
+    getUserDetail = asyncHandler(async (req, res) => {        const { id } = req.params;
 
         const result = await this.adminUserService.getUserDetail({
             userId: id,

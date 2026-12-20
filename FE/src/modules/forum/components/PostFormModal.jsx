@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ImagePlus, Smile, X } from "lucide-react";
 import Button from "../../../components/common/button/Button";
+import { Alert } from "../../../components/common/Arlet";
 import { handleDialogBackdropClick } from "../../../utils/dialog";
 import { createPost, updatePost, uploadForumImage } from "../services/forumService";
 import { useTaggableEvents } from "../hooks/useTaggableEvents";
@@ -128,14 +129,13 @@ function PostFormBody({
 
             <form onSubmit={handleSubmit} noValidate className="space-y-4 p-6">
                 {submitError && (
-                    <div
+                    <Alert
+                        variant="error"
                         id={statusLiveId}
-                        role="alert"
                         aria-live="polite"
-                        className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
                     >
                         {submitError}
-                    </div>
+                    </Alert>
                 )}
 
                 <div>

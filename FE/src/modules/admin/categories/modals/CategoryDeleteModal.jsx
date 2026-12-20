@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { TriangleAlert } from "lucide-react";
-
 import { deleteCategory } from "../../services/categoryService";
 import ConfirmModal from "../../../../components/common/ConfirmModal";
 

@@ -1,23 +1,23 @@
 export const RESALE_STATUS = {
     AVAILABLE: {
         label: "Đang bán",
-        className: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        tone: "success",
     },
     RESERVED: {
         label: "Đang giữ",
-        className: "bg-amber-50 text-amber-700 border-amber-200",
+        tone: "warning",
     },
     SOLD: {
         label: "Đã bán",
-        className: "bg-gray-100 text-gray-600 border-gray-200",
+        tone: "neutral",
     },
     CANCELLED: {
         label: "Đã hủy",
-        className: "bg-rose-50 text-rose-700 border-rose-200",
+        tone: "rose",
     },
     EXPIRED: {
         label: "Đã hết hạn",
-        className: "bg-rose-50 text-rose-700 border-rose-200",
+        tone: "rose",
     },
 };
 
@@ -34,7 +34,7 @@ export function getResaleStatus(status) {
     return (
         RESALE_STATUS[status] || {
             label: status || "Không rõ",
-            className: "bg-gray-100 text-gray-600 border-gray-200",
+            tone: "neutral",
         }
     );
 }
