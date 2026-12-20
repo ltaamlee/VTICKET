@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Group, Rect, Text } from "react-konva";
+import { Circle, Group, Text } from "react-konva";
 
 function SeatShape({
     cell,
@@ -12,20 +12,26 @@ function SeatShape({
     const isRemoved = Boolean(cell?.removed);
     const isBlocked = Boolean(cell?.blocked);
 
+    // Ghế trong editor dùng ô tròn giống trang đặt vé.
+    // Khoảng hở nhỏ giúp từng ghế tách biệt trực quan hơn.
+    const inset = Math.max(1, Math.min(3, size * 0.12));
+    const radius = Math.max(1, (size - inset * 2) / 2);
+
     const fill = isRemoved
-        ? "rgba(239,68,68,0.18)"
+        ? "rgba(255,255,255,0.08)"
         : isBlocked
-          ? "rgba(15,23,42,0.55)"
-          : "rgba(255,255,255,0.28)";
+          ? "rgba(15,23,42,0.65)"
+          : "rgba(255,255,255,0.95)";
 
     const stroke = isRemoved
-        ? "rgba(248,113,113,0.75)"
+        ? "rgba(248,113,113,0.85)"
         : isBlocked
-          ? "rgba(255,255,255,0.35)"
-          : "rgba(255,255,255,0.7)";
+          ? "rgba(255,255,255,0.4)"
+          : "rgba(255,255,255,0.8)";
 
-    const showLabel = size >= 13 && !isRemoved;
-    const fontSize = Math.max(7, Math.floor(size * 0.45));
+    const numberColor = isBlocked ? "rgba(255,255,255,0.55)" : "#0f172a";
+    const showLabel = size >= 16 && !isRemoved;
+    const fontSize = Math.max(6, Math.min(10, Math.floor(radius * 0.75)));
 
     return (
         <Group
@@ -41,12 +47,10 @@ function SeatShape({
                 onSeatCellClick?.(cell);
             }}
         >
-            <Rect
-                x={0}
-                y={0}
-                width={size}
-                height={size}
-                cornerRadius={Math.min(3, size / 4)}
+            <Circle
+                x={radius + inset}
+                y={radius + inset}
+                radius={radius}
                 fill={fill}
                 stroke={stroke}
                 strokeWidth={1}
@@ -56,14 +60,14 @@ function SeatShape({
             {/* Hiển thị số ghế */}
             {showLabel && (
                 <Text
-                    x={0}
-                    y={0}
-                    width={size}
-                    height={size}
+                    x={inset}
+                    y={inset}
+                    width={radius * 2}
+                    height={radius * 2}
                     text={cell?.seatNumber || ""}
                     fontSize={fontSize}
                     fontStyle="bold"
-                    fill={isBlocked ? "rgba(255,255,255,0.4)" : "#ffffff"}
+                    fill={numberColor}
                     align="center"
                     verticalAlign="middle"
                     listening={false}

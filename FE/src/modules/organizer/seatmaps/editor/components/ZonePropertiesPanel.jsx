@@ -1,6 +1,5 @@
 import { useCallback } from "react";
-import { X, Trash2, Copy, Lock, Trash, Grid3x3 } from "lucide-react";
-
+import { X, Trash2, Copy, Lock, Trash } from "lucide-react";
 import CurrencyInput from "../../../../../components/common/form/CurrencyInput";
 import {
     POLYGON_PRESETS,
@@ -25,6 +24,7 @@ import {
     ZONE_TYPES,
 } from "../../../../../constants/seatmapConstants";
 import { formatVND } from "../../../../../utils/formatCurrency";
+import { generateSlug } from "../../../../../utils/generateSlug";
 
 const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50";
@@ -41,7 +41,6 @@ export default function ZonePropertiesPanel({
     onClose,
     onDelete,
     onDuplicate,
-    onFitSeats,
     seatTool = "none",
     onSeatToolChange,
 }) {
@@ -52,6 +51,26 @@ export default function ZonePropertiesPanel({
             onSeatToolChange?.(next);
         },
         [onSeatToolChange]
+    );
+
+    /**
+     * Đổi tên khu vực -> tự tạo mã slug nếu mã đang trống hoặc
+     * vẫn đang ăn theo tên cũ. Cho phép chỉnh tay sau đó.
+     */
+    const handleNameChange = useCallback(
+        (value) => {
+            const nextCode = generateSlug(value);
+            const currentCode = String(zone.code || "").trim();
+            const previousSlug = generateSlug(zone.name || "");
+
+            onChange(zone.id, {
+                name: value,
+                ...((!currentCode || currentCode === previousSlug) && {
+                    code: nextCode,
+                }),
+            });
+        },
+        [zone.id, zone.name, zone.code, onChange]
     );
 
     if (!zone) return null;
@@ -297,9 +316,13 @@ export default function ZonePropertiesPanel({
                     )
                 );
 
+                // Làm tròn cạnh ô lên bội số GRID_SIZE (20px) để
+                // zone luôn dính lưới và không lẻ tẻ khi vẽ.
+                const snappedCell = Math.max(20, Math.ceil(cell / 20) * 20);
+
                 return {
-                    width: Math.max(40, cell * nextSeatPerRow),
-                    height: Math.max(30, cell * nextRowCount),
+                    width: snappedCell * nextSeatPerRow,
+                    height: snappedCell * nextRowCount,
                 };
             })(),
             blockedSeats: (zone.blockedSeats || []).filter(
@@ -412,18 +435,17 @@ export default function ZonePropertiesPanel({
                         <input
                             value={zone.name}
                             onChange={(e) =>
-                                onChange(zone.id, {
-                                    name: e.target.value,
-                                })
+                                handleNameChange(e.target.value)
                             }
                             className={inputClass}
                         />
                     </div>
 
                     <div>
-                        <label className={labelClass}>Mã</label>
+                        <label className={labelClass}>Mã hiển thị (tự sinh)</label>
                         <input
                             value={zone.code || ""}
+                            placeholder="VD: A1, VIP-1, Tầng 2"
                             onChange={(e) =>
                                 onChange(zone.id, {
                                     code: e.target.value,
@@ -431,6 +453,9 @@ export default function ZonePropertiesPanel({
                             }
                             className={inputClass}
                         />
+                        <p className="mt-1 text-[11px] text-gray-400">
+                            Dùng để rút gọn tên khu vực trên sơ đồ. Tự sinh theo tên; bạn có thể sửa tay.
+                        </p>
                     </div>
                 </div>
 
@@ -586,25 +611,10 @@ export default function ZonePropertiesPanel({
                         <div className="rounded-lg border border-gray-200 bg-white p-3">
                             <div className="mb-2 flex items-center justify-between">
                                 <p className="flex items-center gap-1.5 text-xs font-semibold text-gray-700">
-                                    <Grid3x3 size={13} />
                                     Lưới ghế
                                 </p>
 
                                 <div className="flex gap-1">
-                                    <button
-                                        type="button"
-                                        onClick={() => onFitSeats?.(zone.id)}
-                                        disabled={
-                                            zone.type !== "SEATED" ||
-                                            !zone.rowCount ||
-                                            !zone.seatPerRow
-                                        }
-                                        title="Căn chỉnh lại lưới ghế: mọi ô vuông và bằng nhau"
-                                        className="rounded-md border border-gray-200 px-1.5 py-1 text-[10px] font-medium text-gray-500 transition hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-40"
-                                    >
-                                        <Grid3x3 size={11} />
-                                    </button>
-
                                     <button
                                         type="button"
                                         onClick={() =>

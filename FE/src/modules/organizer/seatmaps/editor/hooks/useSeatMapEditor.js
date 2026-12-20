@@ -298,7 +298,10 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
                     changed = true;
 
-                    return { ...zone, ...patch };
+                    const merged = { ...zone, ...patch };
+                    const fitted = fitSeatGrid(merged);
+
+                    return fitted === merged ? merged : fitted;
                 });
 
                 return changed ? next : prev;
@@ -331,7 +334,10 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
                     changed = true;
 
-                    return { ...zone, ...patch };
+                    const merged = { ...zone, ...patch };
+                    const fitted = fitSeatGrid(merged);
+
+                    return fitted === merged ? merged : fitted;
                 });
 
                 return changed ? next : prev;
@@ -348,10 +354,12 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
                 0
             );
 
-            const nextZone = {
+            const baseZone = {
                 ...zone,
                 zIndex: (Number(zone.zIndex) || 0) + maxZ + 1,
             };
+
+            const nextZone = fitSeatGrid(baseZone);
 
             commit([...zonesRef.current, nextZone]);
 
@@ -639,31 +647,6 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
             return true;
         },
         [selectedZoneIds, commit]
-    );
-
-    /**
-     * Căn chỉnh lại lưới ghế của 1 khu vực:
-     * mọi ô vuông & bằng nhau, zone vừa khít lưới.
-     */
-    const fitZoneSeats = useCallback(
-        (zoneId) => {
-            const zone = zonesRef.current.find((z) => z.id === zoneId);
-
-            if (!zone) return false;
-
-            const next = fitSeatGrid(zone);
-
-            if (next === zone) return false;
-
-            commit(
-                zonesRef.current.map((item) =>
-                    item.id === zoneId ? next : item
-                )
-            );
-
-            return true;
-        },
-        [commit]
     );
 
     const distributeSelection = useCallback(
@@ -1033,7 +1016,6 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         distributeSelection,
         reorderSelection,
         flipSelection,
-        fitZoneSeats,
         combineSelection,
         splitSelection,
     };

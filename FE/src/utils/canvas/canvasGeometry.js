@@ -1,3 +1,5 @@
+import { GRID_SIZE } from "../../constants/seatmapConstants";
+
 function getZoneBounds(zone) {
     return {
         x: Number(zone.posX) || 0,
@@ -339,12 +341,16 @@ export function fitSeatGrid(zone) {
 
     // Cạnh ô vuông, làm tròn xuống để không bị tràn ra ngoài zone.
     const cell = Math.max(
-        4,
+        GRID_SIZE,
         Math.floor(Math.min(width / cols, height / rows))
     );
 
-    const newWidth = cell * cols;
-    const newHeight = cell * rows;
+    // Làm tròn lên bội số GRID_SIZE để lưới ghế luôn dính vào
+    // hệ lưới của canvas (tránh cạnh lẻ tẻ, zone bị lệch).
+    const fittedCell = Math.ceil(cell / GRID_SIZE) * GRID_SIZE;
+
+    const newWidth = fittedCell * cols;
+    const newHeight = fittedCell * rows;
 
     if (newWidth === width && newHeight === height) return zone;
 

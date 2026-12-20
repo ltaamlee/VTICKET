@@ -127,11 +127,28 @@ class OrganizerSeatMapService extends BaseService {
             canvasHeight
         );
 
+        const normalizedName = name.trim();
+
+        const existingSeatMap = await prisma.seatMap.findFirst({
+            where: {
+                organizerId,
+                name: { equals: normalizedName, mode: "insensitive" },
+            },
+            select: { id: true, name: true },
+        });
+
+        if (existingSeatMap) {
+            this.throwError(
+                `Tên sơ đồ "${normalizedName}" đã tồn tại. Vui lòng đặt tên khác.`,
+                409
+            );
+        }
+
         try {
             return await prisma.$transaction(async (tx) => {
                 const seatMap = await tx.seatMap.create({
                     data: {
-                        name: name.trim(),
+                        name: normalizedName,
                         status: SEAT_MAP_STATUS_VALUES.includes(status)
                             ? status
                             : "DRAFT",
@@ -215,6 +232,24 @@ class OrganizerSeatMapService extends BaseService {
             data.canvasHeight = canvas.height;
         }
 
+        if (data.name !== undefined) {
+            const existingSeatMap = await prisma.seatMap.findFirst({
+                where: {
+                    organizerId,
+                    id: { not: seatMap.id },
+                    name: { equals: data.name, mode: "insensitive" },
+                },
+                select: { id: true, name: true },
+            });
+
+            if (existingSeatMap) {
+                this.throwError(
+                    `Tên sơ đồ "${data.name}" đã tồn tại. Vui lòng đặt tên khác.`,
+                    409
+                );
+            }
+        }
+
         try {
             return await prisma.$transaction(
                 async (tx) => {
@@ -274,6 +309,21 @@ class OrganizerSeatMapService extends BaseService {
             typeof name === "string" && name.trim()
                 ? name.trim()
                 : `${source.name} (bản sao)`;
+
+        const existingSeatMap = await prisma.seatMap.findFirst({
+            where: {
+                organizerId,
+                name: { equals: newName, mode: "insensitive" },
+            },
+            select: { id: true, name: true },
+        });
+
+        if (existingSeatMap) {
+            this.throwError(
+                `Tên sơ đồ "${newName}" đã tồn tại. Vui lòng đặt tên khác.`,
+                409
+            );
+        }
 
         try {
             return await prisma.$transaction(async (tx) => {
