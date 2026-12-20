@@ -100,17 +100,6 @@ export default function EventCard({ event }) {
                     <span className="line-clamp-1">{event.location || "Đang cập nhật địa điểm"}</span>
                 </div>
 
-                {/* Ban tổ chức */}
-                {event.organizer && (
-                    <div className="mt-2 flex items-center gap-1.5 text-xs text-gray-600">
-                        <Building2 className="h-3.5 w-3.5 text-gray-400" />
-                        <span className="line-clamp-1 font-medium">{event.organizer.name}</span>
-                        {event.organizer.isVerified && (
-                            <CheckCircle2 className="h-3 w-3 text-blue-500 shrink-0" title="Ban tổ chức đã xác minh" />
-                        )}
-                    </div>
-                )}
-
                 {/* Chân thẻ: Giá vé và Nút xem chi tiết */}
                 <div className="mt-auto pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
                     <div>
