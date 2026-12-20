@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
-import { Clock, AlertCircle, Plus, Trash2 } from "lucide-react";
+import { Clock, Plus, Trash2 } from "lucide-react";
 import Button from "../../../../../components/common/button/Button";
+import { Alert } from "../../../../../components/common/Arlet";
 import {
     checkTimeConflict,
     createSession,
@@ -273,16 +274,15 @@ export default function EventSessionForm({
                     </h4>
 
                     {error && (
-                        <div className="mb-4 flex items-start gap-3 rounded-lg bg-red-50 p-3">
-                            <AlertCircle size={18} className="text-red-500 mt-0.5 flex-shrink-0" />
-                            <p className="text-sm text-red-700">{error}</p>
-                        </div>
+                        <Alert variant="error" className="mb-4">
+                            {error}
+                        </Alert>
                     )}
 
                     {success && (
-                        <div className="mb-4 flex items-start gap-3 rounded-lg bg-green-50 p-3">
-                            <div className="text-sm text-green-700">✓ {success}</div>
-                        </div>
+                        <Alert variant="success" className="mb-4">
+                            {success}
+                        </Alert>
                     )}
 
                     <div className="space-y-4">
@@ -319,11 +319,6 @@ export default function EventSessionForm({
                                 />
                             </div>
                         </div>
-
-                        <p className="text-xs text-gray-500">
-                            Thời gian mở bán vé được thiết lập chung cho cả sự
-                            kiện ở phần Thời gian bên trên.
-                        </p>
 
                         <div className="flex gap-3 pt-2">
                             <Button
@@ -387,9 +382,7 @@ export default function EventSessionForm({
                                         <p className="text-sm font-medium text-gray-900">
                                             {new Date(
                                                 session.startAt
-                                            ).toLocaleDateString("vi-VN", {
-                                                month: "short",
-                                                day: "numeric",
+                                            ).toLocaleTimeString("vi-VN", {
                                                 hour: "2-digit",
                                                 minute: "2-digit",
                                             })}{" "}

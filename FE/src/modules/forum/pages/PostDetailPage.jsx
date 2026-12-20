@@ -10,11 +10,9 @@ import {
 } from "lucide-react";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
-import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import AuthorBadge from "../components/AuthorBadge";
 import CommentSection from "../components/CommentSection";
-import ForumNotice from "../components/ForumNotice";
 import ForumSidebar from "../components/ForumSidebar";
 import ForumRightSearch from "../components/ForumRightSearch";
 import PostFormModal from "../components/PostFormModal";
@@ -30,9 +28,7 @@ function PostDetailPage() {
         post,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reacting,
         deleting,
         refreshPost,
@@ -114,7 +110,6 @@ function PostDetailPage() {
                     isOpen={isSidebarOpen}
                     onToggle={handleToggleSidebar}
                     onOpenCreate={() => navigate("/forum")}
-                    onNotify={notify}
                 />
 
                 <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -141,10 +136,6 @@ function PostDetailPage() {
                         </>
                     )}
                 </nav>
-
-                <div className="mb-4">
-                    <ForumNotice notice={notice} onDismiss={dismissNotice} />
-                </div>
 
                 {loading ? (
                     <div className="animate-pulse space-y-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">

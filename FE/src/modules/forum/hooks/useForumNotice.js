@@ -1,16 +1,22 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
+
+import { useAlert } from "../../../contexts/AlertContext";
+
 
 export function useForumNotice() {
-    const [notice, setNotice] = useState(null);
+    const { showAlert } = useAlert();
 
-    const notify = useCallback((message, type = "info") => {
-        setNotice({ message, type });
-    }, []);
+    const notify = useCallback(
+        (message, type = "info") => {
+            const variant =
+                type === "success" || type === "error" ? type : "info";
 
-    const dismissNotice = useCallback(() => {
-        setNotice(null);
-    }, []);
+            showAlert(variant, message);
+        },
+        [showAlert]
+    );
 
-    return { notice, notify, dismissNotice };
+    const dismissNotice = useCallback(() => {}, []);
+
+    return { notice: null, notify, dismissNotice };
 }
-

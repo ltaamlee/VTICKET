@@ -1,4 +1,5 @@
 import { Ticket } from "lucide-react";
+import { Alert } from "../../../../components/common/Arlet";
 
 export default function EventTicketList({ ticketTypes: allTicketTypes = [], quantities = {}, onQuantityChange, maxTickets = 10, disabled = false, onBuy, buying = false, error = "", manualSeats = false, readOnly = false, now }) {
     // Khu vực sân khấu không bán vé nên không hiển thị giá.
@@ -95,7 +96,7 @@ export default function EventTicketList({ ticketTypes: allTicketTypes = [], quan
                 })}
             </div>
             {!readOnly && <><p className="text-sm text-slate-500">Tối đa {maxTickets} vé mỗi đơn. Vé được giữ trong 15 phút.</p>
-            {error && <p role="alert" className="text-sm text-rose-600">{error}</p>}
+            {error && <Alert variant="error">{error}</Alert>}
             <button type="button" disabled={disabled || buying || !Object.values(quantities).some(Boolean)} onClick={onBuy}
                 className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
                 {buying ? "Đang giữ vé..." : "Tiếp tục đặt vé"}

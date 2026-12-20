@@ -17,7 +17,7 @@ export function usePostDetail(postId) {
     const [post, setPost] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const { notice, notify, dismissNotice } = useForumNotice();
+    const { notify } = useForumNotice();
     const [reacting, setReacting] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
@@ -115,9 +115,7 @@ export function usePostDetail(postId) {
         post,
         loading,
         error,
-        notice,
         notify,
-        dismissNotice,
         reacting,
         deleting,
         refreshPost,

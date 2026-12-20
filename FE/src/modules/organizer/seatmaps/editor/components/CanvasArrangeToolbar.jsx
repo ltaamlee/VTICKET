@@ -156,8 +156,6 @@ export default function CanvasArrangeToolbar({
     onFlip,
     onAlert,
 }) {
-    const hasMulti = selectedCount >= 2;
-
     // --------------------------------------------------------
     // HELPERS
     // --------------------------------------------------------

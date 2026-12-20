@@ -25,7 +25,7 @@ export default function SeatMapPreview({
 }) {
     const canvasWidth = Number(seatMap?.canvasWidth) || 900;
     const canvasHeight = Number(seatMap?.canvasHeight) || 600;
-    const zones = seatMap?.zones || [];
+    const zones = useMemo(() => seatMap?.zones || [], [seatMap?.zones]);
 
     const levels = useMemo(() => {
         const map = new Map();

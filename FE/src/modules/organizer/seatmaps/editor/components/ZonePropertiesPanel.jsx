@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { X, Trash2, Copy, Lock, Trash } from "lucide-react";
-
 import CurrencyInput from "../../../../../components/common/form/CurrencyInput";
 import {
     POLYGON_PRESETS,

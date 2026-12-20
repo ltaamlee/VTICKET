@@ -11,7 +11,7 @@ const isValidEventStatus = (
     return allowedStatuses.includes(status);
 };
 
-// Tự động chuyển các sự kiện đã duyệt nhưng đã qua thời gian kết thúc sang COMPLETED
+// Tự động chuyển các sự kiện đã duyệt nhưng đã qua thời gian kết thúc sang ENDED
 const syncCompletedEvents = async () => {
     const result = await prisma.event.updateMany({
         where: {
@@ -19,7 +19,7 @@ const syncCompletedEvents = async () => {
             endAt: { lte: new Date() },
         },
         data: {
-            status: EventStatus.COMPLETED,
+            status: EventStatus.ENDED,
         },
     });
     return result.count;

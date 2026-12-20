@@ -110,7 +110,7 @@ const StyledWrapper = styled.div`
     margin: 8px 0 0;
     font-size: 64px;
     font-weight: 800;
-    color: #2563eb;
+    color: var(--color-blue-600);
   }
 
   h2 {
@@ -143,11 +143,11 @@ const StyledWrapper = styled.div`
   }
 
   .login-button {
-    background: #2563eb;
+    background: var(--color-blue-600);
     color: white;
   }
 
-  .login-button:hover { background: #1d4ed8; }
+  .login-button:hover { background: var(--color-blue-700); }
 
   .home-button {
     border: 1px solid #d1d5db;
