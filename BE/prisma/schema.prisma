@@ -334,6 +334,7 @@ model SeatMap {
 
   @@index([organizerId])
   @@index([status])
+  @@unique([organizerId, name])
   @@map("seatMaps")
 }
 
