@@ -34,10 +34,7 @@ router.post("/orders/:orderId/cancel", ...customerOnly, controller.cancelPurchas
 
 // Public routes
 router.get("/", controller.list);
-// Danh sách sự kiện đang có vé bán lại (trang sàn vé bán lại hiển thị card sự kiện).
-// Phải khai báo TRƯỚC "/:id" để không bị route động nuốt mất.
 router.get("/events", controller.events);
-// optionalAuthenticate: chủ vé đăng nhập sẽ thấy mã vé của mình trên trang chi tiết.
 router.get("/:id", optionalAuthenticate, controller.get);
 
 // Error handling
