@@ -99,7 +99,6 @@ function SeatMapEditor({
         distributeSelection,
         reorderSelection,
         flipSelection,
-        fitZoneSeats,
         combineSelection,
         splitSelection,
     } = editor;
@@ -221,48 +220,6 @@ function SeatMapEditor({
             "Đã tách khối thành các thành phần."
         );
     }, [splitSelection, onAlert]);
-
-    // ===== FIT SEATS =====
-
-    /**
-     * Căn chỉnh lưới ghế:
-     * - Mọi ô ghế vuông và bằng nhau.
-     * - Khu vực vừa khít với lưới ghế.
-     */
-    const handleFitSeats = useCallback(() => {
-        const zoneId = selectedZoneIds[0];
-
-        if (!zoneId) {
-            onAlert?.(
-                "error",
-                "Hãy chọn một khu vực ghế ngồi để căn chỉnh lại lưới ghế."
-            );
-            return;
-        }
-
-        const zone = zones.find((item) => item.id === zoneId);
-
-        if (zone?.isLocked) {
-            onAlert?.(
-                "warning",
-                "Khu vực đang bị khóa. Hãy mở khóa trước khi căn chỉnh ghế."
-            );
-            return;
-        }
-
-        if (!fitZoneSeats(zoneId)) {
-            onAlert?.(
-                "info",
-                "Lưới ghế đã căn chỉnh sẵn, không cần thay đổi."
-            );
-            return;
-        }
-
-        onAlert?.(
-            "success",
-            "Đã căn chỉnh lại lưới ghế: mọi ô vuông và bằng nhau."
-        );
-    }, [selectedZoneIds, zones, fitZoneSeats, onAlert]);
 
     // ===== SAVE =====
 
@@ -594,13 +551,6 @@ function SeatMapEditor({
                                     (Array.isArray(zone.holes) &&
                                         zone.holes.length > 0)
                             )}
-                            canFitSeats={selectedZones.some(
-                                (zone) =>
-                                    zone.type === "SEATED" &&
-                                    !zone.isLocked &&
-                                    (zone.rowCount || 0) > 0 &&
-                                    (zone.seatPerRow || 0) > 0
-                            )}
                             onGroup={groupSelection}
                             onUngroup={ungroupSelection}
                             onCombine={handleCombine}
@@ -609,7 +559,6 @@ function SeatMapEditor({
                             onDistribute={distributeSelection}
                             onReorder={reorderSelection}
                             onFlip={flipSelection}
-                            onFitSeats={handleFitSeats}
                             onAlert={onAlert}
                         />
                     </div>
@@ -643,7 +592,6 @@ function SeatMapEditor({
                             onClose={() => selectZone(null)}
                             onDelete={removeZone}
                             onDuplicate={handleDuplicateById}
-                            onFitSeats={handleFitSeats}
                             seatTool={seatTool}
                             onSeatToolChange={setSeatTool}
                         />
@@ -661,10 +609,7 @@ function SeatMapEditor({
             </div>
 
             {/* ===== FOOTER ===== */}
-            <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-gray-200 bg-white px-5 py-3">
-                <div className="text-xs text-gray-500">
-                    {zones.length} khu vực · {totalSeats} ghế
-                </div>
+            <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-200 bg-white px-5 py-3">
                 <div className="flex items-center gap-2">
                     <Button
                         type="button"

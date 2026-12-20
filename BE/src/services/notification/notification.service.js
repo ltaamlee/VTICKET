@@ -158,12 +158,20 @@ async function resolveRecipients({ userId, target }) {
         ADMIN: "ADMIN",
     };
 
-    if (target === "ALL" || !roleMap[target]) {
+    if (target === "ALL") {
         const users = await prisma.user.findMany({
             where: { status: "ACTIVE" },
             select: { id: true },
         });
         return users.map((u) => u.id);
+    }
+
+    if (!roleMap[target]) {
+        console.warn("[Notification] Thiếu userId hoặc target không hợp lệ:", {
+            userId,
+            target,
+        });
+        return [];
     }
 
     const users = await prisma.user.findMany({

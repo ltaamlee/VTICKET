@@ -13,6 +13,7 @@ const isValidEventStatus = (
 
 // Tự động chuyển các sự kiện đã duyệt nhưng đã qua thời gian kết thúc sang COMPLETED
 const syncEndedEvents = async () => {
+
     const result = await prisma.event.updateMany({
         where: {
             status: EventStatus.APPROVED,

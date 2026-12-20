@@ -127,7 +127,7 @@ export default function SeatGridPanel({
             {/* Thông tin ô đã xóa */}
             {removedCount > 0 && (
                 <p className="mt-1.5 text-[10px] text-gray-400">
-                    Có {removedCount} ô đã xoá (ô nét đứt).
+                    Có {removedCount} ô đã xoá (vòng tròn nét đứt).
                     Bấm vào ô để khôi phục.
                 </p>
             )}
@@ -209,12 +209,12 @@ function RowCells({
                                 removed: isRemoved,
                             });
                         }}
-                        className={`flex items-center justify-center rounded border text-[9px] font-semibold transition ${
+                        className={`flex items-center justify-center rounded-full border text-[8px] font-bold transition ${
                             isRemoved
-                                ? "border-dashed border-gray-300 bg-transparent text-gray-300 hover:border-red-300 hover:bg-red-50"
+                                ? "border-dashed border-rose-300 bg-white/60 text-rose-400 hover:border-rose-400 hover:bg-rose-50"
                                 : cell.blocked
-                                  ? "border-amber-400 bg-amber-100 text-amber-700"
-                                  : "border-gray-300 bg-white text-gray-500 hover:border-blue-400 hover:text-blue-600"
+                                  ? "border-slate-500 bg-slate-600 text-white"
+                                  : "border-white/80 bg-white text-slate-800 hover:border-blue-400 hover:text-blue-600"
                         } ${
                             isInteractive
                                 ? "cursor-pointer"

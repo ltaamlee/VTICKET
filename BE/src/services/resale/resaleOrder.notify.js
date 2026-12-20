@@ -64,7 +64,7 @@ async function notifyResaleCancelled({ sellerId, orderCode, reason }) {
         type: "RESALE_CANCELLED",
         userId: sellerId,
         title: "Đơn bán lại đã bị huỷ",
-        body: `Đơn ${orderCode} đã bị huỷ${reason ? `: ${reason}` : "."}. Vé của bạn đã được đưa trở lại sàn.`,
+        body: `Đơn ${orderCode} đã bị huỷ${reason ? `: ${reason}` : ""}. Vé của bạn đã được đưa trở lại sàn.`,
         link: "/my-resales",
         metadata: { orderCode, reason },
     });
