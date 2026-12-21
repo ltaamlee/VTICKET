@@ -3,6 +3,7 @@ import { AlertTriangle, Calendar, MessageCircle, MessageSquare, X } from "lucide
 import Button from "../../../../components/common/button/Button";
 import { handleDialogBackdropClick } from "../../../../utils/dialog";
 import AuthorBadge from "../../../forum/components/AuthorBadge";
+import ForumMediaGallery from "../../../forum/components/ForumMediaGallery";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
 import { getModerationConfirmConfig } from "./forumModerationConfig";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
@@ -59,25 +60,14 @@ function AdminCommentTreeNode({ comment, depth = 0, focusCommentId = null, onMod
                     </p>
                 )}
 
-                {(comment.mediaUrls?.length > 0 || comment.gifUrl) && (
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                        {comment.mediaUrls?.map((url, idx) => (
-                            <img
-                                key={`${url}-${idx}`}
-                                src={url}
-                                alt="Ảnh bình luận"
-                                className="max-h-48 rounded-xl border border-slate-200 object-cover"
-                            />
-                        ))}
-                        {comment.gifUrl && (
-                            <img
-                                src={comment.gifUrl}
-                                alt="GIF"
-                                className="max-h-48 rounded-xl border border-slate-200 object-cover"
-                            />
-                        )}
-                    </div>
-                )}
+                <ForumMediaGallery
+                    mediaUrls={comment.mediaUrls}
+                    gifUrl={comment.gifUrl}
+                    containerClassName="mt-2.5 flex flex-wrap gap-2"
+                    imageClassName="max-h-48 rounded-xl border border-slate-200 object-cover"
+                    gifClassName="max-h-48 rounded-xl border border-slate-200 object-cover"
+                    previewTitle="Xem ảnh bình luận"
+                />
             </div>
 
             {hasReplies && (
@@ -286,6 +276,15 @@ export default function PostModerationDetailModal({
                                     <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-slate-700">
                                         {post.content}
                                     </p>
+
+                                    <ForumMediaGallery
+                                        mediaUrls={post.mediaUrls}
+                                        gifUrl={post.gifUrl}
+                                        containerClassName="mt-3 flex flex-wrap gap-2"
+                                        imageClassName="max-h-64 rounded-xl border border-slate-200 object-cover"
+                                        gifClassName="max-h-56 rounded-xl border border-slate-200 object-cover"
+                                        previewTitle="Xem ảnh bài viết"
+                                    />
                                 </div>
 
                                 <div className="border-t border-slate-100 pt-5">

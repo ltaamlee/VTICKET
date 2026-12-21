@@ -1,6 +1,8 @@
+import { useState } from "react";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
 import { TableStateRow } from "../../../../components/common/table/TableState";
 import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
+import ImagePreviewModal from "../../../../components/common/ImagePreviewModal";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
 
 export default function CommentModerationTable({
@@ -10,6 +12,8 @@ export default function CommentModerationTable({
     onViewPost,
     onModerateComment,
 }) {
+    const [previewImage, setPreviewImage] = useState(null);
+
     return (
         <>
             <DataCardList
@@ -127,12 +131,24 @@ export default function CommentModerationTable({
                                     {(comment.mediaUrls?.length > 0 || comment.gifUrl) && (
                                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                                             {comment.mediaUrls?.slice(0, 3).map((url, idx) => (
-                                                <img
+                                                <button
                                                     key={`${url}-${idx}`}
-                                                    src={url}
-                                                    alt="Ảnh bình luận"
-                                                    className="h-12 w-12 rounded-lg border border-gray-200 object-cover"
-                                                />
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setPreviewImage({
+                                                            url,
+                                                            title: "Xem ảnh bình luận",
+                                                        })
+                                                    }
+                                                    aria-label="Phóng to ảnh bình luận"
+                                                    className="cursor-zoom-in overflow-hidden rounded-lg border border-gray-200 transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                                >
+                                                    <img
+                                                        src={url}
+                                                        alt="Ảnh bình luận"
+                                                        className="h-12 w-12 object-cover"
+                                                    />
+                                                </button>
                                             ))}
                                             {comment.mediaUrls?.length > 3 && (
                                                 <span className="inline-flex h-12 items-center rounded-lg border border-gray-200 bg-gray-50 px-2 text-xs font-medium text-gray-600">
@@ -189,6 +205,11 @@ export default function CommentModerationTable({
                 </tbody>
             </table>
             </div>
+
+            <ImagePreviewModal
+                src={previewImage}
+                onClose={() => setPreviewImage(null)}
+            />
         </>
     );
 }

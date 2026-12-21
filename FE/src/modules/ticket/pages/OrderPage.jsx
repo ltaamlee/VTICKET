@@ -304,8 +304,27 @@ export default function OrderPage() {
                                                 className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                                             />
                                             <span>
-                                                Tôi đồng ý với <span className="font-semibold text-slate-800">Điều khoản sử dụng</span> và{" "}
-                                                <span className="font-semibold text-slate-800">Chính sách mua vé</span> của VTicket.
+                                                Tôi đồng ý với{" "}
+                                                <Link
+                                                    to="/terms-of-use"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="font-semibold text-slate-900 hover:underline"
+                                                >
+                                                    Điều khoản sử dụng
+                                                </Link>{" "}
+                                                và{" "}
+                                                <Link
+                                                    to="/ticket-policy"
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    className="font-semibold text-slate-900 hover:underline"
+                                                >
+                                                    Chính sách mua vé
+                                                </Link>{" "}
+                                                của VTicket.
                                             </span>
                                         </label>
                                         <div className="space-y-2">

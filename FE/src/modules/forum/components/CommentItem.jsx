@@ -3,6 +3,7 @@ import { CornerDownRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import AuthorBadge from "./AuthorBadge";
 import CommentComposer from "./CommentComposer";
 import PostActionBar from "./PostActionBar";
+import ForumMediaGallery from "./ForumMediaGallery";
 
 
 function countAllReplies(comment) {
@@ -206,25 +207,14 @@ function CommentItem({
                                 </p>
                             )}
 
-                            {(comment.mediaUrls?.length > 0 || comment.gifUrl) && (
-                                <div className="mt-2.5 flex flex-wrap gap-2">
-                                    {comment.mediaUrls?.map((url, idx) => (
-                                        <img
-                                            key={`${url}-${idx}`}
-                                            src={url}
-                                            alt=""
-                                            className="max-h-56 rounded-xl border border-slate-100 object-cover"
-                                        />
-                                    ))}
-                                    {comment.gifUrl && (
-                                        <img
-                                            src={comment.gifUrl}
-                                            alt="GIF"
-                                            className="max-h-48 rounded-xl border border-slate-100 object-cover"
-                                        />
-                                    )}
-                                </div>
-                            )}
+                            <ForumMediaGallery
+                                mediaUrls={comment.mediaUrls}
+                                gifUrl={comment.gifUrl}
+                                containerClassName="mt-2.5 flex flex-wrap gap-2"
+                                imageClassName="max-h-56 rounded-xl border border-slate-100 object-cover"
+                                gifClassName="max-h-48 rounded-xl border border-slate-100 object-cover"
+                                previewTitle="Xem ảnh bình luận"
+                            />
 
                             {/* Cụm 4 icon trên bài đăng: Tim, Bình luận, Đăng lại, Chia sẻ */}
                             <div className="mt-2.5 pt-1">

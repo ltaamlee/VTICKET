@@ -17,6 +17,7 @@ import ForumSidebar from "../components/ForumSidebar";
 import ForumRightSearch from "../components/ForumRightSearch";
 import PostFormModal from "../components/PostFormModal";
 import PostActionBar from "../components/PostActionBar";
+import ForumMediaGallery from "../components/ForumMediaGallery";
 import { canEditPost } from "../utils/forumHelpers";
 import { usePostDetail } from "../hooks/usePostDetail";
 
@@ -240,25 +241,14 @@ function PostDetailPage() {
                                 {post.content}
                             </div>
 
-                            {(post.mediaUrls?.length > 0 || post.gifUrl) && (
-                                <div className="mt-4 flex flex-wrap gap-3">
-                                    {post.mediaUrls?.map((url, idx) => (
-                                        <img
-                                            key={`${url}-${idx}`}
-                                            src={url}
-                                            alt=""
-                                            className="max-h-96 rounded-2xl border border-slate-100 object-cover"
-                                        />
-                                    ))}
-                                    {post.gifUrl && (
-                                        <img
-                                            src={post.gifUrl}
-                                            alt="GIF"
-                                            className="max-h-72 rounded-2xl border border-slate-100 object-cover"
-                                        />
-                                    )}
-                                </div>
-                            )}
+                            <ForumMediaGallery
+                                mediaUrls={post.mediaUrls}
+                                gifUrl={post.gifUrl}
+                                containerClassName="mt-4 flex flex-wrap gap-3"
+                                imageClassName="max-h-96 rounded-2xl border border-slate-100 object-cover"
+                                gifClassName="max-h-72 rounded-2xl border border-slate-100 object-cover"
+                                previewTitle="Xem ảnh bài viết"
+                            />
 
                             <div className="mt-3 flex items-center justify-between">
                                 <PostActionBar

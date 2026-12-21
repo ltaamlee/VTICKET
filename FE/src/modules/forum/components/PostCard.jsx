@@ -9,6 +9,7 @@ import {
 import AuthorBadge from "./AuthorBadge";
 import { canEditPost } from "../utils/forumHelpers";
 import PostActionBar from "./PostActionBar";
+import ForumMediaGallery from "./ForumMediaGallery";
 
 function PostCard({
     post,
@@ -125,25 +126,14 @@ function PostCard({
                     </p>
                 )}
 
-                {(post.mediaUrls?.length > 0 || post.gifUrl) && (
-                    <div className="mt-3 flex flex-wrap gap-2">
-                        {post.mediaUrls?.map((url, idx) => (
-                            <img
-                                key={`${url}-${idx}`}
-                                src={url}
-                                alt=""
-                                className="max-h-72 rounded-xl border border-slate-100 object-cover"
-                            />
-                        ))}
-                        {post.gifUrl && (
-                            <img
-                                src={post.gifUrl}
-                                alt="GIF"
-                                className="max-h-60 rounded-xl border border-slate-100 object-cover"
-                            />
-                        )}
-                    </div>
-                )}
+                <ForumMediaGallery
+                    mediaUrls={post.mediaUrls}
+                    gifUrl={post.gifUrl}
+                    containerClassName="mt-3 flex flex-wrap gap-2"
+                    imageClassName="max-h-72 rounded-xl border border-slate-100 object-cover"
+                    gifClassName="max-h-60 rounded-xl border border-slate-100 object-cover"
+                    previewTitle="Xem ảnh bài viết"
+                />
             </div>
 
             <div className="mt-3">

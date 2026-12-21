@@ -15,6 +15,12 @@ const RegisterPage = load(() => import("../modules/auth/pages/RegisterPage"));
 const ForgotPasswordPage = load(() => import("../modules/auth/pages/ForgotPasswordPage"));
 const VerifyOtpPage = load(() => import("../modules/auth/pages/VerifyOtpPage"));
 const PrivacyPolicyPage = load(() => import("../modules/auth/pages/PrivacyPolicyPage"));
+const TermsOfUsePage = load(() => import("../modules/ticket/pages/TermsOfUsePage"));
+const TicketPolicyPage = load(() => import("../modules/ticket/pages/TicketPolicyPage"));
+const DisputeResolutionPage = load(() => import("../modules/ticket/pages/DisputeResolutionPage"));
+const RefundReturnPolicyPage = load(() => import("../modules/ticket/pages/RefundReturnPolicyPage"));
+const PaymentSecurityPolicyPage = load(() => import("../modules/ticket/pages/PaymentSecurityPolicyPage"));
+const OrganizerTermsPage = load(() => import("../modules/organizer/pages/OrganizerTermsPage"));
 
 const Page403 = load(() => import("../modules/errors/403"));
 const Page404 = load(() => import("../modules/errors/404"));
@@ -85,6 +91,12 @@ function AppRoutes() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
           <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+          <Route path="/terms-of-use" element={<TermsOfUsePage />} />
+          <Route path="/ticket-policy" element={<TicketPolicyPage />} />
+          <Route path="/dispute-resolution" element={<DisputeResolutionPage />} />
+          <Route path="/refund-policy" element={<RefundReturnPolicyPage />} />
+          <Route path="/payment-security-policy" element={<PaymentSecurityPolicyPage />} />
+          <Route path="/organizer-terms" element={<OrganizerTermsPage />} />
 
           <Route path="/403" element={<Page403 />} />
           <Route path="/404" element={<Page404 />} />
