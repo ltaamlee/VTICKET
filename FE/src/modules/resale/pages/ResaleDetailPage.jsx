@@ -6,6 +6,7 @@ import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import ResalePurchaseConfirmModal from "../components/ResalePurchaseConfirmModal";
+import { useAlert } from "../../../contexts/AlertContext";
 import { Alert } from "../../../components/common/Arlet";
 import { Badge } from "../../../components/common/badge/Badge";
 import {
@@ -40,6 +41,7 @@ export default function ResaleDetailPage() {
     const { id } = useParams();
     const navigate = useNavigate();
     const { isAuthenticated, user } = useAuth();
+    const { notifyError, notifySuccess } = useAlert();
 
     const [listing, setListing] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -49,7 +51,6 @@ export default function ResaleDetailPage() {
     const [cancelOpen, setCancelOpen] = useState(false);
     const [purchasing, setPurchasing] = useState(false);
     const [cancelling, setCancelling] = useState(false);
-    const [purchaseError, setPurchaseError] = useState("");
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -83,7 +84,6 @@ export default function ResaleDetailPage() {
     const handlePurchase = async () => {
         try {
             setPurchasing(true);
-            setPurchaseError("");
 
             // Tạo đơn hàng thanh toán (vé được giữ lại cho người mua).
             // Vé chỉ chuyển sang tài khoản sau khi thanh toán thành công.
@@ -97,7 +97,7 @@ export default function ResaleDetailPage() {
             setConfirmOpen(false);
             navigate(`/resales/orders/${encodeURIComponent(orderId)}`);
         } catch (err) {
-            setPurchaseError(err.message || "Không thể mua vé. Vui lòng thử lại.");
+            notifyError(err.message || "Không thể mua vé. Vui lòng thử lại.");
         } finally {
             setPurchasing(false);
         }
@@ -106,12 +106,12 @@ export default function ResaleDetailPage() {
     const handleCancelListing = async () => {
         try {
             setCancelling(true);
-            setPurchaseError("");
             await cancelResaleListing(id);
             setCancelOpen(false);
+            notifySuccess("Đã hủy tin bán vé. Vé đã được trả về tài khoản của bạn.");
             await load();
         } catch (err) {
-            setPurchaseError(err.message || "Không thể hủy tin bán vé.");
+            notifyError(err.message || "Không thể hủy tin bán vé.");
         } finally {
             setCancelling(false);
         }
@@ -169,7 +169,6 @@ export default function ResaleDetailPage() {
             navigate("/login", { state: { from: `/resales/${id}` } });
             return;
         }
-        setPurchaseError("");
         setConfirmOpen(true);
     };
 
@@ -325,12 +324,6 @@ export default function ResaleDetailPage() {
                             )}
 
                             <div className="mt-6 border-t border-slate-100 pt-6">
-                                {purchaseError && (
-                                    <Alert variant="error" className="mb-3 px-3 py-2 text-xs">
-                                        {purchaseError}
-                                    </Alert>
-                                )}
-
                                 {isOwnListing ? (
                                     <div className="space-y-3">
                                         <p className="text-sm text-slate-500">Đây là tin bán của chính bạn.</p>

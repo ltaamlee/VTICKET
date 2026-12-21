@@ -7,6 +7,7 @@ import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import CountdownTimer from "../../../components/common/countdown/CountdownTimer";
+import { useAlert } from "../../../contexts/AlertContext";
 import {
     cancelResalePurchaseOrder,
     checkoutResalePurchaseOrder,
@@ -29,6 +30,7 @@ export default function ResaleOrderPage() {
     const { orderId } = useParams();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
+    const { notifyError } = useAlert();
 
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -155,7 +157,7 @@ export default function ResaleOrderPage() {
             form.remove();
         } catch (err) {
             leavingForGatewayRef.current = false;
-            setError(err.message || "Không thể chuyển đến cổng thanh toán");
+            notifyError(err.message || "Không thể chuyển đến cổng thanh toán");
             setPaying(false);
         }
     };

@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { logoutApi } from "../modules/auth/services/authService";
 
 const AuthContext = createContext(null);
 
@@ -18,24 +19,27 @@ export function AuthProvider({ children }) {
     );
 
     useEffect(() => {
-        const syncFromStorage = () => {
-            const nextToken = localStorage.getItem("token");
-            let nextUser = null;
-            try {
-                const savedUser = localStorage.getItem("user");
-                nextUser = savedUser ? JSON.parse(savedUser) : null;
-            } catch {
-                localStorage.removeItem("user");
+        const handleTokenRefreshed = (event) => {
+            const { token: newToken, user: refreshedUser } = event.detail || {};
+            if (newToken) {
+                setToken(newToken);
             }
-            setToken(nextToken);
-            setUser(nextUser);
+            if (refreshedUser) {
+                setUser(refreshedUser);
+            }
         };
 
-        window.addEventListener("storage", syncFromStorage);
-        window.addEventListener("focus", syncFromStorage);
+        const handleSessionExpired = () => {
+            setToken(null);
+            setUser(null);
+        };
+
+        window.addEventListener("auth:token-refreshed", handleTokenRefreshed);
+        window.addEventListener("auth:session-expired", handleSessionExpired);
+
         return () => {
-            window.removeEventListener("storage", syncFromStorage);
-            window.removeEventListener("focus", syncFromStorage);
+            window.removeEventListener("auth:token-refreshed", handleTokenRefreshed);
+            window.removeEventListener("auth:session-expired", handleSessionExpired);
         };
     }, []);
 
@@ -47,7 +51,8 @@ export function AuthProvider({ children }) {
         setUser(data.user);
     }
 
-    const logout =() => {
+    const logout = () => {
+        logoutApi().catch(() => {});
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 

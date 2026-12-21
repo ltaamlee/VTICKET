@@ -31,10 +31,21 @@ export function forgotPassword(email) {
     });
 }
 
-export function resetPassword({ email, otp, password, confirmPassword }) {
+export function verifyForgotPasswordOtp(email, otp) {
+    return apiRequest("/auth/forgot-password/verify-otp", {
+        method: "POST",
+        body: JSON.stringify({
+            email,
+            otp,
+        }),
+    });
+}
+
+export function resetPassword({ resetToken, email, otp, password, confirmPassword }) {
     return apiRequest("/auth/reset-password", {
         method: "POST",
         body: JSON.stringify({
+            resetToken,
             email,
             otp,
             password,
@@ -66,5 +77,11 @@ export function googleLogin(credential) {
     return apiRequest("/auth/google-login", {
         method: "POST",
         body: JSON.stringify({ credential }),
+    });
+}
+
+export function logoutApi() {
+    return apiRequest("/auth/logout", {
+        method: "POST",
     });
 }

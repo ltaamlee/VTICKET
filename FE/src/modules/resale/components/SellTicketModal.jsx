@@ -14,7 +14,7 @@ import FormPanel, {
     FORM_PANEL_LABEL_CLASS,
 } from "../../../components/common/form/FormPanel";
 import CurrencyInput from "../../../components/common/form/CurrencyInput";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import {
     createResaleListing,
     listMySellableTickets,
@@ -26,9 +26,9 @@ import { RESALE_MAX_PRICE, formatResalePrice } from "../constants/resaleConstant
  * Bước 2: nhập giá bán lại (có gợi ý theo giá gốc) và đăng bán.
  */
 export default function SellTicketModal({ onClose, onSuccess }) {
+    const { notifyError } = useAlert();
     const [tickets, setTickets] = useState([]);
     const [loadingTickets, setLoadingTickets] = useState(true);
-    const [loadError, setLoadError] = useState("");
 
     const [selectedId, setSelectedId] = useState("");
     const [price, setPrice] = useState(0);
@@ -47,7 +47,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setLoadError(
+                    notifyError(
                         err.message || "Không thể tải danh sách vé có thể bán"
                     );
                 }
@@ -59,7 +59,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [notifyError]);
 
     const selectedTicket = tickets.find((t) => t.id === selectedId) || null;
     const originalPrice = Number(selectedTicket?.ticketType?.price || 0);
@@ -110,7 +110,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
 
             onSuccess?.("Đăng bán vé thành công! Vé của bạn đã lên sàn.");
         } catch (err) {
-            setError(err.message || "Không thể đăng bán vé. Vui lòng thử lại.");
+            notifyError(err.message || "Không thể đăng bán vé. Vui lòng thử lại.");
         } finally {
             setSubmitting(false);
         }
@@ -126,8 +126,6 @@ export default function SellTicketModal({ onClose, onSuccess }) {
             error={error}
             submitText="Đăng bán vé"
         >
-            {loadError && <Alert variant="error">{loadError}</Alert>}
-
             {/* Bước 1: chọn vé */}
             <div>
                 <label className={FORM_PANEL_LABEL_CLASS}>

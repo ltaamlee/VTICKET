@@ -6,10 +6,12 @@ import ResalePurchaseConfirmModal from "./ResalePurchaseConfirmModal";
 import { useAuth } from "../../../contexts/AuthContext";
 import { formatResaleDateTime, formatResalePrice, getResaleQuantity, getResaleStatus } from "../constants/resaleConstants";
 import { getResaleListing, purchaseResaleListing } from "../services/resaleService";
+import { useAlert } from "../../../contexts/AlertContext";
 
 export default function ResaleListingModal({ listing, onClose }) {
     const navigate = useNavigate();
     const { isAuthenticated } = useAuth();
+    const { notifyError } = useAlert();
     const [detail, setDetail] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -52,7 +54,7 @@ export default function ResaleListingModal({ listing, onClose }) {
             if (!orderId) throw new Error("Không tạo được đơn mua vé bán lại");
             navigate(`/resales/orders/${encodeURIComponent(orderId)}`);
         } catch (err) {
-            setError(err?.message || "Không thể mua vé. Vui lòng thử lại.");
+            notifyError(err?.message || "Không thể mua vé. Vui lòng thử lại.");
         } finally {
             setPurchasing(false);
             setConfirmOpen(false);

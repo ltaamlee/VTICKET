@@ -118,7 +118,7 @@ export default function ResaleTicketsPage() {
     const { id: eventKey } = useParams();
     const navigate = useNavigate();
     const { isAuthenticated } = useAuth();
-    const { showAlert } = useAlert();
+    const { notifyError } = useAlert();
     const [searchParams, setSearchParams] = useSearchParams();
 
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
@@ -136,7 +136,6 @@ export default function ResaleTicketsPage() {
     });
 
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
     const [purchasingId, setPurchasingId] = useState(null);
     const [purchaseTarget, setPurchaseTarget] = useState(null);
 
@@ -201,7 +200,6 @@ export default function ResaleTicketsPage() {
         const fetchListings = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await listResaleListings({
                     page,
@@ -228,7 +226,7 @@ export default function ResaleTicketsPage() {
             } catch (err) {
                 if (!isMounted) return;
 
-                setError(
+                notifyError(
                     err?.response?.data?.message ||
                     "Không thể tải danh sách vé bán lại. Vui lòng thử lại."
                 );
@@ -270,7 +268,7 @@ export default function ResaleTicketsPage() {
             if (!orderId) throw new Error("Không tạo được đơn mua vé bán lại");
             navigate(`/resales/orders/${encodeURIComponent(orderId)}`);
         } catch (err) {
-            showAlert("error", err?.message || "Không thể mua vé. Vui lòng thử lại.");
+            notifyError(err?.message || "Không thể mua vé. Vui lòng thử lại.");
         } finally {
             setPurchasingId(null);
             setPurchaseTarget(null);
@@ -404,7 +402,7 @@ export default function ResaleTicketsPage() {
                                 Danh sách vé bán lại
                             </h2>
 
-                            {!loading && !error && (
+                            {!loading && (
                                 <span className="text-sm font-medium text-slate-500">
                                     {filteredListings.length} vé
                                 </span>
@@ -581,12 +579,6 @@ export default function ResaleTicketsPage() {
                         </div>
                     )}
 
-                    {error && (
-                        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700">
-                            {error}
-                        </div>
-                    )}
-
                     {loading ? (
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                             {[0, 1, 2, 3, 4].map((index) => (
@@ -652,9 +644,7 @@ export default function ResaleTicketsPage() {
                         </div>
                     )}
 
-                    {!loading &&
-                        !error &&
-                        (pagination?.totalPages || 0) > 1 && (
+                    {!loading && (pagination?.totalPages || 0) > 1 && (
                             <div className="flex justify-center pt-4">
                                 <Pagination
                                     page={pagination.currentPage}

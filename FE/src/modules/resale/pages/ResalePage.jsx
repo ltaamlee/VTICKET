@@ -17,7 +17,7 @@ const ResalePage = () => {
     const PAGE_SIZE = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
     const { isAuthenticated } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, notifyError } = useAlert();
     // Admin có thể tắt sàn bán lại toàn hệ thống.
     const { settings } = useSystemSettings();
     const resaleEnabled = settings?.resaleEnabled !== false;
@@ -45,7 +45,6 @@ const ResalePage = () => {
     });
 
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
 
     const updateSearchParams = useCallback(
         (updates) => {
@@ -81,7 +80,6 @@ const ResalePage = () => {
         const fetchEvents = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await listResaleEvents({
                     page,
@@ -113,7 +111,7 @@ const ResalePage = () => {
             } catch (err) {
                 if (!isMounted) return;
 
-                setError(
+                notifyError(
                     err?.response?.data?.message ||
                         "Không thể tải danh sách sự kiện bán lại. Vui lòng thử lại."
                 );
@@ -140,6 +138,7 @@ const ResalePage = () => {
         sortBy,
         sortOrder,
         PAGE_SIZE,
+        notifyError,
     ]);
 
     const handlePageChange = (nextPage) => {
@@ -183,13 +182,6 @@ const ResalePage = () => {
 
                 <div className="flex items-start gap-8">
                     <div className="min-w-0 flex-1">
-                        {/* Thanh lọc và sắp xếp - không còn danh mục */}
-                        {error && (
-                            <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                                {error}
-                            </div>
-                        )}
-
                         <div className="min-h-[300px]">
                             {loading ? (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -222,7 +214,7 @@ const ResalePage = () => {
                             )}
                         </div>
 
-                        {!loading && !error && (pagination?.totalPages || 0) > 1 && (
+                        {!loading && (pagination?.totalPages || 0) > 1 && (
                             <div className="mt-10 flex justify-center">
                                 <Pagination
                                     page={pagination.currentPage}

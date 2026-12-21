@@ -7,12 +7,14 @@ import FormPanel, {
 } from "../../../components/common/form/FormPanel";
 import CurrencyInput from "../../../components/common/form/CurrencyInput";
 import { createResaleListing } from "../services/resaleService";
+import { useAlert } from "../../../contexts/AlertContext";
 import {
     RESALE_MAX_PRICE,
     formatResalePrice,
 } from "../constants/resaleConstants";
 
 export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
+    const { notifyError } = useAlert();
     const [price, setPrice] = useState(0);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -76,7 +78,7 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
         } catch (err) {
             const message =
                 err.message || "Không thể đăng bán vé. Vui lòng thử lại.";
-            setError(message);
+            notifyError(message);
             onError?.(message);
         } finally {
             setLoading(false);

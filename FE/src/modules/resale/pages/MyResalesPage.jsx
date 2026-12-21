@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import { TableState } from "../../../components/common/table/TableState";
 import Toolbar from "../../../components/common/toolbar/Toolbar";
 import SelectFilter from "../../../components/common/toolbar/SelectFilter";
@@ -15,30 +14,29 @@ import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
  * (người mua). Dùng lại API /resales/mine và /resales/purchases có sẵn.
  */
 export default function MyResalesPage() {
+    const { notifyError } = useAlert();
     const PAGE_SIZE = useDefaultPageSize();
     const [mode, setMode] = useState("selling");
     const [status, setStatus] = useState("");
     const [page, setPage] = useState(1);
     const [data, setData] = useState(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
 
     const load = useCallback(async () => {
         try {
             setLoading(true);
-            setError("");
             const res =
                 mode === "selling"
                     ? await listMyResales({ page, pageSize: PAGE_SIZE, status })
                     : await listMyPurchases({ page, pageSize: PAGE_SIZE });
             setData(res?.data || null);
         } catch (err) {
-            setError(err.message || "Không thể tải danh sách vé bán lại");
+            notifyError(err.message || "Không thể tải danh sách vé bán lại");
             setData(null);
         } finally {
             setLoading(false);
         }
-    }, [mode, status, page, PAGE_SIZE]);
+    }, [mode, status, page, PAGE_SIZE, notifyError]);
 
     useEffect(() => {
         load();
@@ -84,8 +82,6 @@ export default function MyResalesPage() {
                     />
                 )}
             </Toolbar>
-
-            {error && <Alert variant="error">{error}</Alert>}
 
             {loading ? (
                 <div className="space-y-4">
