@@ -3,8 +3,8 @@ import { GoogleLogin } from "@react-oauth/google";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
-import { useAlert } from "../../../contexts/AlertContext";
 import { googleLogin } from "../services/authService";
+import { getPostLoginRedirect } from "../utils/authRedirect";
 import { Alert } from "../../../components/common/Arlet";
 
 function GoogleLoginButton() {
@@ -24,22 +24,11 @@ function GoogleLoginButton() {
                     user: data.user,
                 });
 
-                const from = location.state?.from;
-                const isSafeFrom =
-                    from?.startsWith("/") &&
-                    !from.startsWith("//") &&
-                    (!from.startsWith("/admin") || data.user.role === "ADMIN") &&
-                    (!from.startsWith("/organizer") || from === "/organizer/register" || data.user.role === "ORGANIZER");
-
-                if (isSafeFrom) {
-                    navigate(from, { replace: true });
-                } else if (data.user.role === "ADMIN") {
-                    navigate("/admin/dashboard", { replace: true });
-                } else if (data.user.role === "ORGANIZER") {
-                    navigate("/organizer/dashboard", { replace: true });
-                } else {
-                    navigate("/", { replace: true });
-                }
+                const targetPath = getPostLoginRedirect(
+                    data.user,
+                    location.state?.from
+                );
+                navigate(targetPath, { replace: true });
             } catch (error) {
                 console.error("Google login error:", error);
                 setError(
@@ -49,7 +38,7 @@ function GoogleLoginButton() {
                 );
             }
         },
-        [saveLogin, navigate, location.state, showAlert]
+        [saveLogin, navigate, location.state]
     );
 
     const handleError = useCallback(() => {

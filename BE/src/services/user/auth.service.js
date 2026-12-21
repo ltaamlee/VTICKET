@@ -5,6 +5,11 @@ const UserMapper = require('../../mappers/user.mapper');
 const otpService = require('../../shared/otp.service');
 const emailService = require('../../shared/email.service');
 const refreshTokenService = require('../../shared/refreshToken.service');
+const { getRedisClient } = require('../../config/redis');
+
+const MAX_LOGIN_ATTEMPTS = 5;
+const LOGIN_LOCK_SECONDS = 15 * 60;
+const loginAttemptMemory = new Map();
 const {
     BadRequestException,
     UnauthorizedException,
@@ -59,37 +64,11 @@ class AuthService {
             throw new ConflictException('Email này đã được sử dụng');
         }
 
-        // If account was registered earlier but not verified yet, update details and resend OTP
+        // 5b. Do not overwrite password/profile of an unverified account (prevents account takeover)
         if (existingUser && !existingUser.isVerified) {
-            await prisma.user.update({
-                where: { id: existingUser.id },
-                data: {
-                    password: hashedPassword,
-                },
-            });
-
-            if (existingUser.profile) {
-                await prisma.userProfile.update({
-                    where: { userId: existingUser.id },
-                    data: { fullName: fullName.trim() },
-                });
-            } else {
-                await prisma.userProfile.create({
-                    data: {
-                        userId: existingUser.id,
-                        fullName: fullName.trim(),
-                    },
-                });
-            }
-
-            const otp = await otpService.createOtp(normalizedEmail);
-            await emailService.sendOtpEmail(normalizedEmail, otp, fullName.trim());
-
-            return {
-                email: normalizedEmail,
-                isVerified: false,
-                message: 'Mã xác thực OTP đã được gửi đến email của bạn',
-            };
+            throw new ConflictException(
+                'Email này đã được đăng ký nhưng chưa xác thực. Vui lòng kiểm tra email hoặc sử dụng chức năng Gửi lại mã OTP.'
+            );
         }
 
         // 6. Find or create default USER role
@@ -229,6 +208,61 @@ class AuthService {
         };
     }
 
+    async _getLoginAttempts(email) {
+        const key = `auth:login_fail:${email}`;
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                const count = await redis.get(key);
+                return Number(count) || 0;
+            } catch {
+                // fallback memory
+            }
+        }
+        const entry = loginAttemptMemory.get(key);
+        if (!entry || entry.expiresAt <= Date.now()) {
+            loginAttemptMemory.delete(key);
+            return 0;
+        }
+        return entry.count;
+    }
+
+    async _recordFailedLogin(email) {
+        const key = `auth:login_fail:${email}`;
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                const count = await redis.incr(key);
+                if (count === 1) {
+                    await redis.expire(key, LOGIN_LOCK_SECONDS);
+                }
+                return count;
+            } catch {
+                // fallback memory
+            }
+        }
+        const current = await this._getLoginAttempts(email);
+        const nextCount = current + 1;
+        loginAttemptMemory.set(key, {
+            count: nextCount,
+            expiresAt: Date.now() + LOGIN_LOCK_SECONDS * 1000,
+        });
+        return nextCount;
+    }
+
+    async _clearFailedLogin(email) {
+        const key = `auth:login_fail:${email}`;
+        loginAttemptMemory.delete(key);
+        const redis = getRedisClient();
+        if (redis) {
+            try {
+                await redis.del(key);
+            } catch {
+                // ignore
+            }
+        }
+    }
+
     /**
      * Handle Login business logic
      * @param {string} email
@@ -242,6 +276,13 @@ class AuthService {
 
         const normalizedEmail = email.trim().toLowerCase();
 
+        const failedAttempts = await this._getLoginAttempts(normalizedEmail);
+        if (failedAttempts >= MAX_LOGIN_ATTEMPTS) {
+            throw new ForbiddenException(
+                'Bạn đã nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau 15 phút.'
+            );
+        }
+
         // 1. Find user by email including Role and Profile
         const user = await prisma.user.findUnique({
             where: { email: normalizedEmail },
@@ -252,14 +293,23 @@ class AuthService {
         });
 
         if (!user) {
+            await this._recordFailedLogin(normalizedEmail);
             throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
         }
 
         // 2. Verify password
         const isPasswordValid = await bcrypt.compare(password, user.password);
         if (!isPasswordValid) {
+            const count = await this._recordFailedLogin(normalizedEmail);
+            if (count >= MAX_LOGIN_ATTEMPTS) {
+                throw new ForbiddenException(
+                    'Bạn đã nhập sai mật khẩu quá 5 lần. Vui lòng thử lại sau 15 phút.'
+                );
+            }
             throw new UnauthorizedException('Email hoặc mật khẩu không chính xác');
         }
+
+        await this._clearFailedLogin(normalizedEmail);
 
         // 3. Check account status & verification
         if (user.status === 'BANNED') {

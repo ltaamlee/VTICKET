@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { login } from "../services/authService";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
 import { Alert } from "../../../components/common/Arlet";
 import GoogleLoginButton from "./GoogleLogin";
+import { getPostLoginRedirect } from "../utils/authRedirect";
 import { Eye, EyeOff, AlertCircle } from "lucide-react";
-import { Alert } from "../../../components/common/Arlet";
 
 function LoginForm() {
 	const [email, setEmail] = useState("");
@@ -15,6 +15,7 @@ function LoginForm() {
 	const [loading, setLoading] = useState(false);
 
 	const navigate = useNavigate();
+	const location = useLocation();
 	const { login: saveLogin } = useAuth();
 
 	const handleSubmit = async (e) => {
@@ -40,20 +41,8 @@ function LoginForm() {
 
 			saveLogin({ token, user });
 
-			const from = location.state?.from;
-			const isSafeFrom =
-				from?.startsWith("/") &&
-				!from.startsWith("//") &&
-				(!from.startsWith("/admin") || user.role === "ADMIN") &&
-				(!from.startsWith("/organizer") || from === "/organizer/register" || user.role === "ORGANIZER");
-
-			if (isSafeFrom) {
-				navigate(from, { replace: true });
-			} else if (user.role === "ADMIN") {
-				navigate("/admin/dashboard", { replace: true });
-			} else {
-				navigate("/", { replace: true });
-			}
+			const targetPath = getPostLoginRedirect(user, location.state?.from);
+			navigate(targetPath, { replace: true });
 		} catch (error) {
 			setError(error.message || "Đăng nhập thất bại.");
 		} finally {
@@ -128,7 +117,12 @@ function LoginForm() {
 
 			{/* Error */}
 			{error && (
-				<Alert variant="error" icon={AlertCircle} duration={0}>
+				<Alert
+					variant="error"
+					icon={AlertCircle}
+					onClose={() => setError("")}
+					className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+				>
 					{error}
 				</Alert>
 			)}

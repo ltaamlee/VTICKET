@@ -85,16 +85,20 @@ export async function apiRequest(endpoint, options = {}) {
     const cleanEndpoint = endpoint.split("?")[0];
     if (
         response.status === 401 &&
-        !_retried &&
         !AUTH_NO_REFRESH_ENDPOINTS.has(cleanEndpoint)
     ) {
-        try {
-            await refreshAccessToken();
-            return apiRequest(endpoint, { ...fetchOptions, _retried: true });
-        } catch {
-            handleSessionExpired();
-            throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+        if (!_retried) {
+            try {
+                await refreshAccessToken();
+                return apiRequest(endpoint, { ...fetchOptions, _retried: true });
+            } catch {
+                handleSessionExpired();
+                throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+            }
         }
+
+        handleSessionExpired();
+        throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
     }
 
     const data = await response.json();

@@ -1,15 +1,5 @@
-<<<<<<< HEAD
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import LoginPage from "../modules/auth/pages/LoginPage";
-import RegisterPage from "../modules/auth/pages/RegisterPage";
-import ForgotPasswordPage from "../modules/auth/pages/ForgotPasswordPage";
-import VerifyOtpPage from "../modules/auth/pages/VerifyOtpPage";
-import PrivacyPolicyPage from "../modules/auth/pages/PrivacyPolicyPage";
-import HomePage from "../modules/home/pages/HomePage";
-=======
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
->>>>>>> 05e8d24b2f3cf48e5dcca24f26d1089bfa6ea0f4
 
 import ProtectedRoute from "../routes/ProtectedRoute";
 import HomePage from "../modules/home/pages/HomePage";
@@ -24,6 +14,7 @@ const LoginPage = load(() => import("../modules/auth/pages/LoginPage"));
 const RegisterPage = load(() => import("../modules/auth/pages/RegisterPage"));
 const ForgotPasswordPage = load(() => import("../modules/auth/pages/ForgotPasswordPage"));
 const VerifyOtpPage = load(() => import("../modules/auth/pages/VerifyOtpPage"));
+const PrivacyPolicyPage = load(() => import("../modules/auth/pages/PrivacyPolicyPage"));
 
 const Page403 = load(() => import("../modules/errors/403"));
 const Page404 = load(() => import("../modules/errors/404"));

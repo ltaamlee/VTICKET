@@ -12,12 +12,10 @@ import Image from "@tiptap/extension-image";
 import DOMPurify from "dompurify";
 
 import { useAlert } from "../../../contexts/AlertContext";
+import { apiRequest } from "../../../services/api";
 import TextEditorToolbar from "./TextEditorToolbar";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
-
-// API URL: ví dụ http://localhost:5000/api/v1
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api/v1";
 
 function TextEditor({
     name = "description",
@@ -172,23 +170,10 @@ function TextEditor({
             const formData = new FormData();
             formData.append("file", file);
 
-            const token = localStorage.getItem("token");
-
-            const response = await fetch(`${API_URL}/upload/image`, {
+            const result = await apiRequest("/upload/image", {
                 method: "POST",
-                headers: token
-                    ? { Authorization: `Bearer ${token}` }
-                    : {},
                 body: formData,
             });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    result.message || "Không thể tải ảnh lên."
-                );
-            }
 
             const imageUrl =
                 result.data?.url ||

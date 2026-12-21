@@ -75,14 +75,15 @@ const createOrderLimiter = rateLimit({
 });
 
 const authStore = createRedisStore('rl:auth:');
+const registerStore = createRedisStore('rl:register:');
 const otpStore = createRedisStore('rl:otp:');
 
 /**
- * Rate Limiter cho các endpoint xác thực (chống brute-force đăng nhập / đăng ký)
+ * Rate Limiter cho các endpoint xác thực (chống spam IP ở tầng mạng)
  */
 const authLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 10,
+    max: 30,
     standardHeaders: true,
     legacyHeaders: false,
     keyGenerator: createKeyGenerator,
@@ -91,6 +92,24 @@ const authLimiter = rateLimit({
         success: false,
         statusCode: 429,
         message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+        data: null,
+    },
+});
+
+/**
+ * Rate Limiter riêng cho đăng ký tài khoản (tách khỏi bộ đếm đăng nhập)
+ */
+const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: createKeyGenerator,
+    ...(registerStore ? { store: registerStore } : {}),
+    message: {
+        success: false,
+        statusCode: 429,
+        message: 'Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 15 phút.',
         data: null,
     },
 });
@@ -118,5 +137,6 @@ module.exports = {
     bookingSessionLimiter,
     createOrderLimiter,
     authLimiter,
+    registerLimiter,
     otpLimiter,
 };

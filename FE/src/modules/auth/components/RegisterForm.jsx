@@ -30,7 +30,7 @@ function RegisterForm() {
 		e.preventDefault();
 
 		if (!agreedToPolicy) {
-			setError("Vui lòng đồng ý với Chính sách bảo mật và Điều khoản sử dụng.");
+			setError("Vui lòng đồng ý với điều khoản sử dụng trước khi tiếp tục.");
 			return;
 		}
 
@@ -178,7 +178,6 @@ function RegisterForm() {
 					checked={agreedToPolicy}
 					onChange={(e) => setAgreedToPolicy(e.target.checked)}
 					className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
-					required
 				/>
 				<label htmlFor="agreedToPolicy" className="text-sm text-gray-600 leading-snug">
 					Tôi đã đọc và đồng ý với{" "}
@@ -196,7 +195,12 @@ function RegisterForm() {
 
 			{/* Error */}
 			{error && (
-				<Alert variant="error" icon={AlertCircle} duration={0}>
+				<Alert
+					variant="error"
+					icon={AlertCircle}
+					onClose={() => setError("")}
+					className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+				>
 					{error}
 				</Alert>
 			)}
