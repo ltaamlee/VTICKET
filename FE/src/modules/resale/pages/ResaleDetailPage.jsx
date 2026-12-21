@@ -11,6 +11,8 @@ import {
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import ConfirmModal from "../../../components/common/ConfirmModal";
+import { Alert } from "../../../components/common/Arlet";
+import { Badge } from "../../../components/common/badge/Badge";
 import {
     getResaleListing,
     purchaseResaleListing,
@@ -162,11 +164,11 @@ export default function ResaleDetailPage() {
                     <div className="space-y-6">
                         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
                             {event.thumbnailUrl ? (
-                                <div className="relative h-56 w-full overflow-hidden bg-gray-900 sm:h-64">
+                                <div className="relative h-56 w-full overflow-hidden bg-gray-100 sm:h-64">
                                     <img
                                         src={event.thumbnailUrl}
                                         alt={event.name || "Sự kiện"}
-                                        className="h-full w-full object-cover opacity-90"
+                                        className="h-full w-full object-cover"
                                     />
                                 </div>
                             ) : (
@@ -180,11 +182,9 @@ export default function ResaleDetailPage() {
                                     <h1 className="text-xl font-semibold leading-snug text-gray-900 sm:text-2xl">
                                         {event.name || "Sự kiện"}
                                     </h1>
-                                    <span
-                                        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${status.className}`}
-                                    >
+                                    <Badge tone={status.tone} variant="outline">
                                         {status.label}
-                                    </span>
+                                    </Badge>
                                 </div>
 
                                 <div className="grid gap-3 sm:grid-cols-2">
@@ -259,6 +259,14 @@ export default function ResaleDetailPage() {
                                     </div>
                                 )}
                                 <div className="flex justify-between py-1.5">
+                                    <span className="text-gray-400">Người đăng bán</span>
+                                    <span className="font-semibold text-gray-700">
+                                        {listing.seller?.profile?.fullName ||
+                                            listing.seller?.username ||
+                                            "Người dùng VTicket"}
+                                    </span>
+                                </div>
+                                <div className="flex justify-between py-1.5">
                                     <span className="text-gray-400">Thời điểm đăng bán</span>
                                     <span className="font-semibold text-gray-700">
                                         {listing.createdAt
@@ -318,12 +326,9 @@ export default function ResaleDetailPage() {
                             </div>
 
                             {purchaseError && (
-                                <p
-                                    role="alert"
-                                    className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
-                                >
+                                <Alert variant="error" className="px-3 py-2 text-xs">
                                     {purchaseError}
-                                </p>
+                                </Alert>
                             )}
 
                             {isOwnListing ? (
@@ -350,10 +355,10 @@ export default function ResaleDetailPage() {
                             </p>
 
                             <Link
-                                to="/my-resales"
+                                to="/resales"
                                 className="block w-full rounded-lg border border-gray-200 px-5 py-2.5 text-center text-xs font-medium text-gray-700 transition hover:border-blue-300 hover:text-blue-600"
                             >
-                                Quản lý tin bán của tôi
+                                Đến sàn vé bán lại
                             </Link>
                         </div>
                     </aside>

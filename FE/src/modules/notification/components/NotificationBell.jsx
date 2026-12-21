@@ -33,8 +33,14 @@ function NotificationBell() {
     } = useNotifications();
 
     const [open, setOpen] = useState(false);
+    // Mốc thời gian chốt mỗi lần dropdown mở để hiển thị "x phút trước" ổn định.
+    const [now, setNow] = useState(() => Date.now());
     const dropdownRef = useRef(null);
     const navigate = useNavigate();
+
+    useEffect(() => {
+        if (open) setNow(Date.now());
+    }, [open]);
 
     // Đóng dropdown khi click ra ngoài
     useEffect(() => {
@@ -67,7 +73,7 @@ function NotificationBell() {
         if (!value) return "";
 
         const date = new Date(value);
-        const diff = Date.now() - date.getTime();
+        const diff = now - date.getTime();
         const minutes = Math.floor(diff / 60000);
         const hours = Math.floor(diff / 3600000);
         const days = Math.floor(diff / 86400000);

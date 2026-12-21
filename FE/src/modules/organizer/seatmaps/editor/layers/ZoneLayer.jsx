@@ -241,6 +241,7 @@ function ZoneLayer({
                 {/* Tên + số chỗ */}
                 <TextShape
                     name={zone.name || ""}
+                    code={zone.code || ""}
                     capacity={capacity}
                     capacityLabel={
                         capacity === null

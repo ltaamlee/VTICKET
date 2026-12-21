@@ -1,171 +1,101 @@
-import { useState, useEffect } from "react";
-import { getUsers } from "../services/userService";
+import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Users, ClipboardCheck } from "lucide-react";
 
+import Tabs from "../../../components/common/Tabs";
+import { usePendingCounts } from "../../../contexts/PendingCountsContext";
+import UserAccountsPanel from "../users/components/UserAccountsPanel";
 import UserStats from "../users/components/UserStats";
-import UserToolbar from "../users/components/UserToolbar";
-import UserTable from "../users/components/UserTable";
-import Pagination from "../../../components/common/Pagination";
+import OrganizerRequestStats from "../organizerRequests/components/OrganizerRequestStats";
+import OrganizerRequestsPanel from "./OrganizerRequestsPanel";
 
-import { Alert } from "../../../components/common/Arlet";
-import { CheckCircle, XCircle } from "lucide-react";
+const TAB_ACCOUNTS = "accounts";
+const TAB_REQUESTS = "requests";
+const TAB_IDS = [TAB_ACCOUNTS, TAB_REQUESTS];
 
 function UserPage() {
-    const [keyword, setKeyword] = useState("");
-    const [role, setRole] = useState("");
-    const [users, setUsers] = useState([]);
+    const [searchParams, setSearchParams] = useSearchParams();
+    const tabParam = searchParams.get("tab");
+    const activeTab = TAB_IDS.includes(tabParam) ? tabParam : TAB_ACCOUNTS;
 
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [refreshKey, setRefreshKey] = useState(0);
-
-    const [alert, setAlert] = useState(null);
-
-    const handleRefresh = () => setRefreshKey((prev) => prev + 1);
-
-    const handleKeywordChange = (value) => {
-        setKeyword(value);
-        setPage(1);
+    const handleTabChange = (id) => {
+        const next = new URLSearchParams(searchParams);
+        if (id === TAB_ACCOUNTS) next.delete("tab");
+        else next.set("tab", id);
+        setSearchParams(next, { replace: true });
     };
 
-    const handleRoleChange = (value) => {
-        setRole(value);
-        setPage(1);
-    };
+    const { counts, refreshPendingCounts } = usePendingCounts();
+    const [pendingToSync, setPendingToSync] = useState(null);
 
-    const handleReset = () => {
-        setKeyword("");
-        setRole("");
-        setPage(1);
-    };
+    // Thẻ thống kê đơn Ban Tổ Chức được render phía trên tab, dữ liệu do panel bên dưới báo lên.
+    const [requestStats, setRequestStats] = useState({
+        total: 0,
+        pending: 0,
+        approved: 0,
+        rejected: 0,
+        cancelled: 0,
+    });
+    const [requestStatsLoading, setRequestStatsLoading] = useState(true);
 
-    const handlePageChange = (newPage) => {
-        if (
-            newPage >= 1 &&
-            newPage <= totalPages &&
-            newPage !== page
-        ) {
-            setPage(newPage);
-        }
-    };
+    const handleRequestStatsChange = useCallback(({ stats, loading }) => {
+        if (stats) setRequestStats(stats);
+        if (typeof loading === "boolean") setRequestStatsLoading(loading);
+    }, []);
 
-    const handleAlert = (type, message) => {
-        setAlert({
-            variant: type === "success" ? "success" : "error",
-            title: type === "success" ? "Thành công" : "Thất bại",
-            message,
-            icon: type === "success" ? CheckCircle : XCircle,
-        });
-    };
+    // Cập nhật badge ngay khi số đơn chờ thay đổi trong tab xét duyệt.
+    // Callback giữ identity ổn định để panel không tải lại stats vòng lặp.
+    const handlePendingChange = useCallback(
+        (pending) => {
+            setPendingToSync(pending);
+        },
+        []
+    );
 
     useEffect(() => {
-        let cancelled = false;
+        if (pendingToSync == null || pendingToSync === counts.organizerRequests) return;
+        refreshPendingCounts();
+        setPendingToSync(null);
+    }, [pendingToSync, counts.organizerRequests, refreshPendingCounts]);
 
-        async function fetchUsers() {
-            setLoading(true);
-            setError("");
-
-            try {
-                const result = await getUsers({
-                    page,
-                    keyword,
-                    role,
-                });
-
-                console.log("Bộ lọc:", { page, keyword, role });
-                console.log("Kết quả API:", result);
-
-                if (cancelled) return;
-
-                setUsers(result.data?.users || []);
-                setTotalPages(result.data?.pagination?.totalPages || 1);
-            } catch (err) {
-                if (cancelled) return;
-
-                console.error("Lỗi tải danh sách người dùng:", err);
-
-                setError(
-                    err.message || "Không thể tải danh sách tài khoản"
-                );
-
-                setUsers([]);
-                setTotalPages(1);
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        fetchUsers();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [page, keyword, role, refreshKey]);
+    const tabs = [
+        { id: TAB_ACCOUNTS, label: "Tài khoản", icon: Users },
+        {
+            id: TAB_REQUESTS,
+            label: "Xét duyệt Ban Tổ Chức",
+            icon: ClipboardCheck,
+            badge: counts.organizerRequests,
+        },
+    ];
 
     return (
-        <div className="space-y-6">
-
-            {alert && (
-                <div className="fixed right-5 top-5 z-9999 w-full max-w-sm">
-                    <Alert
-                        variant={alert.variant}
-                        title={alert.title}
-                        icon={alert.icon}
-                        duration={alert.variant === "success" ? 3000 : 5000}
-                        onClose={() => setAlert(null)}
-                        className="shadow-lg"
-                    >
-                        {alert.message}
-                    </Alert>
-                </div>
-            )}
-
+        <div className="space-y-5">
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">
                     Quản lý người dùng
                 </h1>
+                <p className="mt-1 text-sm text-gray-500">
+                    Quản lý tài khoản và xét duyệt hồ sơ đăng ký Ban Tổ Chức.
+                </p>
             </div>
 
-            <UserStats />
+            {/* Thẻ thống kê nằm TRÊN tab, thay đổi theo tab đang chọn */}
+            {activeTab === TAB_ACCOUNTS ? (
+                <UserStats />
+            ) : (
+                <OrganizerRequestStats stats={requestStats} loading={requestStatsLoading} />
+            )}
 
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                <UserToolbar
-                    keyword={keyword}
-                    setKeyword={handleKeywordChange}
-                    role={role}
-                    setRole={handleRoleChange}
-                    onReset={handleReset}
+            <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
+
+            {activeTab === TAB_ACCOUNTS ? (
+                <UserAccountsPanel />
+            ) : (
+                <OrganizerRequestsPanel
+                    onPendingChange={handlePendingChange}
+                    onStatsChange={handleRequestStatsChange}
                 />
-
-                {error && (
-                    <p className="px-5 py-4 text-sm text-red-600">
-                        {error}
-                    </p>
-                )}
-
-
-                <UserTable
-                    users={users}
-                    loading={loading}
-                    currentPage={page}
-                    pageSize={10}
-                    onRefresh={handleRefresh}
-                    onAlert={handleAlert}
-                />
-
-                {!loading && !error && (
-                    <Pagination
-                        page={page}
-                        totalPages={totalPages}
-                        onPageChange={handlePageChange}
-                        onAlert={handleAlert}
-                    />
-                )}
-            </div>
+            )}
         </div>
     );
 }

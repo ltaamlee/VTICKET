@@ -25,7 +25,7 @@ export default function SeatMapPreview({
 }) {
     const canvasWidth = Number(seatMap?.canvasWidth) || 900;
     const canvasHeight = Number(seatMap?.canvasHeight) || 600;
-    const zones = seatMap?.zones || [];
+    const zones = useMemo(() => seatMap?.zones || [], [seatMap?.zones]);
 
     const levels = useMemo(() => {
         const map = new Map();
@@ -351,22 +351,18 @@ export default function SeatMapPreview({
                                             {seat && <title>{label}</title>}
                                         </circle>;
                                     }
-                                    return <rect
-                                        key={cell.key}
-                                        x={posX + cell.x}
-                                        y={posY + cell.y}
-                                        width={cell.width}
-                                        height={cell.height}
-                                        rx={Math.min(
-                                            3,
-                                            cell.width / 4,
-                                            cell.height / 4
-                                        )}
-                                        fill={cell.blocked ? "#0f172a" : "#ffffff"}
-                                        fillOpacity={cell.blocked ? 0.45 : 0.35}
-                                        stroke="rgba(255,255,255,0.75)"
-                                        strokeWidth={1}
-                                    />;
+                                    return (
+                                        <circle
+                                            key={cell.key}
+                                            cx={posX + cell.x + cell.width / 2}
+                                            cy={posY + cell.y + cell.height / 2}
+                                            r={Math.max(1, Math.min(cell.width, cell.height) * 0.42)}
+                                            fill={cell.blocked ? "#0f172a" : "#ffffff"}
+                                            fillOpacity={cell.blocked ? 0.65 : 0.95}
+                                            stroke="rgba(255,255,255,0.8)"
+                                            strokeWidth={1}
+                                        />
+                                    );
                                 })}
 
                                 {(!bookingInteraction || bookingInteraction.mode !== "MANUAL" || isStage || zone.type !== "SEATED") && <text

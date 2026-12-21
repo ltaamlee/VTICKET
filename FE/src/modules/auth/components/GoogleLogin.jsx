@@ -3,6 +3,7 @@ import { GoogleLogin } from "@react-oauth/google";
 import { useLocation, useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 import { googleLogin } from "../services/authService";
 import { Alert } from "../../../components/common/Arlet";
 
@@ -48,7 +49,7 @@ function GoogleLoginButton() {
                 );
             }
         },
-        [saveLogin, navigate, location.state]
+        [saveLogin, navigate, location.state, showAlert]
     );
 
     const handleError = useCallback(() => {

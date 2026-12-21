@@ -3,6 +3,7 @@ import { Group, Rect, Text } from "react-konva";
 
 function TextShape({
     name = "",
+    code = "",
     capacity = null,
     capacityLabel = "",
     x = 0,
@@ -10,9 +11,12 @@ function TextShape({
     width = 120,
     height = 60,
     nameFontSize = 11,
+    codeFontSize = 8,
     capacityFontSize = 9,
     listening = false,
 }) {
+    const normalizedCode = String(code || "").trim();
+    const showCode = normalizedCode.length > 0;
     const showCapacity = capacity !== null;
 
     return (
@@ -36,6 +40,24 @@ function TextShape({
                 shadowOpacity={0.5}
                 shadowOffsetY={1}
             />
+
+            {!showCapacity && showCode ? (
+                <Text
+                    x={0}
+                    y={height / 2 + 8}
+                    width={width}
+                    height={codeFontSize + 6}
+                    text={normalizedCode}
+                    align="center"
+                    verticalAlign="middle"
+                    fontSize={codeFontSize}
+                    fontStyle="bold"
+                    fill="rgba(255,255,255,0.8)"
+                    wrap="none"
+                    ellipsis
+                    listening={false}
+                />
+            ) : null}
 
             {showCapacity && (
                 <>

@@ -5,6 +5,7 @@ import "./index.css";
 import { AuthProvider } from "./contexts/AuthContext.jsx";
 import { SystemSettingsProvider } from "./contexts/SystemSettingsContext.jsx";
 import { NotificationProvider } from "./contexts/NotificationContext.jsx";
+import { AlertProvider } from "./contexts/AlertContext.jsx";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 
 createRoot(document.getElementById("root")).render(
@@ -13,7 +14,9 @@ createRoot(document.getElementById("root")).render(
       <SystemSettingsProvider>
         <AuthProvider>
           <NotificationProvider>
-            <App />
+            <AlertProvider>
+              <App />
+            </AlertProvider>
           </NotificationProvider>
         </AuthProvider>
       </SystemSettingsProvider>

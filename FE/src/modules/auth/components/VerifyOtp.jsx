@@ -1,4 +1,4 @@
-import { Link , useLocation, useNavigate} from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 import { verifyOtp, resendOtp } from "../services/authService";
@@ -9,7 +9,7 @@ function VerifyOtp() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const [email, setEmail] = useState(location.state?.email || '');
+  const [email] = useState(location.state?.email || '');
   const [otp, setOtp] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -29,7 +29,7 @@ function VerifyOtp() {
     setSuccess("");
     setLoading(true);
 
-    if (!email){
+    if (!email) {
       setError("Email không tồn tại trong hệ thống. Vui lòng thử lại.");
       setLoading(false);
       return;
@@ -41,12 +41,12 @@ function VerifyOtp() {
       return;
     }
 
-    try{
+    try {
       await verifyOtp(email, otp);
       setSuccess("Xác thực OTP thành công! Bạn có thể đăng nhập ngay bây giờ.");
 
       setTimeout(() => {
-        navigate("/login", {replace: true});
+        navigate("/login", { replace: true });
       }, 2000);
     } catch (error) {
       setError(error.message || "Xác thực OTP thất bại. Vui lòng thử lại!");
@@ -54,93 +54,93 @@ function VerifyOtp() {
       setLoading(false);
     }
   }
-    const handleResendOtp = async () => {
-      setError("");
-      setSuccess("");
-      setResendLoading(true);
+  const handleResendOtp = async () => {
+    setError("");
+    setSuccess("");
+    setResendLoading(true);
 
-      if (!email){
-        setError("Email không tồn tại trong hệ thống. Vui lòng thử lại.");
-        setResendLoading(false);
-        return;
-      }
+    if (!email) {
+      setError("Email không tồn tại trong hệ thống. Vui lòng thử lại.");
+      setResendLoading(false);
+      return;
+    }
 
-      try{
-        await resendOtp(email);
-        setSuccess("Mã OTP đã được gửi lại. Vui lòng kiểm tra email của bạn.");
-      } catch (error) {
-        setError(error.message || "Gửi lại OTP thất bại. Vui lòng thử lại!");
-      } finally {
-        setResendLoading(false);
-      }
-       
+    try {
+      await resendOtp(email);
+      setSuccess("Mã OTP đã được gửi lại. Vui lòng kiểm tra email của bạn.");
+    } catch (error) {
+      setError(error.message || "Gửi lại OTP thất bại. Vui lòng thử lại!");
+    } finally {
+      setResendLoading(false);
+    }
+
   };
 
   return (
     <form onSubmit={handleVerifyOtp} className="space-y-5">
-        {success && (
-          <Alert
-            variant="success"
-            icon={CheckCircle2}
-            onClose={() => setSuccess("")}
-            className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-          >
-            {success}
-          </Alert>
-        )}
+      {success && (
+        <Alert
+          variant="success"
+          icon={CheckCircle2}
+          onClose={() => setSuccess("")}
+          className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+        >
+          {success}
+        </Alert>
+      )}
 
-        <div className="mt-4">
-          <label className="mb-2 block text-sm font-medium text-gray-700">
-            Mã OTP
-          </label>
+      <div className="mt-4">
+        <label className="mb-2 block text-sm font-medium text-gray-700">
+          Mã OTP
+        </label>
 
-          <OtpInput
-            value={otp}
-            onChange={(val) => {
-              setOtp(val);
-              setError("");
-            }}
-            disabled={loading}
-            autoFocus
-          />
-        </div>
+        <OtpInput
+          value={otp}
+          onChange={(val) => {
+            setOtp(val);
+            setError("");
+          }}
+          disabled={loading}
+          autoFocus
+        />
+      </div>
 
-        {/* Error */}
-        {error && (
-          <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
-            {error}
-          </Alert>
-        )}
+      {/* Error */}
+      {error && (
+        <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
+          {error}
+        </Alert>
+      )}
 
+      <button
+        type="submit"
+        disabled={loading}
+        className="mt-5 w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+      >
+        {loading ? "Đang xác thực..." : "Xác thực OTP"}
+      </button>
+
+      <p className="mt-5 text-center text-sm text-gray-500">
+        Chưa nhận được mã?{" "}
         <button
           type="submit"
-          disabled={loading}
-          className="mt-5 w-full rounded-lg bg-blue-600 py-3 font-semibold text-white transition hover:bg-blue-700"
+          onClick={handleResendOtp}
+          disabled={resendLoading}
+          className="font-semibold text-blue-600 hover:text-blue-700"
         >
-          {loading ? "Đang xác thực..." : "Xác thực OTP"}
+          Gửi lại
         </button>
+      </p>
 
-        <p className="mt-5 text-center text-sm text-gray-500">
-          Chưa nhận được mã?{" "}
-          <button
-            type="submit"
-            onClick={handleResendOtp}
-            disabled={resendLoading}
-            className="font-semibold text-blue-600 hover:text-blue-700"
-          >
-            Gửi lại
-          </button>
-        </p>
-
-        <div className="mt-4 text-center">
-          <Link
-            to="/login"
-            className="text-sm font-medium text-green-600 hover:text-green-700"
-          >
-            Quay lại đăng nhập
-          </Link>
-        </div>
-      </form>
+      <div className="mt-4 text-center">
+        <Link
+          to="/login"
+          className="text-sm font-medium text-green-600 hover:text-green-700"
+        >
+          Quay lại đăng nhập
+        </Link>
+      </div>
+    </form>
   );
 }
 

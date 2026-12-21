@@ -53,6 +53,9 @@ router.get("/", controller.list);
 router.get("/:id", controller.get);
 router.post("/:id/cancel", customerOnly, controller.cancel);
 router.post("/:id/checkout", customerOnly, controller.checkout);
+router.post("/:id/payos/checkout", customerOnly, controller.payosCheckout);
+router.post("/:id/payos/sync", customerOnly, controller.payosSync);
+router.post("/:id/pay-with-wallet", customerOnly, controller.payWithWallet);
 router.use(orderError);
 
 module.exports = router;

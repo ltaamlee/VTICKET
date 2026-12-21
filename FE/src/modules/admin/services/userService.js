@@ -25,6 +25,14 @@ export function getUserById(id){
     });
 }
 
+// Tra đúng tài khoản theo email đã đăng ký (trang hỗ trợ)
+export function findUserByEmail(email){
+    const params = new URLSearchParams({ email: String(email || "") });
+    return apiRequest(`/admin/users/lookup?${params.toString()}`, {
+        method: "GET",
+    });
+}
+
 export function updateUser(id, data){
     return apiRequest(`/admin/users/${id}`, {
         method: "PUT",

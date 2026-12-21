@@ -15,7 +15,6 @@ import {
     Diff,
     FlipHorizontal2,
     FlipVertical2,
-    Grid3x3,
     Group,
     Scissors,
     SendToBack,
@@ -146,7 +145,6 @@ export default function CanvasArrangeToolbar({
     selectedCount = 0,
     hasGroup = false,
     canSplit = false,
-    canFitSeats = false,
 
     onGroup,
     onUngroup,
@@ -156,11 +154,8 @@ export default function CanvasArrangeToolbar({
     onDistribute,
     onReorder,
     onFlip,
-    onFitSeats,
     onAlert,
 }) {
-    const hasMulti = selectedCount >= 2;
-
     // --------------------------------------------------------
     // HELPERS
     // --------------------------------------------------------
@@ -283,16 +278,6 @@ export default function CanvasArrangeToolbar({
                 <ToolGroup
                     items={DISTRIBUTE_TOOLS}
                     onAction={handleDistribute}
-                />
-            </ToolSection>
-
-            {/* FIT SEATS */}
-            <ToolSection title="Lưới ghế">
-                <ToolButton
-                    icon={Grid3x3}
-                    title="Căn chỉnh lưới ghế: ô vuông và bằng nhau"
-                    disabled={!canFitSeats}
-                    onClick={onFitSeats}
                 />
             </ToolSection>
 

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { MessageCircle, X, Send, RotateCcw, Headset } from "lucide-react";
+import { useAuth } from "../../../contexts/AuthContext";
 import { useChatbot } from "../hooks/useChatbot";
 import ChatEventCard from "./ChatEventCard";
 import SupportTicketForm from "./SupportTicketForm";
@@ -27,10 +28,23 @@ function renderFormattedText(text) {
 }
 
 export default function ChatbotWidget() {
-  const pathname = typeof window !== "undefined" ? window.location.pathname : "";
-  const isHiddenRoute =
-    pathname.startsWith("/admin") || pathname.startsWith("/organizer");
+  const { user } = useAuth();
+  const role = user?.role;
 
+  // Chỉ hiển thị cho Guest (chưa đăng nhập) và USER
+  if (role && role !== "USER") {
+    return null;
+  }
+
+  const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+  if (pathname.startsWith("/admin") || pathname.startsWith("/organizer")) {
+    return null;
+  }
+
+  return <ChatbotWidgetContent />;
+}
+
+function ChatbotWidgetContent() {
   const {
     isOpen,
     setIsOpen,
@@ -53,8 +67,6 @@ export default function ChatbotWidget() {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isLoading, showSupportForm, isOpen]);
-
-  if (isHiddenRoute) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();

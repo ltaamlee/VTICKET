@@ -1,10 +1,11 @@
 import { apiRequest } from "../../../services/api";
 
-export function getCategories ({page = 1, keyword = ""} = {}){ 
+export function getCategories ({page = 1, keyword = "", pageSize} = {}){ 
     const params = new URLSearchParams({
 		page: String(page),
 		keyword,
 	});
+	if (pageSize) params.set("pageSize", String(pageSize));
 
 	return apiRequest(`/admin/categories?${params.toString()}`, {
 		method: "GET",

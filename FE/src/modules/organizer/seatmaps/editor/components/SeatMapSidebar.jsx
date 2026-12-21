@@ -6,6 +6,7 @@ import {
 } from "../../../../../utils/canvas/shapeGeometry";
 import ZoneShapeIcon from "../components/ZoneShapeIcon";
 import PolygonPresetPicker from "./PolygonPresetPicker";
+import { generateSlug } from "../../../../../utils/generateSlug";
 import {
     DEFAULT_SHAPE,
     GRID_SIZE,
@@ -82,15 +83,17 @@ function SeatMapSidebar({
         const width = Math.max(typeSize.width, shapeSize.width);
         const height = Math.max(typeSize.height, shapeSize.height);
 
+        const zoneName =
+            type === "STAGE"
+                ? seq === 1
+                    ? "Sân khấu"
+                    : `Sân khấu ${seq}`
+                : `Khu vực ${seq}`;
+
         onAddZone({
             id: `new-${seq}`,
-            name:
-                type === "STAGE"
-                    ? seq === 1
-                        ? "Sân khấu"
-                        : `Sân khấu ${seq}`
-                    : `Khu vực ${seq}`,
-            code: "",
+            name: zoneName,
+            code: generateSlug(zoneName),
             color:
                 type === "STAGE"
                     ? "#334155"
