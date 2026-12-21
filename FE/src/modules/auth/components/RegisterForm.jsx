@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { register } from "../services/authService";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, AlertCircle } from "lucide-react";
 import { Alert } from "../../../components/common/Arlet";
 
 function RegisterForm() {
@@ -12,6 +13,9 @@ function RegisterForm() {
 		confirmPassword: "",
 	});
 
+	const [showPassword, setShowPassword] = useState(false);
+	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+	const [agreedToPolicy, setAgreedToPolicy] = useState(false);
 	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 
@@ -24,6 +28,11 @@ function RegisterForm() {
 
 	const handleSubmit = async (e) => {
 		e.preventDefault();
+
+		if (!agreedToPolicy) {
+			setError("Vui lòng đồng ý với điều khoản sử dụng trước khi tiếp tục.");
+			return;
+		}
 
 		setError("");
 		setLoading(true);
@@ -100,16 +109,30 @@ function RegisterForm() {
 					Password
 				</label>
 
-				<input
-					id="password"
-					type="password"
-					name="password"
-					value={formData.password}
-					onChange={handleChange}
-					placeholder="********"
-					className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-					required
-				/>
+				<div className="relative">
+					<input
+						id="password"
+						type={showPassword ? "text" : "password"}
+						name="password"
+						value={formData.password}
+						onChange={handleChange}
+						placeholder="********"
+						className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-11 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+						required
+					/>
+					<button
+						type="button"
+						onClick={() => setShowPassword((prev) => !prev)}
+						aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+						className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+					>
+						{showPassword ? (
+							<EyeOff className="h-5 w-5" />
+						) : (
+							<Eye className="h-5 w-5" />
+						)}
+					</button>
+				</div>
 			</div>
 
 			{/* Confirm Password */}
@@ -121,21 +144,63 @@ function RegisterForm() {
 					Confirm Password
 				</label>
 
+				<div className="relative">
+					<input
+						id="confirmPassword"
+						type={showConfirmPassword ? "text" : "password"}
+						name="confirmPassword"
+						value={formData.confirmPassword}
+						onChange={handleChange}
+						placeholder="********"
+						className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-11 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+						required
+					/>
+					<button
+						type="button"
+						onClick={() => setShowConfirmPassword((prev) => !prev)}
+						aria-label={showConfirmPassword ? "Ẩn mật khẩu xác nhận" : "Hiện mật khẩu xác nhận"}
+						className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 hover:text-gray-600"
+					>
+						{showConfirmPassword ? (
+							<EyeOff className="h-5 w-5" />
+						) : (
+							<Eye className="h-5 w-5" />
+						)}
+					</button>
+				</div>
+			</div>
+
+			{/* Privacy Policy Consent */}
+			<div className="flex items-start gap-2.5">
 				<input
-					id="confirmPassword"
-					type="password"
-					name="confirmPassword"
-					value={formData.confirmPassword}
-					onChange={handleChange}
-					placeholder="********"
-					className="w-full rounded-lg border border-gray-300 px-4 py-3 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-					required
+					id="agreedToPolicy"
+					type="checkbox"
+					checked={agreedToPolicy}
+					onChange={(e) => setAgreedToPolicy(e.target.checked)}
+					className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
 				/>
+				<label htmlFor="agreedToPolicy" className="text-sm text-gray-600 leading-snug">
+					Tôi đã đọc và đồng ý với{" "}
+					<Link
+						to="/privacy-policy"
+						target="_blank"
+						rel="noopener noreferrer"
+						className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
+					>
+						Chính sách bảo mật
+					</Link>{" "}
+					và Điều khoản sử dụng.
+				</label>
 			</div>
 
 			{/* Error */}
 			{error && (
-				<Alert variant="error">
+				<Alert
+					variant="error"
+					icon={AlertCircle}
+					onClose={() => setError("")}
+					className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
+				>
 					{error}
 				</Alert>
 			)}
