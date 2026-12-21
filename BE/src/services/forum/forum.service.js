@@ -15,6 +15,7 @@ const TAGGABLE_EVENT_STATUSES = ["APPROVED", "ENDED"];
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 20000;
 const MAX_COMMENT_LENGTH = 2000;
+const POST_EDIT_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const AUTHOR_SELECT = {
     id: true,
@@ -432,6 +433,13 @@ class ForumService {
         if (existingPost.status === "HIDDEN") {
             throw new BadRequestException(
                 "Bài viết đang bị ẩn bởi quản trị viên, không thể chỉnh sửa"
+            );
+        }
+
+        const createdAtMs = new Date(existingPost.createdAt).getTime();
+        if (Date.now() - createdAtMs > POST_EDIT_WINDOW_MS) {
+            throw new BadRequestException(
+                "Bài viết chỉ có thể chỉnh sửa trong vòng 3 giờ kể từ lúc đăng"
             );
         }
 

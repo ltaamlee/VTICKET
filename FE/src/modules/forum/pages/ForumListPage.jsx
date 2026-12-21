@@ -184,7 +184,7 @@ function ForumListPage() {
                                     )}
                                 </div>
 
-                                <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                                <div className="mt-4 flex items-center justify-between gap-3 pt-4">
                                     <button
                                         type="button"
                                         onClick={() => feedRef.current?.openCreate()}

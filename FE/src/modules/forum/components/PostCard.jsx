@@ -7,6 +7,7 @@ import {
     Trash2,
 } from "lucide-react";
 import AuthorBadge from "./AuthorBadge";
+import { canEditPost } from "../utils/forumHelpers";
 import PostActionBar from "./PostActionBar";
 
 function PostCard({
@@ -84,7 +85,7 @@ function PostCard({
 
                             {menuOpen && (
                                 <div className="absolute right-0 top-8 z-20 w-36 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-                                    {onEdit && (
+                                    {onEdit && canEditPost(post) && (
                                         <button
                                             type="button"
                                             onClick={() => {

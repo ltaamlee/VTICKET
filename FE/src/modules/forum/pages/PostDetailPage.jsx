@@ -17,6 +17,7 @@ import ForumSidebar from "../components/ForumSidebar";
 import ForumRightSearch from "../components/ForumRightSearch";
 import PostFormModal from "../components/PostFormModal";
 import PostActionBar from "../components/PostActionBar";
+import { canEditPost } from "../utils/forumHelpers";
 import { usePostDetail } from "../hooks/usePostDetail";
 
 function PostDetailPage() {
@@ -204,17 +205,19 @@ function PostDetailPage() {
 
                                             {menuOpen && (
                                                 <div className="absolute right-0 top-9 z-20 w-36 rounded-xl border border-slate-200 bg-white py-1 shadow-lg">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setMenuOpen(false);
-                                                            setIsEditModalOpen(true);
-                                                        }}
-                                                        className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
-                                                    >
-                                                        <Pencil className="h-3.5 w-3.5" />
-                                                        Chỉnh sửa
-                                                    </button>
+                                                    {canEditPost(post) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setMenuOpen(false);
+                                                                setIsEditModalOpen(true);
+                                                            }}
+                                                            className="flex w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+                                                        >
+                                                            <Pencil className="h-3.5 w-3.5" />
+                                                            Chỉnh sửa
+                                                        </button>
+                                                    )}
                                                     <button
                                                         type="button"
                                                         onClick={() => {
@@ -257,7 +260,7 @@ function PostDetailPage() {
                                 </div>
                             )}
 
-                            <div className="mt-8 border-t border-slate-100 pt-4 flex items-center justify-between">
+                            <div className="mt-3 flex items-center justify-between">
                                 <PostActionBar
                                     postId={post.id}
                                     reactions={post.reactions}
