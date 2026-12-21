@@ -1,6 +1,11 @@
 const authService = require('../../../services/user/auth.service');
 const asyncHandler = require('../../../utils/asyncHandler');
 const sendResponse = require('../../../utils/sendResponse');
+const {
+  setRefreshTokenCookie,
+  clearRefreshTokenCookie,
+  getCookieFromRequest,
+} = require('../../../utils/cookie');
 
 class AuthController {
   constructor(service = authService) {
@@ -36,8 +41,10 @@ class AuthController {
    */
   login = asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    const result = await this.authService.login(email, password);
-    return sendResponse(res, 200, 'Đăng nhập thành công', result);
+    const { authResponse, refreshToken, refreshTtlSeconds } =
+      await this.authService.login(email, password);
+    setRefreshTokenCookie(res, refreshToken, refreshTtlSeconds);
+    return sendResponse(res, 200, 'Đăng nhập thành công', authResponse);
   });
 
   /**
@@ -57,12 +64,22 @@ class AuthController {
   });
 
   /**
+   * Handle verify OTP for forgot password
+   */
+  verifyForgotPasswordOtp = asyncHandler(async (req, res) => {
+    const { email, otp } = req.body;
+    const result = await this.authService.verifyForgotPasswordOtp(email, otp);
+    return sendResponse(res, 200, 'Xác thực OTP thành công', result);
+  });
+
+  /**
    * Handle reset password request
    */
   resetPassword = asyncHandler(async (req, res) => {
-    const { email, otp, password, confirmPassword } = req.body;
+    const { resetToken, email, otp, password, confirmPassword } = req.body;
 
     const result = await this.authService.resetPassword({
+      resetToken,
       email,
       otp,
       password,
@@ -78,8 +95,31 @@ class AuthController {
   });
 
   googleLogin = asyncHandler(async (req, res) => {
-    const result = await this.authService.googleLogin(req.body.credential);
-    return sendResponse(res, 200, 'Đăng nhập bằng Google thành công', result);
+    const { authResponse, refreshToken, refreshTtlSeconds } =
+      await this.authService.googleLogin(req.body.credential);
+    setRefreshTokenCookie(res, refreshToken, refreshTtlSeconds);
+    return sendResponse(res, 200, 'Đăng nhập bằng Google thành công', authResponse);
+  });
+
+  /**
+   * Refresh access token using HttpOnly refreshToken cookie
+   */
+  refreshToken = asyncHandler(async (req, res) => {
+    const token = getCookieFromRequest(req);
+    const { authResponse, refreshToken, refreshTtlSeconds } =
+      await this.authService.refreshToken(token);
+    setRefreshTokenCookie(res, refreshToken, refreshTtlSeconds);
+    return sendResponse(res, 200, 'Làm mới phiên đăng nhập thành công', authResponse);
+  });
+
+  /**
+   * Logout and revoke refresh token cookie
+   */
+  logout = asyncHandler(async (req, res) => {
+    const token = getCookieFromRequest(req);
+    await this.authService.logout(token);
+    clearRefreshTokenCookie(res);
+    return sendResponse(res, 200, 'Đăng xuất thành công');
   });
 
   /**

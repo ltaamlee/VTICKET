@@ -74,4 +74,69 @@ const createOrderLimiter = rateLimit({
     },
 });
 
-module.exports = { apiLimiter, bookingSessionLimiter, createOrderLimiter };
+const authStore = createRedisStore('rl:auth:');
+const registerStore = createRedisStore('rl:register:');
+const otpStore = createRedisStore('rl:otp:');
+
+/**
+ * Rate Limiter cho các endpoint xác thực (chống spam IP ở tầng mạng)
+ */
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: createKeyGenerator,
+    ...(authStore ? { store: authStore } : {}),
+    message: {
+        success: false,
+        statusCode: 429,
+        message: 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+        data: null,
+    },
+});
+
+/**
+ * Rate Limiter riêng cho đăng ký tài khoản (tách khỏi bộ đếm đăng nhập)
+ */
+const registerLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: createKeyGenerator,
+    ...(registerStore ? { store: registerStore } : {}),
+    message: {
+        success: false,
+        statusCode: 429,
+        message: 'Bạn đã thử đăng ký quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+        data: null,
+    },
+});
+
+/**
+ * Rate Limiter cho các endpoint gửi email OTP / quên mật khẩu (chống spam mail)
+ */
+const otpLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: createKeyGenerator,
+    ...(otpStore ? { store: otpStore } : {}),
+    message: {
+        success: false,
+        statusCode: 429,
+        message: 'Bạn yêu cầu gửi mã xác thực quá nhiều lần. Vui lòng thử lại sau 15 phút.',
+        data: null,
+    },
+});
+
+module.exports = {
+    apiLimiter,
+    bookingSessionLimiter,
+    createOrderLimiter,
+    authLimiter,
+    registerLimiter,
+    otpLimiter,
+};

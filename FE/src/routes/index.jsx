@@ -14,6 +14,7 @@ const LoginPage = load(() => import("../modules/auth/pages/LoginPage"));
 const RegisterPage = load(() => import("../modules/auth/pages/RegisterPage"));
 const ForgotPasswordPage = load(() => import("../modules/auth/pages/ForgotPasswordPage"));
 const VerifyOtpPage = load(() => import("../modules/auth/pages/VerifyOtpPage"));
+const PrivacyPolicyPage = load(() => import("../modules/auth/pages/PrivacyPolicyPage"));
 
 const Page403 = load(() => import("../modules/errors/403"));
 const Page404 = load(() => import("../modules/errors/404"));
@@ -30,7 +31,7 @@ const CategoryPage = load(() => import("../modules/admin/pages/CategoryManagemen
 const AdminEventPage = load(() => import("../modules/admin/pages/EventManagementPage"));
 const ForumManagement = load(() => import("../modules/admin/pages/ForumManagement"));
 const SystemPage = load(() => import("../modules/admin/pages/SystemManagementPage"));
-const WithdrawManagementPage = load(() => import("../modules/admin/pages/WithdrawManagementPage")); 
+const WithdrawManagementPage = load(() => import("../modules/admin/pages/WithdrawManagementPage"));
 const SupportManagementPage = load(() => import("../modules/admin/pages/SupportManagementPage"));
 
 // Ví
@@ -71,7 +72,7 @@ function PageLoader() {
 function AppRoutes() {
   return (
     <BrowserRouter>
-      <Suspense fallback={<PageLoader />}>
+      <Suspense>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/events" element={<EventListPage />} />
@@ -83,6 +84,7 @@ function AppRoutes() {
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-otp" element={<VerifyOtpPage />} />
+          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
 
           <Route path="/403" element={<Page403 />} />
           <Route path="/404" element={<Page404 />} />
