@@ -1,5 +1,6 @@
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { matchesVietnameseKeyword } = require("../../shared/textSearch");
 const ForumMapper = require("../../mappers/forum.mapper");
 const {
     BadRequestException,
@@ -127,66 +128,57 @@ class AdminForumService {
             }
         }
 
-        if (typeof keyword === "string" && keyword.trim()) {
-            const kw = keyword.trim();
-            andConditions.push({
-                OR: [
-                    { title: { contains: kw, mode: "insensitive" } },
-                    { content: { contains: kw, mode: "insensitive" } },
-                    {
-                        author: {
-                            is: {
-                                email: { contains: kw, mode: "insensitive" },
-                            },
-                        },
-                    },
-                    {
-                        author: {
-                            is: {
-                                username: { contains: kw, mode: "insensitive" },
-                            },
-                        },
-                    },
-                    {
-                        author: {
-                            is: {
-                                profile: {
-                                    is: {
-                                        fullName: {
-                                            contains: kw,
-                                            mode: "insensitive",
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                ],
-            });
-        }
+        const kw = typeof keyword === "string" ? keyword.trim() : "";
 
         const where =
             andConditions.length > 0 ? { AND: andConditions } : {};
 
-        const [posts, totalPosts] = await Promise.all([
-            this.prisma.post.findMany({
+        const postInclude = {
+            author: { select: ADMIN_AUTHOR_SELECT },
+            event: { select: EVENT_TAG_SELECT },
+            reactions: {
+                select: { id: true, userId: true, type: true },
+            },
+            comments: {
+                select: { id: true, status: true },
+            },
+        };
+
+        let posts;
+        let totalPosts;
+
+        if (kw) {
+            const candidates = await this.prisma.post.findMany({
                 where,
-                skip,
-                take: pageSize,
                 orderBy: { createdAt: "desc" },
-                include: {
-                    author: { select: ADMIN_AUTHOR_SELECT },
-                    event: { select: EVENT_TAG_SELECT },
-                    reactions: {
-                        select: { id: true, userId: true, type: true },
-                    },
-                    comments: {
-                        select: { id: true, status: true },
-                    },
-                },
-            }),
-            this.prisma.post.count({ where }),
-        ]);
+                include: postInclude,
+            });
+            const filtered = candidates.filter((post) =>
+                matchesVietnameseKeyword(
+                    [
+                        post.title,
+                        post.content,
+                        post.author?.email,
+                        post.author?.username,
+                        post.author?.profile?.fullName,
+                    ],
+                    kw
+                )
+            );
+            totalPosts = filtered.length;
+            posts = filtered.slice(skip, skip + pageSize);
+        } else {
+            [posts, totalPosts] = await Promise.all([
+                this.prisma.post.findMany({
+                    where,
+                    skip,
+                    take: pageSize,
+                    orderBy: { createdAt: "desc" },
+                    include: postInclude,
+                }),
+                this.prisma.post.count({ where }),
+            ]);
+        }
 
         const totalPages = Math.ceil(totalPosts / pageSize);
 
@@ -324,81 +316,75 @@ class AdminForumService {
             andConditions.push({ postId: cleanPostId });
         }
 
-        if (typeof keyword === "string" && keyword.trim()) {
-            const kw = keyword.trim();
-            andConditions.push({
-                OR: [
-                    { content: { contains: kw, mode: "insensitive" } },
-                    {
-                        author: {
-                            is: {
-                                email: { contains: kw, mode: "insensitive" },
-                            },
-                        },
-                    },
-                    {
-                        author: {
-                            is: {
-                                profile: {
-                                    is: {
-                                        fullName: {
-                                            contains: kw,
-                                            mode: "insensitive",
-                                        },
-                                    },
-                                },
-                            },
-                        },
-                    },
-                    {
-                        post: {
-                            is: {
-                                title: { contains: kw, mode: "insensitive" },
-                            },
-                        },
-                    },
-                ],
-            });
-        }
+        const kw = typeof keyword === "string" ? keyword.trim() : "";
 
         const where =
             andConditions.length > 0 ? { AND: andConditions } : {};
 
-        const [comments, totalComments] = await Promise.all([
-            this.prisma.comment.findMany({
-                where,
-                skip,
-                take: pageSize,
-                orderBy: { createdAt: "desc" },
-                include: {
-                    author: { select: ADMIN_AUTHOR_SELECT },
-                    post: {
+        const commentInclude = {
+            author: { select: ADMIN_AUTHOR_SELECT },
+            post: {
+                select: {
+                    id: true,
+                    title: true,
+                    status: true,
+                },
+            },
+            parent: {
+                select: {
+                    id: true,
+                    content: true,
+                    mediaUrls: true,
+                    gifUrl: true,
+                    author: {
                         select: {
                             id: true,
-                            title: true,
-                            status: true,
+                            username: true,
+                            profile: { select: { fullName: true } },
                         },
-                    },
-                    parent: {
-                        select: {
-                            id: true,
-                            content: true,
-                            author: {
-                                select: {
-                                    id: true,
-                                    username: true,
-                                    profile: { select: { fullName: true } },
-                                },
-                            },
-                        },
-                    },
-                    _count: {
-                        select: { replies: true },
                     },
                 },
-            }),
-            this.prisma.comment.count({ where }),
-        ]);
+            },
+            _count: {
+                select: { replies: true },
+            },
+        };
+
+        let comments;
+        let totalComments;
+
+        if (kw) {
+            const candidates = await this.prisma.comment.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                include: commentInclude,
+            });
+            const filtered = candidates.filter((comment) =>
+                matchesVietnameseKeyword(
+                    [
+                        comment.content,
+                        comment.author?.email,
+                        comment.author?.username,
+                        comment.author?.profile?.fullName,
+                        comment.post?.title,
+                    ],
+                    kw
+                )
+            );
+            totalComments = filtered.length;
+            comments = filtered.slice(skip, skip + pageSize);
+        } else {
+            [comments, totalComments] = await Promise.all([
+                this.prisma.comment.findMany({
+                    where,
+                    skip,
+                    take: pageSize,
+                    orderBy: { createdAt: "desc" },
+                    include: commentInclude,
+                }),
+                this.prisma.comment.count({ where }),
+            ]);
+        }
 
         const totalPages = Math.ceil(totalComments / pageSize);
 
@@ -409,10 +395,16 @@ class AdminForumService {
                 parentPreview: comment.parent
                     ? {
                           id: comment.parent.id,
-                          content: this.mapper.createExcerpt(
-                              comment.parent.content,
-                              80
-                          ),
+                          content: comment.parent.content?.trim()
+                              ? this.mapper.createExcerpt(
+                                    comment.parent.content,
+                                    80
+                                )
+                              : comment.parent.gifUrl
+                                ? "[GIF]"
+                                : comment.parent.mediaUrls?.length > 0
+                                  ? "[Hình ảnh]"
+                                  : "",
                           authorName:
                               comment.parent.author?.profile?.fullName ||
                               comment.parent.author?.username ||

@@ -1,5 +1,6 @@
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { matchesVietnameseKeyword } = require("../../shared/textSearch");
 const ForumMapper = require("../../mappers/forum.mapper");
 const {
     BadRequestException,
@@ -175,21 +176,20 @@ class ForumService {
             status: { in: TAGGABLE_EVENT_STATUSES },
         };
 
-        if (cleanKeyword) {
-            where.name = {
-                contains: cleanKeyword,
-                mode: "insensitive",
-            };
-        }
-
         const events = await this.prisma.event.findMany({
             where,
-            take,
+            ...(cleanKeyword ? {} : { take }),
             orderBy: [{ startAt: "desc" }],
             select: EVENT_TAG_SELECT,
         });
 
-        return events;
+        if (!cleanKeyword) {
+            return events;
+        }
+
+        return events
+            .filter((ev) => matchesVietnameseKeyword([ev.name], cleanKeyword))
+            .slice(0, take);
     }
 
     /**
@@ -240,18 +240,8 @@ class ForumService {
             });
         }
 
-        if (typeof keyword === "string" && keyword.trim()) {
-            const cleanKeyword = keyword.trim();
-            andConditions.push({
-                OR: [
-                    { title: { contains: cleanKeyword, mode: "insensitive" } },
-                    { content: { contains: cleanKeyword, mode: "insensitive" } },
-                    { author: { username: { contains: cleanKeyword, mode: "insensitive" } } },
-                    { author: { profile: { fullName: { contains: cleanKeyword, mode: "insensitive" } } } },
-                    { event: { name: { contains: cleanKeyword, mode: "insensitive" } } },
-                ],
-            });
-        }
+        const cleanKeyword =
+            typeof keyword === "string" ? keyword.trim() : "";
 
         if (typeof eventId === "string" && eventId.trim()) {
             const cleanEventId = eventId.trim();
@@ -281,16 +271,41 @@ class ForumService {
             ];
         }
 
-        const [posts, totalPosts] = await Promise.all([
-            this.prisma.post.findMany({
+        let posts;
+        let totalPosts;
+
+        if (cleanKeyword) {
+            const candidates = await this.prisma.post.findMany({
                 where,
-                skip,
-                take: parsedLimit,
                 orderBy,
                 include: POST_SUMMARY_INCLUDE,
-            }),
-            this.prisma.post.count({ where }),
-        ]);
+            });
+            const filtered = candidates.filter((post) =>
+                matchesVietnameseKeyword(
+                    [
+                        post.title,
+                        post.content,
+                        post.author?.username,
+                        post.author?.profile?.fullName,
+                        post.event?.name,
+                    ],
+                    cleanKeyword
+                )
+            );
+            totalPosts = filtered.length;
+            posts = filtered.slice(skip, skip + parsedLimit);
+        } else {
+            [posts, totalPosts] = await Promise.all([
+                this.prisma.post.findMany({
+                    where,
+                    skip,
+                    take: parsedLimit,
+                    orderBy,
+                    include: POST_SUMMARY_INCLUDE,
+                }),
+                this.prisma.post.count({ where }),
+            ]);
+        }
 
         const totalPages = Math.ceil(totalPosts / parsedLimit);
         const pagination = {

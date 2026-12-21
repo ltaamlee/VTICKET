@@ -5,7 +5,6 @@ import {
     LayoutDashboard,
     LogOut,
     ChevronDown,
-    Shield,
     Ticket,
     Building2,
     Search,
@@ -305,13 +304,13 @@ function Header() {
                                     aria-expanded={showMenu}
                                     aria-haspopup="menu"
                                     aria-label="Menu tài khoản"
-                                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-transparent p-1.5 transition hover:border-blue-300 hover:bg-blue-200/60"
+                                    className="flex cursor-pointer items-center gap-2 p-1.5"
                                 >
-                                    <UserAvatar user={user} />
-
-                                    <span className="hidden max-w-32 truncate text-left text-sm font-semibold text-gray-800 sm:block">
+                                    <span className="hidden max-w-32 truncate text-right text-sm font-semibold text-gray-800 sm:block">
                                         {user?.fullName || "Người dùng"}
                                     </span>
+
+                                    <UserAvatar user={user} />
 
                                     <ChevronDown
                                         className={`h-4 w-4 text-gray-600 transition-transform duration-200 ${
@@ -337,15 +336,6 @@ function Header() {
                                                     {user?.fullName ||
                                                         "Người dùng"}
                                                 </p>
-
-                                                <p className="truncate text-xs text-gray-500">
-                                                    {user?.email}
-                                                </p>
-
-                                                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
-                                                    <Shield className="h-2.5 w-2.5" />
-                                                    {role || "USER"}
-                                                </span>
                                             </div>
                                         </div>
 

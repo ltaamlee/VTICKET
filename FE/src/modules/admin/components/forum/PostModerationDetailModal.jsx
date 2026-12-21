@@ -7,8 +7,9 @@ import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
 import { getModerationConfirmConfig } from "./forumModerationConfig";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
 
-function AdminCommentTreeNode({ comment, depth = 0, onModerateComment }) {
+function AdminCommentTreeNode({ comment, depth = 0, focusCommentId = null, onModerateComment }) {
     const hasReplies = Array.isArray(comment.replies) && comment.replies.length > 0;
+    const isFocused = Boolean(focusCommentId && comment.id === focusCommentId);
     const indentClass =
         depth < 2
             ? "mt-3 ml-3 space-y-2.5 border-l-2 border-slate-200 pl-3 sm:ml-6 sm:pl-4"
@@ -16,7 +17,14 @@ function AdminCommentTreeNode({ comment, depth = 0, onModerateComment }) {
 
     return (
         <div>
-            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3.5">
+            <div
+                data-comment-id={comment.id}
+                className={`rounded-xl border p-3.5 transition-colors ${
+                    isFocused
+                        ? "border-blue-400 bg-blue-50/70 ring-2 ring-blue-200"
+                        : "border-slate-200 bg-slate-50/50"
+                }`}
+            >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -45,9 +53,31 @@ function AdminCommentTreeNode({ comment, depth = 0, onModerateComment }) {
                     />
                 </div>
 
-                <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm text-slate-700">
-                    {comment.content}
-                </p>
+                {comment.content?.trim() && (
+                    <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm text-slate-700">
+                        {comment.content}
+                    </p>
+                )}
+
+                {(comment.mediaUrls?.length > 0 || comment.gifUrl) && (
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                        {comment.mediaUrls?.map((url, idx) => (
+                            <img
+                                key={`${url}-${idx}`}
+                                src={url}
+                                alt="Ảnh bình luận"
+                                className="max-h-48 rounded-xl border border-slate-200 object-cover"
+                            />
+                        ))}
+                        {comment.gifUrl && (
+                            <img
+                                src={comment.gifUrl}
+                                alt="GIF"
+                                className="max-h-48 rounded-xl border border-slate-200 object-cover"
+                            />
+                        )}
+                    </div>
+                )}
             </div>
 
             {hasReplies && (
@@ -57,6 +87,7 @@ function AdminCommentTreeNode({ comment, depth = 0, onModerateComment }) {
                             key={reply.id}
                             comment={reply}
                             depth={depth + 1}
+                            focusCommentId={focusCommentId}
                             onModerateComment={onModerateComment}
                         />
                     ))}
@@ -69,6 +100,7 @@ function AdminCommentTreeNode({ comment, depth = 0, onModerateComment }) {
 export default function PostModerationDetailModal({
     isOpen,
     post,
+    focusCommentId = null,
     loading = false,
     error = "",
     pendingAction = null,
@@ -94,6 +126,19 @@ export default function PostModerationDetailModal({
             dialog.close();
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        if (!isOpen || loading || !post || !focusCommentId) return;
+
+        const frame = requestAnimationFrame(() => {
+            const target = dialogRef.current?.querySelector(
+                `[data-comment-id="${focusCommentId}"]`
+            );
+            target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+
+        return () => cancelAnimationFrame(frame);
+    }, [isOpen, loading, post, focusCommentId]);
 
     const handleNativeClose = () => {
         if (isOpen && !processing) {
@@ -238,11 +283,7 @@ export default function PostModerationDetailModal({
                                         )}
                                     </div>
 
-                                    <h3 className="text-xl font-bold text-slate-900">
-                                        {post.title}
-                                    </h3>
-
-                                    <p className="mt-3 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-slate-700">
+                                    <p className="mt-2 whitespace-pre-wrap wrap-break-word text-sm leading-relaxed text-slate-700">
                                         {post.content}
                                     </p>
                                 </div>
@@ -266,6 +307,7 @@ export default function PostModerationDetailModal({
                                                     key={comment.id}
                                                     comment={comment}
                                                     depth={0}
+                                                    focusCommentId={focusCommentId}
                                                     onModerateComment={onModerateComment}
                                                 />
                                             ))}

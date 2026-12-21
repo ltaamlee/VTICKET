@@ -87,7 +87,7 @@ function OrganizerLayout() {
                             onClick={() =>
                                 setShowOrganizerMenu((prev) => !prev)
                             }
-                            className="flex items-center gap-3 rounded-xl p-1.5 transition hover:bg-gray-100"
+                            className="flex cursor-pointer items-center gap-3 p-1.5"
                         >
                             <div className="hidden text-right sm:block">
                                 <p className="text-sm font-semibold text-gray-800">

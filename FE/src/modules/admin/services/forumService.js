@@ -20,7 +20,7 @@ export function getForumStats() {
 
 export function getForumPosts({
     page = 1,
-    limit = 10,
+    limit,
     keyword = "",
     status = "",
     eventId = "",
@@ -53,7 +53,7 @@ export function updateForumPostStatus(postId, status) {
 
 export function getForumComments({
     page = 1,
-    limit = 15,
+    limit,
     keyword = "",
     status = "",
     postId = "",
