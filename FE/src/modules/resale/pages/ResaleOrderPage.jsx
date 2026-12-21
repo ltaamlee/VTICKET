@@ -1,17 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import {
-    ArrowLeft,
-    CheckCircle2,
-    Clock,
-    ShieldCheck,
-    Ticket,
-    Landmark,
-} from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock, Ticket, Landmark, } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
+import ConfirmModal from "../../../components/common/ConfirmModal";
+import CountdownTimer from "../../../components/common/countdown/CountdownTimer";
 import {
     cancelResalePurchaseOrder,
     checkoutResalePurchaseOrder,
@@ -40,32 +35,19 @@ export default function ResaleOrderPage() {
     const [error, setError] = useState("");
     const [paying, setPaying] = useState(false);
     const [paidTicket, setPaidTicket] = useState(null);
+    const [confirmCancel, setConfirmCancel] = useState(false);
 
     const isReturnFromGateway = searchParams.get("payment") === "success";
-    // Đếm ngược thời gian giữ vé (đơn hết hạn sau 15 phút)
-    const [remainingSeconds, setRemainingSeconds] = useState(null);
 
-    useEffect(() => {
-        if (!order?.expiresAt || order.status !== "PENDING_PAYMENT") {
-            setRemainingSeconds(null);
-            return undefined;
-        }
-
-        const deadline = new Date(order.expiresAt).getTime();
-
-        const tick = () => {
-            const diff = Math.max(
-                0,
-                Math.floor((deadline - Date.now()) / 1000)
-            );
-            setRemainingSeconds(diff);
-        };
-
-        tick();
-        const timer = setInterval(tick, 1000);
-
-        return () => clearInterval(timer);
-    }, [order?.expiresAt, order?.status]);
+    // Theo dõi trạng thái mới nhất để release vé đúng lúc rời trang.
+    // Không release khi đang chuyển sang cổng thanh toán (SePay) hoặc vừa
+    // quay lại từ cổng, vì lúc đó người dùng vẫn đang thanh toán.
+    const orderRef = useRef(null);
+    const gatewayReturnRef = useRef(isReturnFromGateway);
+    const leavingForGatewayRef = useRef(false);
+    const cancelledManuallyRef = useRef(false);
+    orderRef.current = order;
+    gatewayReturnRef.current = isReturnFromGateway;
 
     // Tải đơn hàng
     useEffect(() => {
@@ -108,11 +90,40 @@ export default function ResaleOrderPage() {
         return () => {
             cancelled = true;
             if (timeout) clearTimeout(timeout);
+            // Rời trang bằng điều hướng nội bộ (nút khác, back SPA): release vé.
+            if (
+                !leavingForGatewayRef.current &&
+                !gatewayReturnRef.current &&
+                !cancelledManuallyRef.current
+            ) {
+                const current = orderRef.current;
+                if (current?.status === "PENDING_PAYMENT") {
+                    cancelResalePurchaseOrder(orderId, { keepalive: true }).catch(() => {});
+                }
+            }
         };
+    }, [orderId, isReturnFromGateway]);
+
+    // Giải phóng vé ngay khi người dùng rời trang thanh toán (quay lại, đóng tab,
+    // reload) thay vì đợi cron hết hạn: tin bán không bị kẹt ở trạng tháiRESERVED.
+    useEffect(() => {
+        const releaseOnLeave = () => {
+            if (leavingForGatewayRef.current || gatewayReturnRef.current) return;
+            const current = orderRef.current;
+            if (current?.status !== "PENDING_PAYMENT") return;
+
+            cancelResalePurchaseOrder(orderId, { keepalive: true }).catch(() => {
+                // Bỏ qua: cron expireDueResaleOrders vẫn xử lý nếu request không gửi được.
+            });
+        };
+
+        window.addEventListener("pagehide", releaseOnLeave);
+        return () => window.removeEventListener("pagehide", releaseOnLeave);
     }, [orderId, isReturnFromGateway]);
 
     const handlePayWithGateway = async () => {
         try {
+            leavingForGatewayRef.current = true;
             setPaying(true);
             setError("");
 
@@ -143,12 +154,14 @@ export default function ResaleOrderPage() {
             form.submit();
             form.remove();
         } catch (err) {
+            leavingForGatewayRef.current = false;
             setError(err.message || "Không thể chuyển đến cổng thanh toán");
             setPaying(false);
         }
     };
 
     const handleCancel = async () => {
+        cancelledManuallyRef.current = true;
         try {
             await cancelResalePurchaseOrder(orderId);
         } catch {
@@ -207,13 +220,14 @@ export default function ResaleOrderPage() {
             <Header />
 
             <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-                <Link
-                    to="/resales"
+                <button
+                    type="button"
+                    onClick={handleCancel}
                     className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-blue-600"
                 >
                     <ArrowLeft className="h-4 w-4" />
                     Quay lại sàn vé bán lại
-                </Link>
+                </button>
 
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
@@ -269,21 +283,24 @@ export default function ResaleOrderPage() {
                     </Alert>
                 )}
 
-                {/* Đồng hồ giữ vé */}
-                {isPending && remainingSeconds !== null && (
-                    <div
-                        className={`mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
-                            remainingSeconds < 120
-                                ? "border-rose-200 bg-rose-50 text-rose-700"
-                                : "border-amber-200 bg-amber-50 text-amber-700"
-                        }`}
-                    >
-                        <Clock className="h-4 w-4 shrink-0" />
-                        Vé đang được giữ cho bạn. Vui lòng thanh toán trong{" "}
-                        {Math.floor(remainingSeconds / 60)}:
-                        {String(remainingSeconds % 60).padStart(2, "0")}
-                        {" "}— hết thời gian vé sẽ được trả lại người bán.
-                    </div>
+                {/* Đồng hồ giữ dùng component dùng chung */}
+                {isPending && order.expiresAt && (
+                    <CountdownTimer expiresAt={order.expiresAt}>
+                        {(countdown) => (
+                            <div
+                                className={`mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
+                                    countdown.remainingSeconds < 120
+                                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                                        : "border-amber-200 bg-amber-50 text-amber-700"
+                                }`}
+                            >
+                                <Clock className="h-4 w-4 shrink-0" />
+                                Vé đang được giữ cho bạn. Vui lòng thanh toán trong{" "}
+                                {countdown.minutes}:{countdown.seconds}
+                                {" "}— hết thời gian vé sẽ được trả lại người bán.
+                            </div>
+                        )}
+                    </CountdownTimer>
                 )}
 
                 {/* Vé vừa mua: mã vé + QR mới */}
@@ -427,15 +444,6 @@ export default function ResaleOrderPage() {
                                     </dd>
                                 </div>
 
-                                {Number(order.platformFee) > 0 && (
-                                    <div className="flex items-center justify-between gap-2">
-                                        <dt className="text-gray-500">Phí sàn</dt>
-                                        <dd className="font-semibold text-gray-900">
-                                            {formatResalePrice(order.platformFee)}
-                                        </dd>
-                                    </div>
-                                )}
-
                                 <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-base font-semibold text-gray-900">
                                     <dt>Tổng thanh toán</dt>
                                     <dd className="text-blue-600">
@@ -459,7 +467,7 @@ export default function ResaleOrderPage() {
 
                                     <button
                                         type="button"
-                                        onClick={handleCancel}
+                                        onClick={() => setConfirmCancel(true)}
                                         className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:border-rose-300 hover:text-rose-600"
                                     >
                                         Hủy đơn và trả vé cho người bán
@@ -476,19 +484,24 @@ export default function ResaleOrderPage() {
                                     Xem vé của tôi
                                 </Link>
                             )}
-
-                            <p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-gray-400">
-                                <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                Vé chỉ được chuyển sang tài khoản bạn sau khi
-                                thanh toán thành công. Mã vé và mã QR sẽ được
-                                tạo mới hoàn toàn.
-                            </p>
                         </div>
                     </aside>
                 </div>
             </main>
 
             <Footer />
+
+            <ConfirmModal
+                isOpen={confirmCancel}
+                onClose={() => setConfirmCancel(false)}
+                onConfirm={handleCancel}
+                title="Hủy đơn bán lại?"
+                message="Bạn có chắc muốn hủy đơn này?"
+                description="Vé sẽ được trả lại cho người bán và bạn sẽ quay về sàn vé bán lại. Hành động này không thể hoàn tác."
+                variant="danger"
+                confirmText="Hủy đơn"
+                cancelText="Giữ đơn"
+            />
         </div>
     );
 }

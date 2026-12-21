@@ -1,6 +1,3 @@
-/**
- * Light-dismiss fallback for native <dialog closedby="any"> when browser lacks HTMLDialogElement.closedBy support.
- */
 export function handleDialogBackdropClick(event, dialog, onClose) {
     if (!dialog || "closedBy" in HTMLDialogElement.prototype) return;
     if (event.target !== dialog) return;

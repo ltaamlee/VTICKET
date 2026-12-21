@@ -46,7 +46,7 @@ function OrganizerLayout() {
     const avatarText = displayName.charAt(0).toUpperCase();
 
     return (
-        <div className="min-h-screen bg-gray-100">
+        <div className="organizer-shell min-h-screen bg-gray-100">
             <OrganizerSidebar
                 sidebarOpen={sidebarOpen}
                 setSidebarOpen={setSidebarOpen}
@@ -95,7 +95,7 @@ function OrganizerLayout() {
                                 </p>
 
                                 <p className="text-xs text-gray-500">
-                                    {user?.role || "Ban tổ chức"}
+                                    {user?.role ? "Ban tổ chức" : "Đang tải…"}
                                 </p>
                             </div>
 

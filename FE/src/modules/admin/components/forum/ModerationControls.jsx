@@ -4,7 +4,7 @@ import { MODERATION_STATUS_BADGES } from "./forumModerationConfig";
 
 export function ModerationStatusBadge({ status }) {
     const config = MODERATION_STATUS_BADGES[status] || {
-        label: status || "Không xác định",
+        label: "Không xác định",
         tone: "neutral",
     };
 

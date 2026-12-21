@@ -1,0 +1,351 @@
+import { useCallback, useEffect, useState } from "react";
+
+import Button from "../button/Button";
+import IconButton from "../button/IconButton";
+import { Badge } from "../badge/Badge";
+import DetailPanel from "../form/DetailPanel";
+import { DetailSection, DetailField } from "../detail/DetailSection";
+import Pagination from "../Pagination";
+import SearchInput from "../toolbar/SearchInput";
+import SelectFilter from "../toolbar/SelectFilter";
+import Toolbar from "../toolbar/Toolbar";
+import { TableStateRow } from "../table/TableState";
+import {
+    ORDER_STATUS_META,
+    PAYMENT_STATUS_META,
+    TICKET_STATUS_META,
+    PAYMENT_METHOD_LABELS,
+} from "../../../constants/orderStatus";
+
+const PAGE_SIZE = 10;
+
+export const ORDER_STATUS_OPTIONS = [
+    { value: "PENDING_PAYMENT", label: "Chờ thanh toán" },
+    { value: "PAID", label: "Đã thanh toán" },
+    { value: "EXPIRED", label: "Hết hạn" },
+    { value: "CANCELLED", label: "Đã hủy" },
+    { value: "REFUNDED", label: "Đã hoàn tiền" },
+];
+
+export const PAYMENT_STATUS_OPTIONS = [
+    { value: "SUCCESS", label: "Thanh toán thành công" },
+    { value: "FAILED", label: "Thanh toán thất bại" },
+    { value: "PENDING", label: "Đang chờ cổng thanh toán" },
+    { value: "REVIEW_REQUIRED", label: "Cần đối soát" },
+];
+
+const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
+const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
+
+export function formatOrderDate(value) {
+    if (!value) return "—";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "—" : dateTime.format(date);
+}
+
+function renderStatus(value, metaMap = {}) {
+    const meta = metaMap[value];
+    if (!meta) return <span className="text-sm text-gray-500">Không xác định</span>;
+    return (
+        <Badge tone={meta.tone} variant="soft" size="sm" rounded="md">
+            {meta.label}
+        </Badge>
+    );
+}
+
+export function OrderStatusBadge({ status }) {
+    return renderStatus(status, ORDER_STATUS_META);
+}
+
+const INITIAL_FILTERS = {
+    keyword: "", orderStatus: "", paymentStatus: "", eventId: "", fromDate: "", toDate: "",
+};
+
+function EmptyRow({ children }) {
+    return <p className="px-1 py-5 text-sm text-gray-500">{children}</p>;
+}
+
+const cellClass = "px-3 py-2.5 text-left align-middle text-sm text-gray-900";
+const headClass = "px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-gray-500";
+
+function OrderDetailView({ order, loading }) {
+    if (loading || !order) {
+        return <p className="py-10 text-center text-sm text-gray-500">Đang tải chi tiết đơn hàng...</p>;
+    }
+
+    return (
+        <div className="space-y-1">
+            <DetailSection variant="plain" title="Thông tin đơn hàng">
+                <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <DetailField label="Mã đơn" mono>{order.orderCode}</DetailField>
+                    <DetailField label="Tổng tiền">{currency.format(order.totalAmount)}</DetailField>
+                    <DetailField label="Trạng thái đơn hàng">{renderStatus(order.orderStatus, ORDER_STATUS_META)}</DetailField>
+                    <DetailField label="Trạng thái thanh toán">
+                        {order.paymentStatus ? renderStatus(order.paymentStatus, PAYMENT_STATUS_META) : "Chưa có giao dịch"}
+                    </DetailField>
+                    <DetailField label="Ngày đặt">{formatOrderDate(order.createdAt)}</DetailField>
+                    <DetailField label="Hạn thanh toán">{formatOrderDate(order.expiresAt)}</DetailField>
+                </dl>
+            </DetailSection>
+
+            <DetailSection variant="plain" title="Người mua">
+                <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <DetailField label="Họ tên">{order.buyer?.fullName || order.buyer?.username || "—"}</DetailField>
+                    <DetailField label="Số điện thoại">{order.buyer?.phone || "—"}</DetailField>
+                    <DetailField label="Email" className="sm:col-span-2">{order.buyer?.email || "—"}</DetailField>
+                </dl>
+            </DetailSection>
+
+            <DetailSection variant="plain" title="Vé & hạng vé trong đơn">
+                {order.tickets?.length ? (
+                    <div className="table-shell">
+                        <table className="w-full min-w-[720px] text-sm">
+                            <thead>
+                                <tr className="border-b border-gray-200 bg-gray-50">
+                                    <th className={headClass}>Hạng vé</th>
+                                    <th className={headClass}>Sự kiện</th>
+                                    <th className={headClass}>Mã vé</th>
+                                    <th className={headClass}>Ghế</th>
+                                    <th className={`${headClass} text-center`}>SL</th>
+                                    <th className={`${headClass} text-right`}>Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                {order.tickets.map((ticket) => {
+                                    const item = order.items?.find(
+                                        (entry) => entry.ticketType === ticket.ticketType
+                                    );
+                                    return (
+                                        <tr key={ticket.id}>
+                                            <td className={`${cellClass} font-medium`}>
+                                                {ticket.ticketType || item?.ticketType || "—"}
+                                                <span className="mt-0.5 block text-xs font-normal text-gray-500">
+                                                    {item ? `${currency.format(item.unitPrice)} / vé` : ""}
+                                                </span>
+                                            </td>
+                                            <td className={cellClass}>{item?.event || ticket.event || "—"}</td>
+                                            <td className={`${cellClass} font-mono text-xs break-all`}>{ticket.ticketCode}</td>
+                                            <td className={cellClass}>
+                                                {ticket.seat ? `${ticket.seat.rowLabel}${ticket.seat.seatNumber}` : "—"}
+                                            </td>
+                                            <td className={`${cellClass} text-center`}>{item?.quantity ?? "—"}</td>
+                                            <td className={`${cellClass} text-right`}>
+                                                {renderStatus(ticket.status, TICKET_STATUS_META)}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : order.items?.length ? (
+                    <div className="divide-y divide-gray-100">
+                        {order.items.map((item) => (
+                            <div key={item.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 py-2.5 text-sm">
+                                <div className="min-w-0">
+                                    <p className="font-medium text-gray-900">{item.ticketType}</p>
+                                    <p className="truncate text-xs text-gray-500">{item.event}</p>
+                                </div>
+                                <div className="flex items-center gap-6 text-gray-900">
+                                    <span>SL {item.quantity}</span>
+                                    <span>{currency.format(item.unitPrice)} / vé</span>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : <EmptyRow>Không có vé nào trong đơn.</EmptyRow>}
+            </DetailSection>
+
+            <DetailSection variant="plain" title="Thanh toán">
+                {order.payments?.length ? (
+                    <div className="divide-y divide-gray-100">
+                        {order.payments.map((payment) => (
+                            <div key={payment.id} className="grid grid-cols-1 gap-x-6 gap-y-2 py-3 sm:grid-cols-[1.2fr_1.4fr_1fr_auto] sm:items-center">
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Phương thức</p>
+                                    <p className="mt-0.5 font-medium text-gray-900">
+                                        {PAYMENT_METHOD_LABELS[payment.method] || "Không xác định"}
+                                    </p>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Mã giao dịch</p>
+                                    <p className="mt-0.5 break-all font-mono text-xs text-gray-900">
+                                        {payment.transactionCode || "—"}
+                                    </p>
+                                </div>
+                                <div className="min-w-0">
+                                    <p className="text-[11px] font-medium uppercase tracking-wide text-gray-500">Thời gian</p>
+                                    <p className="mt-0.5 text-sm text-gray-900">
+                                        {formatOrderDate(payment.paidAt || payment.createdAt)}
+                                    </p>
+                                </div>
+                                <div className="flex items-center justify-end sm:justify-end">
+                                    {renderStatus(payment.status, PAYMENT_STATUS_META)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : <EmptyRow>Chưa ghi nhận giao dịch thanh toán.</EmptyRow>}
+            </DetailSection>
+        </div>
+    );
+}
+
+/**
+ * Giao diện quản lý đơn hàng dùng chung cho Admin và Organizer.
+ * Mọi ràng buộc dữ liệu (scope organizer hay toàn hệ thống) nằm ở API service được truyền vào.
+ */
+export default function OrderManagementView({
+    title,
+    description,
+    listOrders,
+    getOrderDetail,
+    loadEvents,
+    extraFilters,
+}) {
+    const [filters, setFilters] = useState(INITIAL_FILTERS);
+    const [page, setPage] = useState(1);
+    const [events, setEvents] = useState([]);
+    const [orders, setOrders] = useState([]);
+    const [pagination, setPagination] = useState({ totalPages: 1, total: 0 });
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [detailId, setDetailId] = useState(null);
+    const [detail, setDetail] = useState(null);
+    const [detailLoading, setDetailLoading] = useState(false);
+
+    useEffect(() => {
+        loadEvents()
+            .then((response) => setEvents(response.data?.events || response.data || []))
+            .catch(() => setEvents([]));
+    }, [loadEvents]);
+
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        listOrders({ ...filters, page, pageSize: PAGE_SIZE })
+            .then((response) => {
+                if (!cancelled) {
+                    setOrders(response.data?.orders || []);
+                    setPagination(response.data?.pagination || { totalPages: 1, total: 0 });
+                    setError("");
+                }
+            })
+            .catch((requestError) => {
+                if (!cancelled) setError(requestError.message || "Không thể tải danh sách đơn hàng.");
+            })
+            .finally(() => { if (!cancelled) setLoading(false); });
+        return () => { cancelled = true; };
+    }, [filters, page, listOrders]);
+
+    useEffect(() => {
+        if (!detailId) { setDetail(null); return undefined; }
+        let cancelled = false;
+        setDetailLoading(true);
+        getOrderDetail(detailId)
+            .then((response) => { if (!cancelled) setDetail(response.data); })
+            .catch(() => { if (!cancelled) setDetail(null); })
+            .finally(() => { if (!cancelled) setDetailLoading(false); });
+        return () => { cancelled = true; };
+    }, [detailId, getOrderDetail]);
+
+    const setFilter = useCallback((key, value) => {
+        setFilters((prev) => ({ ...prev, [key]: value }));
+        setPage(1);
+    }, []);
+    const resetFilters = useCallback(() => { setFilters(INITIAL_FILTERS); setPage(1); }, []);
+
+    return (
+        <div className="space-y-5">
+            <div>
+                <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
+                <p className="mt-1 text-sm text-slate-500">{description}</p>
+            </div>
+
+            <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+                <Toolbar onReset={resetFilters}>
+                    <div className="min-w-[240px] flex-1">
+                        <SearchInput value={filters.keyword} onChange={(value) => setFilter("keyword", value)} placeholder="Mã đơn, người mua, sự kiện..." />
+                    </div>
+                    <SelectFilter value={filters.orderStatus} onChange={(value) => setFilter("orderStatus", value)} options={ORDER_STATUS_OPTIONS} placeholder="Tất cả trạng thái đơn" />
+                    <SelectFilter value={filters.paymentStatus} onChange={(value) => setFilter("paymentStatus", value)} options={PAYMENT_STATUS_OPTIONS} placeholder="Tất cả thanh toán" />
+                    <SelectFilter value={filters.eventId} onChange={(value) => setFilter("eventId", value)} options={events.map((event) => ({ value: event.id, label: event.name }))} placeholder="Tất cả sự kiện" />
+                    {extraFilters}
+                    <input type="date" value={filters.fromDate} onChange={(event) => setFilter("fromDate", event.target.value)} className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Từ ngày" />
+                    <input type="date" value={filters.toDate} onChange={(event) => setFilter("toDate", event.target.value)} className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Đến ngày" />
+                </Toolbar>
+
+                <div className="table-shell">
+                    <table className="admin-table w-full min-w-[1040px] table-fixed text-left text-sm text-gray-900">
+                        <thead className="text-xs">
+                            <tr>
+                                <th className="w-12 px-3 py-4 sm:px-4">STT</th>
+                                <th className="w-32 px-3 py-4 sm:px-4">Mã đơn</th>
+                                <th className="w-44 px-3 py-4 sm:px-4">Người mua</th>
+                                <th className="px-3 py-4 sm:px-4">Sự kiện</th>
+                                <th className="w-36 px-3 py-4 sm:px-4">Trạng thái đơn</th>
+                                <th className="w-40 px-3 py-4 sm:px-4">Thanh toán</th>
+                                <th className="w-16 px-3 py-4 sm:px-4">Số vé</th>
+                                <th className="w-32 px-3 py-4 sm:px-4">Tổng tiền</th>
+                                <th className="w-36 px-3 py-4 sm:px-4">Ngày đặt</th>
+                                <th className="w-24 px-2 py-4 text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {loading ? (
+                                <TableStateRow colSpan={10} state="loading" title="Đang tải danh sách đơn hàng..." />
+                            ) : error ? (
+                                <TableStateRow colSpan={10} state="error" description={error} />
+                            ) : orders.length === 0 ? (
+                                <TableStateRow colSpan={10} state="empty" title="Không có đơn hàng phù hợp" />
+                            ) : (
+                                orders.map((order, index) => (
+                                    <tr key={order.id} className="hover:bg-gray-50">
+                                        <td className="px-3 py-4 sm:px-4">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                                        <td className="truncate px-3 py-4 font-medium sm:px-4">{order.orderCode}</td>
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <div className="truncate font-medium">{order.buyer?.fullName || order.buyer?.username || "—"}</div>
+                                            <div className="mt-1 truncate text-xs text-gray-500">{order.buyer?.email}</div>
+                                        </td>
+                                        <td className="truncate px-3 py-4 sm:px-4">{order.events?.map((event) => event.name).join(", ") || "—"}</td>
+                                        <td className="px-3 py-4 sm:px-4"><OrderStatusBadge status={order.orderStatus} /></td>
+                                        <td className="px-3 py-4 sm:px-4">
+                                            <div className="truncate text-xs">{order.paymentStatus || "Chưa có"}{order.paymentMethod ? ` · ${order.paymentMethod}` : ""}</div>
+                                            {order.paidAt && <div className="mt-1 truncate text-xs text-gray-500">{formatOrderDate(order.paidAt)}</div>}
+                                        </td>
+                                        <td className="px-3 py-4 sm:px-4">{order.ticketCount}</td>
+                                        <td className="px-3 py-4 sm:px-4">{currency.format(order.totalAmount)}</td>
+                                        <td className="px-3 py-4 sm:px-4">{formatOrderDate(order.createdAt)}</td>
+                                        <td className="px-2 py-4">
+                                            <div className="flex items-center justify-center gap-1.5">
+                                                <IconButton
+                                                    icon="view"
+                                                    variant="view"
+                                                    title="Xem chi tiết đơn"
+                                                    onClick={() => setDetailId(order.id)}
+                                                />
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
+                <Pagination page={page} totalPages={pagination.totalPages} onPageChange={setPage} />
+            </section>
+
+            {detailId && (
+                <DetailPanel
+                    title="Chi tiết đơn hàng"
+                    subtitle={detail?.orderCode || ""}
+                    size="xl"
+                    onClose={() => setDetailId(null)}
+                    footer={<Button type="button" variant="secondary" onClick={() => setDetailId(null)}>Đóng</Button>}
+                >
+                    <OrderDetailView order={detail} loading={detailLoading} />
+                </DetailPanel>
+            )}
+        </div>
+    );
+}

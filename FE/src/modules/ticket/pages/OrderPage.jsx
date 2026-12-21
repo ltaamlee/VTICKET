@@ -37,7 +37,7 @@ export default function OrderPage() {
 
     useEffect(() => {
         let cancelled = false;
-        getMyWallet({ page: 1 })
+        getMyWallet({ page: 1, pageSize: 1 })
             .then((res) => {
                 if (!cancelled) setWalletBalance(res.data?.wallet?.availableBalance ?? 0);
             })
@@ -392,7 +392,7 @@ export default function OrderPage() {
             <Footer />
 
             {showLeaveModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-[2px]">
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-[2px]">
                     <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
                         <h2 className="text-lg font-semibold text-slate-900">Hủy đơn hàng?</h2>
                         <p className="mt-3 text-sm text-slate-600">Bạn có chắc chắn muốn tiếp tục?</p>

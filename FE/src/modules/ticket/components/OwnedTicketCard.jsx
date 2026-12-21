@@ -115,6 +115,16 @@ export default function OwnedTicketCard({ ticket, onView }) {
                             Đã check-in
                         </span>
                     )}
+                    {ticket.isOnResale && (
+                        <span className="inline-flex items-center rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-700">
+                            Đang bán lại
+                        </span>
+                    )}
+                    {ticket.isResaleSold && (
+                        <span className="inline-flex items-center rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            Vé đã mua lại
+                        </span>
+                    )}
                 </div>
                 <button
                     type="button"

@@ -8,7 +8,7 @@ class ResaleController {
     }
 
     // Lấy danh sách vé đang được bán lại
-    list = asyncHandler(async (req, res) => {
+    getResaleListings = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listListings({
             page: req.query.page,
             pageSize: req.query.pageSize,
@@ -25,7 +25,7 @@ class ResaleController {
     });
 
     // Lấy danh sách sự kiện đang có vé bán lại
-    events = asyncHandler(async (req, res) => {
+    getResaleEvents = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listResaleEvents({
             page: req.query.page,
             pageSize: req.query.pageSize,
@@ -50,7 +50,7 @@ class ResaleController {
     });
 
     // Lấy chi tiết tin bán vé
-    get = asyncHandler(async (req, res) => {
+    getResaleListing = asyncHandler(async (req, res) => {
         const result = await this.resaleService.getListing({
             resaleId: req.params.id,
             // req.user có thể undefined (khách chưa đăng nhập)
@@ -65,8 +65,28 @@ class ResaleController {
         );
     });
 
+    // Chi tiết tin bán vé theo vai trò người xem (chủ vé / người mua / BTC / Admin)
+    getResaleListingDetail = asyncHandler(async (req, res) => {
+        const result = await this.resaleService.getListingDetail({
+            resaleId: req.params.id,
+            user: req.user,
+        });
+
+        return sendResponse(res, 200, "Lấy chi tiết tin bán vé thành công", result);
+    });
+
+    // Lịch sử tin đăng cho chủ vé / người mua
+    getResaleListingHistory = asyncHandler(async (req, res) => {
+        const result = await this.resaleService.getListingHistory({
+            resaleId: req.params.id,
+            user: req.user,
+        });
+
+        return sendResponse(res, 200, "Lấy lịch sử tin bán vé thành công", result);
+    });
+
     // Lấy danh sách vé của bản thân có thể bán lại
-    myTickets = asyncHandler(async (req, res) => {
+    getMySellableTickets = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listMyTickets({
             userId: req.user.id,
             page: req.query.page,
@@ -82,7 +102,7 @@ class ResaleController {
     });
 
     // Lấy toàn bộ vé đang sở hữu kèm trạng thái bán lại
-    ownedTickets = asyncHandler(async (req, res) => {
+    getMyOwnedTickets = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listMyOwnedTickets({
             userId: req.user.id,
             page: req.query.page,
@@ -98,11 +118,12 @@ class ResaleController {
     });
 
     // Lấy danh sách tin bán của bản thân
-    mine = asyncHandler(async (req, res) => {
+    getMyResales = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listMine({
             userId: req.user.id,
             page: req.query.page,
             pageSize: req.query.pageSize,
+            status: req.query.status,
         });
 
         return sendResponse(
@@ -114,7 +135,7 @@ class ResaleController {
     });
 
     // Đăng tin bán vé
-    create = asyncHandler(async (req, res) => {
+    createResaleListing = asyncHandler(async (req, res) => {
         const result = await this.resaleService.createListing({
             userId: req.user.id,
             ticketId: req.body.ticketId,
@@ -130,7 +151,7 @@ class ResaleController {
     });
 
     // Hủy tin bán vé
-    cancel = asyncHandler(async (req, res) => {
+    cancelResaleListing = asyncHandler(async (req, res) => {
         const result = await this.resaleService.cancelListing({
             userId: req.user.id,
             resaleId: req.params.id,
@@ -145,7 +166,7 @@ class ResaleController {
     });
 
     // Mua lại vé - tạo đơn hàng thanh toán
-    purchase = asyncHandler(async (req, res) => {
+    purchaseResaleListing = asyncHandler(async (req, res) => {
         const result = await this.resaleService.purchaseListing({
             userId: req.user.id,
             resaleId: req.params.id,
@@ -160,7 +181,7 @@ class ResaleController {
     });
 
     // Lấy chi tiết đơn mua vé bán lại
-    purchaseOrder = asyncHandler(async (req, res) => {
+    getResalePurchaseOrder = asyncHandler(async (req, res) => {
         const result = await this.resaleService.getPurchaseOrder({
             userId: req.user.id,
             orderId: req.params.orderId,
@@ -207,7 +228,7 @@ class ResaleController {
     });
 
     // Lấy danh sách vé đã mua lại
-    purchases = asyncHandler(async (req, res) => {
+    getMyPurchases = asyncHandler(async (req, res) => {
         const result = await this.resaleService.listPurchases({
             userId: req.user.id,
             page: req.query.page,
@@ -223,4 +244,21 @@ class ResaleController {
     });
 }
 
-module.exports = new ResaleController();
+const instance = new ResaleController();
+Object.assign(instance, {
+    list: instance.getResaleListings,
+    events: instance.getResaleEvents,
+    get: instance.getResaleListing,
+    detail: instance.getResaleListingDetail,
+    history: instance.getResaleListingHistory,
+    myTickets: instance.getMySellableTickets,
+    ownedTickets: instance.getMyOwnedTickets,
+    mine: instance.getMyResales,
+    purchases: instance.getMyPurchases,
+    create: instance.createResaleListing,
+    cancel: instance.cancelResaleListing,
+    purchase: instance.purchaseResaleListing,
+    purchaseOrder: instance.getResalePurchaseOrder,
+});
+
+module.exports = instance;

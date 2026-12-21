@@ -3,7 +3,6 @@ import { Wallet, Clock, Banknote } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
 import { TableState } from "../../../components/common/table/TableState";
-import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { Alert } from "../../../components/common/Arlet";
 import StatCard from "../../../components/common/stats/StatCard";
 import IconButton from "../../../components/common/button/IconButton";
@@ -18,15 +17,17 @@ import {
     reconcileWithdrawal,
 } from "../../wallet/services/walletService";
 import { getUsers } from "../services/userService";
+import { getRoleBadge } from "../../../utils/badgeHelpers";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     formatVnd,
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_FILTERS,
+    RECONCILABLE_WITHDRAW_STATUSES,
 } from "../../wallet/constants/walletConstants";
 
-// Trạng thái có thể đối soát với provider (sau khi đã gửi chi trả).
-const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
+const RECONCILABLE_STATUSES = RECONCILABLE_WITHDRAW_STATUSES;
 
 /**
  * Admin giám sát rút tiền của Ban tổ chức / Admin:
@@ -35,6 +36,7 @@ const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
  *  - Admin KHÔNG xem sổ cái ví của user; KHÔNG sửa số dư hay chi trả thủ công.
  */
 export default function WithdrawManagementPage() {
+    const pageSize = useDefaultPageSize();
     const [summary, setSummary] = useState(null);
     const [requests, setRequests] = useState([]);
     const [pagination, setPagination] = useState(null);
@@ -63,7 +65,7 @@ export default function WithdrawManagementPage() {
     const loadRequests = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await listAllWithdrawals({ page, status, keyword, organizerId });
+            const res = await listAllWithdrawals({ page, pageSize, status, keyword, organizerId });
             setRequests(res.data?.requests || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
@@ -72,19 +74,19 @@ export default function WithdrawManagementPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, status, keyword, organizerId]);
+    }, [page, pageSize, status, keyword, organizerId]);
 
     // Danh sách Ban tổ chức cho bộ lọc.
     useEffect(() => {
         let cancelled = false;
         (async () => {
             try {
-                const first = await getUsers({ page: 1, role: "ORGANIZER" });
+                const first = await getUsers({ page: 1, pageSize: 100, role: "ORGANIZER" });
                 const totalPages = first.data?.pagination?.totalPages || 1;
                 const rest = await Promise.all(
                     Array.from({ length: totalPages - 1 }, (_, i) =>
-                        getUsers({ page: i + 2, role: "ORGANIZER" })
-                    )
+                        getUsers({ page: i + 2, pageSize: 100, role: "ORGANIZER" }),
+                    ),
                 );
                 if (!cancelled) {
                     setOrganizers([
@@ -114,7 +116,11 @@ export default function WithdrawManagementPage() {
     };
 
     const handleApprove = async (request) => {
-        if (!window.confirm(`Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVnd(request.amount)})?`)) {
+        if (
+            !window.confirm(
+                `Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVnd(request.amount)})?`,
+            )
+        ) {
             return;
         }
         try {
@@ -280,44 +286,44 @@ export default function WithdrawManagementPage() {
                 </div>
 
                 <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-                <select
-                    value={organizerId}
-                    onChange={(e) => {
-                        setOrganizerId(e.target.value);
-                        setPage(1);
-                    }}
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
-                    aria-label="Lọc theo Ban tổ chức"
-                >
-                    <option value="">Tất cả Ban tổ chức</option>
-                    {organizers.map((user) => (
-                        <option key={user.id} value={user.id}>
-                            {user.profile?.fullName || user.email}
-                        </option>
-                    ))}
-                </select>
-                <form
-                    onSubmit={(e) => {
-                        e.preventDefault();
-                        setKeyword(searchTerm.trim());
-                        setPage(1);
-                    }}
-                    className="flex w-full gap-2 lg:w-80"
-                >
-                    <input
-                        type="text"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        placeholder="Mã yêu cầu, số TK, mã provider..."
-                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                    <button
-                        type="submit"
-                        className="rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                    <select
+                        value={organizerId}
+                        onChange={(e) => {
+                            setOrganizerId(e.target.value);
+                            setPage(1);
+                        }}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
+                        aria-label="Lọc theo Ban tổ chức"
                     >
-                        Tìm
-                    </button>
-                </form>
+                        <option value="">Tất cả Ban tổ chức</option>
+                        {organizers.map((user) => (
+                            <option key={user.id} value={user.id}>
+                                {user.profile?.fullName || user.email}
+                            </option>
+                        ))}
+                    </select>
+                    <form
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            setKeyword(searchTerm.trim());
+                            setPage(1);
+                        }}
+                        className="flex w-full gap-2 lg:w-80"
+                    >
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            placeholder="Mã yêu cầu, số TK, mã provider..."
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        />
+                        <button
+                            type="submit"
+                            className="rounded-lg bg-gray-900 px-3 py-2 text-sm font-medium text-white hover:bg-gray-800"
+                        >
+                            Tìm
+                        </button>
+                    </form>
                 </div>
             </div>
 
@@ -333,69 +339,7 @@ export default function WithdrawManagementPage() {
                     />
                 ) : (
                     <>
-                        <DataCardList
-                            items={requests}
-                            emptyTitle="Không có yêu cầu rút tiền nào"
-                            emptyDescription="Các yêu cầu rút tiền mới sẽ xuất hiện tại đây."
-                            renderItem={(request, index) => (
-                                <DataCard
-                                    index={
-                                        ((pagination?.currentPage || 1) - 1) *
-                                            (pagination?.pageSize || 10) +
-                                        index +
-                                        1
-                                    }
-                                    title={
-                                        <span className="font-mono text-xs">{request.requestCode}</span>
-                                    }
-                                    subtitle={request.user?.email || "—"}
-                                    badges={
-                                        <WithdrawStatusBadge
-                                            status={request.status}
-                                            meta={WITHDRAW_STATUS_META}
-                                        />
-                                    }
-                                    fields={[
-                                        {
-                                            key: "user",
-                                            label: "Người yêu cầu",
-                                            value: request.user?.profile?.fullName || "—",
-                                            className: "col-span-2",
-                                        },
-                                        {
-                                            key: "amount",
-                                            label: "Số tiền",
-                                            value: formatVnd(request.amount),
-                                        },
-                                        {
-                                            key: "role",
-                                            label: "Vai trò",
-                                            value: request.user?.role?.roleName || "—",
-                                        },
-                                        {
-                                            key: "bank",
-                                            label: "Nhận tiền",
-                                            value: `${request.bankName || "—"} · ${request.bankAccountNumber || ""}`,
-                                            className: "col-span-2",
-                                        },
-                                        {
-                                            key: "payoutReference",
-                                            label: "Mã provider",
-                                            value: request.payoutReference || "—",
-                                        },
-                                        {
-                                            key: "createdAt",
-                                            label: "Ngày tạo",
-                                            value: formatDateTime(request.createdAt),
-                                        },
-                                    ]}
-                                    footer={request.failureReason || request.note || null}
-                                    actions={renderActions(request)}
-                                />
-                            )}
-                        />
-
-                        <div className="hidden overflow-x-auto md:block">
+                        <div className="table-shell">
                             <table className="admin-table w-full min-w-[900px] table-fixed text-left text-sm text-gray-900">
                                 <thead className="text-xs">
                                     <tr>
@@ -403,10 +347,16 @@ export default function WithdrawManagementPage() {
                                         <th className="w-32 px-3 py-3 font-semibold sm:px-4">Mã</th>
                                         <th className="px-3 py-3 font-semibold sm:px-4">Người yêu cầu</th>
                                         <th className="w-28 px-3 py-3 font-semibold sm:px-4">Số tiền</th>
-                                        <th className="hidden w-40 px-3 py-3 font-semibold md:table-cell md:px-4">Nhận tiền</th>
-                                        <th className="w-28 px-3 py-3 font-semibold md:table-cell md:px-4">Mã provider</th>
+                                        <th className="hidden w-40 px-3 py-3 font-semibold md:table-cell md:px-4">
+                                            Nhận tiền
+                                        </th>
+                                        <th className="w-28 px-3 py-3 font-semibold md:table-cell md:px-4">
+                                            Mã provider
+                                        </th>
                                         <th className="w-36 px-3 py-3 font-semibold sm:px-4">Trạng thái</th>
-                                        <th className="hidden w-36 px-3 py-3 font-semibold lg:table-cell lg:px-4">Ngày tạo</th>
+                                        <th className="hidden w-36 px-3 py-3 font-semibold lg:table-cell lg:px-4">
+                                            Ngày tạo
+                                        </th>
                                         <th className="w-24 px-2 py-3 text-center font-semibold">Thao tác</th>
                                     </tr>
                                 </thead>
@@ -419,7 +369,10 @@ export default function WithdrawManagementPage() {
                                                     index +
                                                     1}
                                             </td>
-                                            <td className="truncate px-3 py-4 font-mono text-xs text-gray-600 sm:px-4" title={request.requestCode}>
+                                            <td
+                                                className="truncate px-3 py-4 font-mono text-xs text-gray-600 sm:px-4"
+                                                title={request.requestCode}
+                                            >
                                                 {request.requestCode}
                                             </td>
                                             <td className="px-3 py-4 sm:px-4">
@@ -431,7 +384,7 @@ export default function WithdrawManagementPage() {
                                                 </p>
                                                 {request.user?.role?.roleName && (
                                                     <span className="mt-1 inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-gray-600">
-                                                        {request.user.role.roleName}
+                                                        {getRoleBadge(request.user.role.roleName).label}
                                                     </span>
                                                 )}
                                             </td>
@@ -441,7 +394,9 @@ export default function WithdrawManagementPage() {
                                             <td className="hidden px-3 py-4 text-xs text-gray-600 md:table-cell md:px-4">
                                                 <p className="truncate font-medium">{request.bankName}</p>
                                                 <p className="truncate">{request.bankAccountNumber}</p>
-                                                <p className="truncate text-gray-500">{request.bankAccountName}</p>
+                                                <p className="truncate text-gray-500">
+                                                    {request.bankAccountName}
+                                                </p>
                                             </td>
                                             <td className="hidden px-3 py-4 font-mono text-xs text-gray-600 md:table-cell md:px-4">
                                                 <p className="truncate" title={request.payoutReference || ""}>
@@ -452,9 +407,15 @@ export default function WithdrawManagementPage() {
                                                 </p>
                                             </td>
                                             <td className="px-3 py-4 sm:px-4">
-                                                <WithdrawStatusBadge status={request.status} meta={WITHDRAW_STATUS_META} />
+                                                <WithdrawStatusBadge
+                                                    status={request.status}
+                                                    meta={WITHDRAW_STATUS_META}
+                                                />
                                                 {request.failureReason && (
-                                                    <p className="mt-1 truncate text-xs text-rose-500" title={request.failureReason}>
+                                                    <p
+                                                        className="mt-1 truncate text-xs text-rose-500"
+                                                        title={request.failureReason}
+                                                    >
                                                         {request.failureReason}
                                                     </p>
                                                 )}

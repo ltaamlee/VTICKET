@@ -1,12 +1,7 @@
+import { formatDateTime as formatDateTimeShared } from "../../../utils/date";
+
 function formatDateTime(value) {
-    if (!value) return "";
-    return new Date(value).toLocaleString("vi-VN", {
-        hour: "2-digit",
-        minute: "2-digit",
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-    });
+    return formatDateTimeShared(value, "");
 }
 
 

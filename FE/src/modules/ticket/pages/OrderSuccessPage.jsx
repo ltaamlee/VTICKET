@@ -3,21 +3,11 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
+import { InfoLine } from "../../../components/common/detail/DetailSection";
 import { getOrder } from "../services/orderService";
 
 function formatVnd(value) {
     return `${Number(value || 0).toLocaleString("vi-VN")} đ`;
-}
-
-function InfoLine({ label, value }) {
-    return (
-        <div className="flex items-start justify-between gap-4 text-sm">
-            <span className="shrink-0 text-slate-500">{label}</span>
-            <span className="min-w-0 break-words text-right font-medium text-slate-900">
-                {value || "—"}
-            </span>
-        </div>
-    );
 }
 
 export default function OrderSuccessPage() {
@@ -56,9 +46,7 @@ export default function OrderSuccessPage() {
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:py-14">
                 <div className="mx-auto max-w-2xl">
                     {loading && (
-                        <p className="text-center text-sm text-slate-500">
-                            Đang kiểm tra đơn hàng...
-                        </p>
+                        <p className="text-center text-sm text-slate-500">Đang kiểm tra đơn hàng...</p>
                     )}
 
                     {error && <Alert variant="error">{error}</Alert>}
@@ -100,10 +88,7 @@ export default function OrderSuccessPage() {
                             <div className="mt-6 space-y-7">
                                 {/* Mã đơn hàng */}
                                 <div>
-                                    <InfoLine
-                                        label="Mã đơn hàng"
-                                        value={order.orderCode}
-                                    />
+                                    <InfoLine label="Mã đơn hàng" value={order.orderCode} />
                                 </div>
 
                                 {/* Thông tin khách hàng */}
@@ -113,18 +98,9 @@ export default function OrderSuccessPage() {
                                     </h2>
 
                                     <div className="mt-3 space-y-3 border-y border-slate-200 py-4">
-                                        <InfoLine
-                                            label="Họ tên"
-                                            value={order.buyer?.fullName}
-                                        />
-                                        <InfoLine
-                                            label="Số điện thoại"
-                                            value={order.buyer?.phone}
-                                        />
-                                        <InfoLine
-                                            label="Email"
-                                            value={order.buyer?.email}
-                                        />
+                                        <InfoLine label="Họ tên" value={order.buyer?.fullName} />
+                                        <InfoLine label="Số điện thoại" value={order.buyer?.phone} />
+                                        <InfoLine label="Email" value={order.buyer?.email} />
                                     </div>
                                 </section>
 

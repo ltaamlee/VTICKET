@@ -11,12 +11,13 @@ class OrganizerEventController {
 
     // Lấy danh sách sự kiện
     getEvents = asyncHandler(async (req, res) => {
-        const { page = 1, keyword = "", status = "", categoryId = "" } = req.query;
+        const { page = 1, pageSize, keyword = "", status = "", categoryId = "" } = req.query;
         const approvedOnly = req.query.approvedOnly === "true";
 
         const result = await this.organizerEventService.getEvents({
             organizerId: req.user.id,
             page,
+            pageSize,
             keyword,
             status,
             categoryId,

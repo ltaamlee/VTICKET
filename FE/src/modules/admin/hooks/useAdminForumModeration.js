@@ -80,7 +80,7 @@ export function useAdminForumModeration() {
         if (activeTab === "comments") {
             return getForumComments({
                 page,
-                limit: pageSize,
+                pageSize,
                 keyword,
                 status,
                 postId: postIdFilter?.id || "",
@@ -89,7 +89,7 @@ export function useAdminForumModeration() {
 
         return getForumPosts({
             page,
-            limit: pageSize,
+            pageSize,
             keyword,
             status,
             eventId,

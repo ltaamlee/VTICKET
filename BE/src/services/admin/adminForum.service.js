@@ -6,8 +6,10 @@ const {
     NotFoundException,
 } = require("../../exceptions");
 
-const VALID_POST_STATUSES = ["VISIBLE", "HIDDEN", "DELETED"];
-const VALID_COMMENT_STATUSES = ["VISIBLE", "HIDDEN", "DELETED"];
+const {
+    FORUM_POST_STATUSES: VALID_POST_STATUSES,
+    FORUM_COMMENT_STATUSES: VALID_COMMENT_STATUSES,
+} = require("../../shared/constants");
 
 const ADMIN_AUTHOR_SELECT = {
     id: true,
@@ -94,13 +96,14 @@ class AdminForumService {
      */
     async getPosts({
         page = 1,
+        pageSize: requestedPageSize,
         limit,
         keyword = "",
         status = "",
         eventId = "",
     } = {}) {
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
-        const pageSize = await resolvePageSize(limit);
+        const pageSize = await resolvePageSize(requestedPageSize || limit);
         const skip = (currentPage - 1) * pageSize;
 
         const andConditions = [];
@@ -295,13 +298,14 @@ class AdminForumService {
      */
     async getComments({
         page = 1,
+        pageSize: requestedPageSize,
         limit,
         keyword = "",
         status = "",
         postId = "",
     } = {}) {
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
-        const pageSize = await resolvePageSize(limit);
+        const pageSize = await resolvePageSize(requestedPageSize || limit);
         const skip = (currentPage - 1) * pageSize;
 
         const andConditions = [];

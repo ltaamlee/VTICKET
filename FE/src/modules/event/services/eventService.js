@@ -1,29 +1,8 @@
 import { apiRequest } from "../../../services/api";
+import { buildQuery } from "../../../utils/query";
 
-/**
- * Service API cho phân hệ sự kiện công khai (Public Events)
- */
-
-/**
- * Lấy danh sách sự kiện kèm bộ lọc, tìm kiếm, phân trang và sắp xếp
- * @param {Object} queryParams 
- * @returns {Promise<Object>}
- */
 export async function getEvents(queryParams = {}) {
-    const params = new URLSearchParams();
-
-    Object.entries(queryParams).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-            params.append(key, String(value));
-        }
-    });
-
-    const queryString = params.toString();
-    const endpoint = queryString ? `/events?${queryString}` : "/events";
-
-    return apiRequest(endpoint, {
-        method: "GET",
-    });
+    return apiRequest(`/events${buildQuery(queryParams)}`, { method: "GET" });
 }
 
 /**

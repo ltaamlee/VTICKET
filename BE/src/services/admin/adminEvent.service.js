@@ -18,6 +18,7 @@ class AdminEventService extends BaseService {
 
     async getEvents({
         page = 1,
+        pageSize: requestedPageSize,
         keyword = "",
         status = "",
         categoryId = "",
@@ -25,7 +26,7 @@ class AdminEventService extends BaseService {
     } = {}) {
         await syncEndedEvents();
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =

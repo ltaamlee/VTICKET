@@ -1,22 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-    RotateCcw,
-    Image,
-    Type,
-    LoaderCircle,
-    List,
-    Upload,
-    Sun,
-    Moon,
-    Monitor,
-    Palette,
-} from "lucide-react";
+import { RotateCcw, Image, Type, LoaderCircle, List, Upload, Sun, Moon, Monitor, Palette, } from "lucide-react";
 
 import Button from "../../../components/common/button/Button";
 import { Alert } from "../../../components/common/Arlet";
 import { getSettings, updateSettings } from "../services/systemService";
 import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
-import { apiRequest } from "../../../services/api";
+import { uploadImage } from "../../../services/upload";
+import { unwrapData } from "../../../utils/apiResponse";
 import {
     buildBrandPalette,
     DEFAULT_BRAND_COLOR,
@@ -274,16 +264,9 @@ function General({ onAlert }) {
 
         try {
             setError("");
-            const formData = new FormData();
-            formData.append("file", file);
-            formData.append("folder", "vticket/system");
+            const response = await uploadImage(file, "vticket/system");
 
-            const response = await apiRequest("/upload/image", {
-                method: "POST",
-                body: formData,
-            });
-
-            const uploadedUrl = response?.data?.url || response?.url;
+            const uploadedUrl = unwrapData(response)?.url;
             if (!uploadedUrl) {
                 throw new Error("Không nhận được đường dẫn ảnh từ máy chủ.");
             }
@@ -511,15 +494,12 @@ function General({ onAlert }) {
                                 <Monitor size={16} />
                                 Xem trước hiển thị
                             </label>
-
-                            <div className="flex flex-col justify-center rounded-xl border border-gray-200 px-5 py-6">
-                                <div className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 shadow-sm">
-                                    <PreviewFrame
-                                        theme="light"
-                                        palette={palette}
-                                        form={form}
-                                    />
-                                </div>
+                            <div className="w-full max-w-lg overflow-hidden rounded-xl border border-gray-200 shadow-sm">
+                                <PreviewFrame
+                                    theme="light"
+                                    palette={palette}
+                                    form={form}
+                                />
                             </div>
                         </div>
                     </div>
@@ -602,8 +582,6 @@ function General({ onAlert }) {
                                         primaryColor: nextColor,
                                     }));
 
-                                    // Ap dung ngay vao tai lieu de nguoi dung
-                                    // thay mau xem truoc duoc ngay.
                                     updateLocalSettings({
                                         primaryColor: nextColor,
                                     });

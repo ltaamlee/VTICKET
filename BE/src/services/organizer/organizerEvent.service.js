@@ -223,6 +223,7 @@ class OrganizerEventService extends BaseService {
     async getEvents({
         organizerId,
         page = 1,
+        pageSize: requestedPageSize,
         keyword = "",
         status = "",
         categoryId = "",
@@ -232,7 +233,7 @@ class OrganizerEventService extends BaseService {
         await syncEndedEvents();
 
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =
@@ -263,11 +264,11 @@ class OrganizerEventService extends BaseService {
             ];
         }
 
-        if (status) {
+        // approvedOnly là ràng buộc an toàn cho màn check-in: không được bị status ghi đè.
+        if (status && !approvedOnly) {
             if (!isValidEventStatus(status)) {
                 this.throwError("Trạng thái sự kiện không hợp lệ");
             }
-
             where.status = status;
         }
 

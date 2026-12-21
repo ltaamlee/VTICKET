@@ -82,6 +82,7 @@ export default function AccountLayout({ children, embedded = false }) {
     // Xác định mục đang active
     const getActiveItem = () => {
         if (location.pathname === "/my-tickets") return "tickets";
+        if (location.pathname === "/my-resales") return "resales";
         if (location.pathname.startsWith("/wallet")) return "wallet";
         if (location.pathname.endsWith("/profile")) return "info";
         return "";

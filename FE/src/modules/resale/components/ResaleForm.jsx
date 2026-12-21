@@ -1,12 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-    Ticket,
-    Clock,
-    MapPin,
-    TrendingDown,
-    TrendingUp,
-    Repeat2,
-} from "lucide-react";
+import { Ticket, Clock, MapPin, TrendingDown, TrendingUp, Repeat2, } from "lucide-react";
 
 import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
@@ -19,11 +12,6 @@ import {
     formatResalePrice,
 } from "../constants/resaleConstants";
 
-/**
- * ResaleForm - Modal đăng tin bán lại vé.
- * Hiển thị thông tin vé được chọn, gợi ý nhanh các mức giá và
- * cho phép nhập giá bán lại tùy ý.
- */
 export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
     const [price, setPrice] = useState(0);
     const [loading, setLoading] = useState(false);
@@ -41,7 +29,6 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
     const seat = ticket?.seat;
     const originalPrice = Number(ticketType.price || 0);
 
-    // Các mức giá gợi ý dựa trên giá gốc
     const suggestions = useMemo(() => {
         if (!originalPrice) return [];
         return [

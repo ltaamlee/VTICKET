@@ -2,23 +2,19 @@ const asyncHandler = require("../../../utils/asyncHandler");
 const sendResponse = require("../../../utils/sendResponse");
 const bankAccountService = require("../../../services/wallet/bankAccount.service");
 
-/**
- * Tài khoản ngân hàng nhận tiền của chính người dùng đang đăng nhập.
- * Mọi thao tác đều giới hạn trong tài khoản của req.user.id.
- */
 class BankAccountController {
     constructor(service = bankAccountService) {
         this.bankAccountService = service;
     }
 
     // GET /wallet/bank-accounts
-    list = asyncHandler(async (req, res) => {
+    getBankAccounts = asyncHandler(async (req, res) => {
         const result = await this.bankAccountService.listBankAccounts(req.user.id);
         return sendResponse(res, 200, "Lấy danh sách tài khoản ngân hàng thành công", result);
     });
 
     // POST /wallet/bank-accounts
-    create = asyncHandler(async (req, res) => {
+    createBankAccount = asyncHandler(async (req, res) => {
         const account = await this.bankAccountService.createBankAccount(req.user.id, {
             bankBin: req.body.bankBin,
             bankCode: req.body.bankCode,
@@ -30,7 +26,7 @@ class BankAccountController {
     });
 
     // PUT /wallet/bank-accounts/:id
-    update = asyncHandler(async (req, res) => {
+    updateBankAccount = asyncHandler(async (req, res) => {
         const account = await this.bankAccountService.updateBankAccount(
             req.user.id,
             req.params.id,
@@ -46,7 +42,7 @@ class BankAccountController {
     });
 
     // POST /wallet/bank-accounts/:id/default
-    setDefault = asyncHandler(async (req, res) => {
+    setDefaultBankAccount = asyncHandler(async (req, res) => {
         const account = await this.bankAccountService.setDefaultBankAccount(
             req.user.id,
             req.params.id
@@ -55,7 +51,7 @@ class BankAccountController {
     });
 
     // DELETE /wallet/bank-accounts/:id
-    remove = asyncHandler(async (req, res) => {
+    deleteBankAccount = asyncHandler(async (req, res) => {
         const result = await this.bankAccountService.deleteBankAccount(
             req.user.id,
             req.params.id
@@ -64,4 +60,13 @@ class BankAccountController {
     });
 }
 
-module.exports = new BankAccountController();
+const instance = new BankAccountController();
+Object.assign(instance, {
+    list: instance.getBankAccounts,
+    create: instance.createBankAccount,
+    update: instance.updateBankAccount,
+    setDefault: instance.setDefaultBankAccount,
+    remove: instance.deleteBankAccount,
+});
+
+module.exports = instance;

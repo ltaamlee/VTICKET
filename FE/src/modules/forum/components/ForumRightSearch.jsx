@@ -40,7 +40,7 @@ function ForumRightSearch() {
         const timer = setTimeout(async () => {
             try {
                 setLoading(true);
-                const res = await getPosts({ keyword: trimmed, limit: 8 });
+                const res = await getPosts({ keyword: trimmed, pageSize: 8 });
                 if (!cancelled) {
                     setResults(res?.data?.posts || res?.data?.items || []);
                 }

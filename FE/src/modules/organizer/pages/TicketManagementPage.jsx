@@ -14,15 +14,10 @@ import {
 import IconButton from "../../../components/common/button/IconButton";
 import Pagination from "../../../components/common/Pagination";
 import { TableStateRow } from "../../../components/common/table/TableState";
-import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import StatCard from "../../../components/common/stats/StatCard";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEvents } from "../services/eventService";
-import {
-    getEventTickets,
-    getEventTicketStats,
-    getTicketDetail,
-} from "../services/ticketService";
+import { getEventTickets, getEventTicketStats, getTicketDetail } from "../services/ticketService";
 
 const TICKET_PAGE_SIZE = 20;
 
@@ -48,10 +43,7 @@ const statusStyles = {
 };
 
 const statusLabels = Object.fromEntries(
-    ticketStatuses.filter((status) => status.value).map((status) => [
-        status.value,
-        status.label,
-    ])
+    ticketStatuses.filter((status) => status.value).map((status) => [status.value, status.label]),
 );
 
 const currency = new Intl.NumberFormat("vi-VN", {
@@ -61,11 +53,7 @@ const currency = new Intl.NumberFormat("vi-VN", {
 });
 
 function getTicketOwner(ticket) {
-    return (
-        ticket?.user?.profile?.fullName ||
-        ticket?.user?.email ||
-        "Khách hàng"
-    );
+    return ticket?.user?.profile?.fullName || ticket?.user?.email || "Khách hàng";
 }
 
 function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
@@ -95,21 +83,16 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
         async function loadEvents() {
             setEventsLoading(true);
             try {
-                const firstResponse = await getEvents({ page: 1 });
+                const firstResponse = await getEvents({ page: 1, pageSize: 100 });
                 const firstData = firstResponse.data;
                 const firstEvents = firstData?.events;
                 if (!Array.isArray(firstEvents)) {
                     throw new Error("Dữ liệu sự kiện trả về không hợp lệ.");
                 }
 
-                const totalEventPages = Math.max(
-                    1,
-                    Number(firstData?.pagination?.totalPages) || 1
-                );
+                const totalEventPages = Math.max(1, Number(firstData?.pagination?.totalPages) || 1);
                 const remainingPages = await Promise.all(
-                    Array.from({ length: totalEventPages - 1 }, (_, index) =>
-                        getEvents({ page: index + 2 })
-                    )
+                    Array.from({ length: totalEventPages - 1 }, (_, index) => getEvents({ page: index + 2, pageSize: 100 })),
                 );
                 const allEvents = [
                     ...firstEvents,
@@ -128,9 +111,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                 }
             } catch (requestError) {
                 if (!cancelled) {
-                    setError(
-                        requestError.message || "Không thể tải danh sách sự kiện."
-                    );
+                    setError(requestError.message || "Không thể tải danh sách sự kiện.");
                 }
             } finally {
                 if (!cancelled) setEventsLoading(false);
@@ -177,9 +158,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
             })
             .catch((requestError) => {
                 if (cancelled) return;
-                setError(
-                    requestError.message || "Không thể tải danh sách vé."
-                );
+                setError(requestError.message || "Không thể tải danh sách vé.");
                 setTickets([]);
                 setStats(null);
             })
@@ -204,9 +183,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
             })
             .catch((requestError) => {
                 if (!cancelled) {
-                    setActionError(
-                        requestError.message || "Không thể tải thông tin vé."
-                    );
+                    setActionError(requestError.message || "Không thể tải thông tin vé.");
                     setSelectedTicketId("");
                 }
             })
@@ -249,38 +226,32 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
     return (
         <div className="space-y-6">
             {!isEmbedded && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">
-                        Quản lý vé
-                    </h1>
-                </div>
-                <label className="w-full sm:max-w-sm">
-                    <span className="mb-1.5 block text-xs font-semibold text-slate-600">
-                        Sự kiện
-                    </span>
-                    <select
-                        value={eventId}
-                        onChange={(event) => handleEventChange(event.target.value)}
-                        disabled={eventsLoading || !events.length}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100"
-                    >
-                        {events.length ? (
-                            events.map((event) => (
-                                <option key={event.id} value={event.id}>
-                                    {event.name}
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold text-slate-900">Quản lý vé</h1>
+                    </div>
+                    <label className="w-full sm:max-w-sm">
+                        <span className="mb-1.5 block text-xs font-semibold text-slate-600">Sự kiện</span>
+                        <select
+                            value={eventId}
+                            onChange={(event) => handleEventChange(event.target.value)}
+                            disabled={eventsLoading || !events.length}
+                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100"
+                        >
+                            {events.length ? (
+                                events.map((event) => (
+                                    <option key={event.id} value={event.id}>
+                                        {event.name}
+                                    </option>
+                                ))
+                            ) : (
+                                <option value="">
+                                    {eventsLoading ? "Đang tải sự kiện..." : "Chưa có sự kiện"}
                                 </option>
-                            ))
-                        ) : (
-                            <option value="">
-                                {eventsLoading
-                                    ? "Đang tải sự kiện..."
-                                    : "Chưa có sự kiện"}
-                            </option>
-                        )}
-                    </select>
-                </label>
-            </div>
+                            )}
+                        </select>
+                    </label>
+                </div>
             )}
 
             {error && !eventId && (
@@ -302,11 +273,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                         <CircleAlert className="h-4 w-4 shrink-0" />
                         {actionError}
                     </span>
-                    <button
-                        type="button"
-                        aria-label="Đóng thông báo"
-                        onClick={() => setActionError("")}
-                    >
+                    <button type="button" aria-label="Đóng thông báo" onClick={() => setActionError("")}>
                         <X className="h-4 w-4" />
                     </button>
                 </div>
@@ -352,31 +319,24 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
                             {!isEmbedded && (
-                            <div className="min-w-0">
-                                <h2 className="truncate font-semibold text-slate-900">
-                                    {selectedEvent?.name || "Danh sách vé"}
-                                </h2>
-                                {selectedEvent?.startAt && (
-                                    <p className="mt-1 text-xs text-slate-500">
-                                        {new Date(selectedEvent.startAt).toLocaleDateString(
-                                            "vi-VN"
-                                        )}
-                                    </p>
-                                )}
-                            </div>
+                                <div className="min-w-0">
+                                    <h2 className="truncate font-semibold text-slate-900">
+                                        {selectedEvent?.name || "Danh sách vé"}
+                                    </h2>
+                                    {selectedEvent?.startAt && (
+                                        <p className="mt-1 text-xs text-slate-500">
+                                            {new Date(selectedEvent.startAt).toLocaleDateString("vi-VN")}
+                                        </p>
+                                    )}
+                                </div>
                             )}
                             <div className="flex flex-col gap-2 sm:flex-row">
-                                <form
-                                    onSubmit={handleSearch}
-                                    className="flex min-w-0 gap-2"
-                                >
+                                <form onSubmit={handleSearch} className="flex min-w-0 gap-2">
                                     <div className="relative min-w-0 flex-1 sm:w-64">
                                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                                         <input
                                             value={keywordInput}
-                                            onChange={(event) =>
-                                                setKeywordInput(event.target.value)
-                                            }
+                                            onChange={(event) => setKeywordInput(event.target.value)}
                                             placeholder="Tìm mã vé..."
                                             className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
                                         />
@@ -399,10 +359,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                     className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-500"
                                 >
                                     {ticketStatuses.map((ticketStatus) => (
-                                        <option
-                                            key={ticketStatus.value || "all"}
-                                            value={ticketStatus.value}
-                                        >
+                                        <option key={ticketStatus.value || "all"} value={ticketStatus.value}>
                                             {ticketStatus.label}
                                         </option>
                                     ))}
@@ -420,110 +377,57 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                             </div>
                         )}
 
-                        <DataCardList
-                            items={tickets}
-                            loading={loading}
-                            loadingTitle="Đang tải vé..."
-                            emptyTitle="Không tìm thấy vé"
-                            emptyDescription="Thử thay đổi từ khóa hoặc bộ lọc."
-                            className="p-4 pt-0"
-                            renderItem={(ticket, index) => (
-                                <DataCard
-                                    key={ticket.id}
-                                    index={(page - 1) * TICKET_PAGE_SIZE + index + 1}
-                                    title={
-                                        <button
-                                            type="button"
-                                            onClick={() => openTicketDetails(ticket.id)}
-                                            className="max-w-full truncate font-semibold text-indigo-700 hover:underline"
-                                            title={ticket.ticketCode}
-                                        >
-                                            {ticket.ticketCode}
-                                        </button>
-                                    }
-                                    subtitle={getTicketOwner(ticket)}
-                                    badges={
-                                        <span
-                                            className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.status] || "bg-slate-100 text-slate-600"}`}
-                                        >
-                                            {statusLabels[ticket.status] || ticket.status}
-                                        </span>
-                                    }
-                                    fields={[
-                                        {
-                                            key: "type",
-                                            label: "Loại vé",
-                                            value: ticket.ticketType?.name || "—",
-                                        },
-                                        {
-                                            key: "seat",
-                                            label: "Chỗ ngồi",
-                                            value: ticket.seat
-                                                ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
-                                                : "Không chọn ghế",
-                                        },
-                                    ]}
-                                    actions={
-                                        <IconButton
-                                            icon="view"
-                                            variant="view"
-                                            title="Xem chi tiết"
-                                            onClick={() => openTicketDetails(ticket.id)}
-                                        />
-                                    }
-                                />
-                            )}
-                        />
-
-                        <div className="hidden w-full min-w-0 overflow-x-auto md:block">
+                        <div className="table-shell">
                             <table className="data-table w-full min-w-[760px] table-fixed text-left text-sm">
                                 <thead className="text-xs">
                                     <tr>
                                         <th className="w-[6%] px-3 py-3 font-semibold sm:px-4">STT</th>
                                         <th className="w-[16%] px-3 py-3 font-semibold sm:px-4">Mã vé</th>
-                                        <th className="w-[24%] px-3 py-3 font-semibold sm:px-4">Khách hàng</th>
-                                        <th className="hidden w-[14%] px-3 py-3 font-semibold md:table-cell md:px-4">Loại vé</th>
-                                        <th className="w-[14%] px-3 py-3 font-semibold sm:px-4">Trạng thái</th>
-                                        <th className="hidden w-[16%] px-3 py-3 font-semibold lg:table-cell lg:px-4">Chỗ ngồi</th>
-                                        <th className="w-[10%] px-3 py-3 text-right font-semibold sm:px-4">Thao tác</th>
+                                        <th className="w-[24%] px-3 py-3 font-semibold sm:px-4">
+                                            Khách hàng
+                                        </th>
+                                        <th className="hidden w-[14%] px-3 py-3 font-semibold md:table-cell md:px-4">
+                                            Loại vé
+                                        </th>
+                                        <th className="w-[14%] px-3 py-3 font-semibold sm:px-4">
+                                            Trạng thái
+                                        </th>
+                                        <th className="hidden w-[16%] px-3 py-3 font-semibold lg:table-cell lg:px-4">
+                                            Chỗ ngồi
+                                        </th>
+                                        <th className="w-[10%] px-3 py-3 text-right font-semibold sm:px-4">
+                                            Thao tác
+                                        </th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
                                         <tr>
-                                            <td
-                                                colSpan={7}
-                                                className="px-5 py-12 text-center text-slate-500"
-                                            >
+                                            <td colSpan={7} className="px-5 py-12 text-center text-slate-500">
                                                 <LoaderCircle className="mx-auto h-5 w-5 animate-spin" />
                                                 <span className="mt-2 block">Đang tải vé...</span>
                                             </td>
                                         </tr>
                                     ) : tickets.length ? (
                                         tickets.map((ticket, index) => (
-                                            <tr
-                                                key={ticket.id}
-                                                className="transition hover:bg-slate-50"
-                                            >
+                                            <tr key={ticket.id} className="transition hover:bg-slate-50">
                                                 <td className="px-3 py-4 text-slate-500 sm:px-4">
-                                                    {(page - 1) *
-                                                        TICKET_PAGE_SIZE +
-                                                        index +
-                                                        1}
+                                                    {(page - 1) * TICKET_PAGE_SIZE + index + 1}
                                                 </td>
                                                 <td className="truncate px-3 py-4 sm:px-4">
                                                     <button
                                                         type="button"
-                                                        onClick={() =>
-                                                            openTicketDetails(ticket.id)
-                                                        }
+                                                        onClick={() => openTicketDetails(ticket.id)}
                                                         className="max-w-full truncate font-semibold text-indigo-700 hover:underline"
                                                         title={ticket.ticketCode}
                                                     >
                                                         {ticket.ticketCode}
                                                     </button>
                                                 </td>
-                                                <td className="truncate px-3 py-4 text-slate-700 sm:px-4" title={getTicketOwner(ticket)}>
+                                                <td
+                                                    className="truncate px-3 py-4 text-slate-700 sm:px-4"
+                                                    title={getTicketOwner(ticket)}
+                                                >
                                                     {getTicketOwner(ticket)}
                                                 </td>
                                                 <td className="hidden truncate px-3 py-4 text-slate-700 md:table-cell md:px-4">
@@ -531,12 +435,12 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                                 </td>
                                                 <td className="px-3 py-4 sm:px-4">
                                                     <span
-                                                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[ticket.status] ||
+                                                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
+                                                            statusStyles[ticket.status] ||
                                                             "bg-slate-100 text-slate-600"
-                                                            }`}
+                                                        }`}
                                                     >
-                                                        {statusLabels[ticket.status] ||
-                                                            ticket.status}
+                                                        {statusLabels[ticket.status] || "Không xác định"}
                                                     </span>
                                                 </td>
                                                 <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
@@ -550,9 +454,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                                             icon="view"
                                                             variant="view"
                                                             title="Xem chi tiết"
-                                                            onClick={() =>
-                                                                openTicketDetails(ticket.id)
-                                                            }
+                                                            onClick={() => openTicketDetails(ticket.id)}
                                                         />
                                                     </div>
                                                 </td>
@@ -584,12 +486,8 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
             {!eventsLoading && !events.length && !error && (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
                     <Ticket className="mx-auto h-8 w-8 text-slate-300" />
-                    <p className="mt-3 font-semibold text-slate-800">
-                        Chưa có sự kiện để quản lý vé
-                    </p>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Tạo sự kiện trước để xem danh sách vé.
-                    </p>
+                    <p className="mt-3 font-semibold text-slate-800">Chưa có sự kiện để quản lý vé</p>
+                    <p className="mt-1 text-sm text-slate-500">Tạo sự kiện trước để xem danh sách vé.</p>
                 </div>
             )}
 
@@ -640,17 +538,15 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                         </p>
                                         {selectedTicket.event?.startAt && (
                                             <p className="mt-1 text-sm text-slate-600">
-                                                {new Date(
-                                                    selectedTicket.event.startAt
-                                                ).toLocaleString("vi-VN")}
+                                                {new Date(selectedTicket.event.startAt).toLocaleString(
+                                                    "vi-VN",
+                                                )}
                                             </p>
                                         )}
                                     </div>
                                     <dl className="space-y-4">
                                         <div>
-                                            <dt className="text-xs text-slate-500">
-                                                Khách hàng
-                                            </dt>
+                                            <dt className="text-xs text-slate-500">Khách hàng</dt>
                                             <dd className="mt-1 text-sm font-medium text-slate-800">
                                                 {getTicketOwner(selectedTicket)}
                                             </dd>
@@ -661,34 +557,25 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                             )}
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-slate-500">
-                                                Loại vé
-                                            </dt>
+                                            <dt className="text-xs text-slate-500">Loại vé</dt>
                                             <dd className="mt-1 text-sm font-medium text-slate-800">
                                                 {selectedTicket.ticketType?.name} ·{" "}
-                                                {currency.format(
-                                                    selectedTicket.ticketType?.price || 0
-                                                )}
+                                                {currency.format(selectedTicket.ticketType?.price || 0)}
                                             </dd>
                                         </div>
                                         <div>
-                                            <dt className="text-xs text-slate-500">
-                                                Trạng thái
-                                            </dt>
+                                            <dt className="text-xs text-slate-500">Trạng thái</dt>
                                             <dd className="mt-1 text-sm font-medium text-slate-800">
-                                                {statusLabels[selectedTicket.status] ||
-                                                    selectedTicket.status}
+                                                {statusLabels[selectedTicket.status] || "Không xác định"}
                                             </dd>
                                         </div>
                                         {selectedTicket.checkInAt && (
                                             <div>
-                                                <dt className="text-xs text-slate-500">
-                                                    Thời gian check-in
-                                                </dt>
+                                                <dt className="text-xs text-slate-500">Thời gian check-in</dt>
                                                 <dd className="mt-1 text-sm text-slate-800">
-                                                    {new Date(
-                                                        selectedTicket.checkInAt
-                                                    ).toLocaleString("vi-VN")}
+                                                    {new Date(selectedTicket.checkInAt).toLocaleString(
+                                                        "vi-VN",
+                                                    )}
                                                 </dd>
                                             </div>
                                         )}

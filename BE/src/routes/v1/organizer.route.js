@@ -14,6 +14,8 @@ const organizerZoneController = require("../../controllers/v1/organizer/organize
 const organizerTicketController = require("../../controllers/v1/organizer/organizerTicket.controller");
 const organizerDashboardController = require("../../controllers/v1/organizer/organizerDashboard.controller");
 const organizerEventSessionController = require("../../controllers/v1/organizer/organizerEventSession.controller");
+const organizerResaleController = require("../../controllers/v1/organizer/organizerResale.controller");
+const organizerOrderController = require("../../controllers/v1/organizer/organizerOrder.controller");
 
 // ==========================================
 // 1. NHÓM ĐĂNG KÝ LÀM BAN TỔ CHỨC (Cần đăng nhập)
@@ -28,6 +30,17 @@ router.use(authenticate);
 router.use(authorize("ORGANIZER"));
 router.get("/categories", organizerCategoryController.getCategories);
 router.get("/dashboard", organizerDashboardController.getDashboardData);
+router.get("/dashboard/revenue", organizerDashboardController.getRevenueReport);
+
+// Orders (chỉ các đơn có vé thuộc sự kiện của organizer hiện tại)
+router.get("/orders", organizerOrderController.getOrders);
+router.get("/orders/:id", organizerOrderController.getOrderDetail);
+
+// Resale (chỉ các tin thuộc sự kiện của organizer hiện tại)
+router.get("/resales/filters", organizerResaleController.getFilters);
+router.get("/resales/overview", organizerResaleController.getOverview);
+router.get("/resales", organizerResaleController.listResaleListings);
+router.get("/resales/:id", organizerResaleController.getResaleListingDetail);
 
 // Event
 router.get("/events", organizerEventController.getEvents);
@@ -40,44 +53,17 @@ router.delete("/events/:id", organizerEventController.deleteEvent);
 router.patch("/events/:id/submit", organizerEventController.submitEvent);
 
 // Event Sessions
-router.get(
-    "/events/:eventId/sessions",
-    organizerEventSessionController.getSessions
-);
-router.get(
-    "/events/:eventId/sessions/:sessionId",
-    organizerEventSessionController.getSessionDetail
-);
-router.post(
-    "/events/:eventId/sessions",
-    organizerEventSessionController.createSession
-);
-router.patch(
-    "/events/:eventId/sessions/:sessionId",
-    organizerEventSessionController.updateSession
-);
-router.delete(
-    "/events/:eventId/sessions/:sessionId",
-    organizerEventSessionController.deleteSession
-);
-router.post(
-    "/events/:eventId/sessions/check-conflict",
-    organizerEventSessionController.checkTimeConflict
-);
+router.get( "/events/:eventId/sessions", organizerEventSessionController.getSessions );
+router.get( "/events/:eventId/sessions/:sessionId", organizerEventSessionController.getSessionDetail );
+router.post( "/events/:eventId/sessions", organizerEventSessionController.createSession );
+router.patch( "/events/:eventId/sessions/:sessionId", organizerEventSessionController.updateSession );
+router.delete( "/events/:eventId/sessions/:sessionId", organizerEventSessionController.deleteSession );
+router.post( "/events/:eventId/sessions/check-conflict", organizerEventSessionController.checkTimeConflict );
 
 // Tickets
-router.get(
-    "/events/:eventId/ticket-types",
-    organizerTicketController.getTicketTypes
-);
-router.get(
-    "/events/:eventId/ticket-stats",
-    organizerTicketController.getEventTicketStats
-);
-router.get(
-    "/events/:eventId/tickets",
-    organizerTicketController.getEventTickets
-);
+router.get( "/events/:eventId/ticket-types", organizerTicketController.getTicketTypes );
+router.get( "/events/:eventId/ticket-stats", organizerTicketController.getEventTicketStats );
+router.get( "/events/:eventId/tickets", organizerTicketController.getEventTickets );
 router.post("/events/:eventId/check-in", organizerTicketController.checkInQr);
 router.get("/tickets/:id", organizerTicketController.getTicketDetail);
 router.post("/tickets/:id/check-in", organizerTicketController.checkInTicket);

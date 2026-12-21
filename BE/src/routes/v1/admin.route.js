@@ -15,20 +15,35 @@ const adminOrganizerRequestController = require("../../controllers/v1/admin/admi
 const adminForumController = require("../../controllers/v1/admin/adminForum.controller");
 const adminWithdrawController = require("../../controllers/v1/admin/adminWithdraw.controller");
 const adminSupportController = require("../../controllers/v1/admin/adminSupport.controller");
+const adminResaleController = require("../../controllers/v1/admin/adminResale.controller");
+const adminOrderController = require("../../controllers/v1/admin/adminOrder.controller");
 
 router.use(authenticate);
 router.use(authorize("ADMIN"));
+
+// Quản lý sàn resale
+router.get("/resales/overview", adminResaleController.getOverview);
+router.get("/resales/filters", adminResaleController.getFilters);
+router.get("/resales", adminResaleController.listResaleListings);
+router.get("/resales/:id", adminResaleController.getResaleListingDetail);
+router.get("/resales/:id/history", adminResaleController.getResaleListingHistory);
+router.patch("/resales/:id/hide", adminResaleController.hideResaleListing);
+router.patch("/resales/:id/restore", adminResaleController.restoreResaleListing);
 
 router.get("/dashboard", adminDashboardController.getDashboardData);
 router.get("/dashboard/activities", adminDashboardController.getRecentActivities);
 router.get("/dashboard/alerts", adminDashboardController.getSystemAlerts);
 router.get("/pending-counts", adminDashboardController.getPendingCounts);
 
+// Quản lý đơn hàng
+router.get("/orders", adminOrderController.getOrders);
+router.get("/orders/:id", adminOrderController.getOrderDetail);
+
 // Users
 router.get("/users", adminUserController.getUsers)
 router.get("/user-stats", adminUserController.getUserStats);
-// Tra tài khoản theo email - phải đặt TRƯỚC /users/:id để không bị hiểu là id.
 router.get("/users/lookup", adminUserController.findByEmail);
+router.get("/users/:id", adminUserController.getUserDetail);
 router.put("/users/:id", adminUserController.updateUser);
 router.delete("/users/:id", adminUserController.deleteUser);
 

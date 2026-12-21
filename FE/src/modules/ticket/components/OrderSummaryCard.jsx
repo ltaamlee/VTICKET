@@ -1,6 +1,3 @@
-/**
- * Cột tóm tắt đơn hàng: mã đơn, số vé, tổng tiền và khu vực hành động.
- */
 export default function OrderSummaryCard({ order, totalTickets, children }) {
     return (
         <div className="lg:sticky lg:top-24">

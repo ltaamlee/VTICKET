@@ -88,8 +88,8 @@ function UserEditModal({ user, onClose, onSuccess }) {
                     onChange={(e) => setRole(e.target.value)}
                     className={FORM_PANEL_INPUT_CLASS}
                 >
-                    <option value="USER">Khách hàng (USER)</option>
-                    <option value="ORGANIZER">Ban tổ chức (ORGANIZER)</option>
+                    <option value="USER">Khách hàng</option>
+                    <option value="ORGANIZER">Ban tổ chức</option>
                 </select>
             </div>
 
@@ -100,9 +100,9 @@ function UserEditModal({ user, onClose, onSuccess }) {
                     onChange={(e) => setStatus(e.target.value)}
                     className={FORM_PANEL_INPUT_CLASS}
                 >
-                    <option value="ACTIVE">Đã kích hoạt (ACTIVE)</option>
-                    <option value="INACTIVE">Chưa kích hoạt (INACTIVE)</option>
-                    <option value="BANNED">Bị khóa (BANNED)</option>
+                    <option value="ACTIVE">Đã kích hoạt</option>
+                    <option value="INACTIVE">Chưa kích hoạt</option>
+                    <option value="BANNED">Bị khóa</option>
                 </select>
             </div>
         </FormPanel>

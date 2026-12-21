@@ -3,17 +3,6 @@ import { Link } from "react-router-dom";
 const inputClass =
     "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-1 focus:ring-blue-600/30";
 
-/**
- * Khối thông tin người mua (chỉ đọc trên trang thành công, chỉnh sửa được khi thanh toán).
- *
- * @param {Object} props
- * @param {boolean} [props.editable]
- * @param {Object|null} props.profile
- * @param {Object} props.buyerForm
- * @param {(updater: (prev: Object) => Object) => void} [props.onChange]
- * @param {string} [props.profileError]
- * @param {() => void} [props.onRetry]
- */
 export default function OrderBuyerInfoCard({
     editable = false,
     profile,

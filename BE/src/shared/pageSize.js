@@ -19,6 +19,11 @@ let cache = {
  *
  * @returns {Promise<number>} So dong moi trang (1..100).
  */
+function normalizePage(page) {
+    const parsed = Number(page);
+    return Number.isInteger(parsed) && parsed >= 1 ? parsed : 1;
+}
+
 async function getDefaultPageSize() {
     const now = Date.now();
 
@@ -79,6 +84,7 @@ async function resolvePageSize(requested, fallback = FALLBACK_PAGE_SIZE) {
 
 module.exports = {
     getDefaultPageSize,
+    normalizePage,
     invalidatePageSizeCache,
     resolvePageSize,
     FALLBACK_PAGE_SIZE,

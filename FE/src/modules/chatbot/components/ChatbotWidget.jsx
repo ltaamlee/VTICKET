@@ -58,15 +58,24 @@ function ChatbotWidgetContent() {
   } = useChatbot();
 
   const [input, setInput] = useState("");
+  const [modalOpen, setModalOpen] = useState(false);
   const messagesEndRef = useRef(null);
   const quickRepliesRef = useRef(null);
   const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, moved: false });
+
+  useEffect(() => {
+    const onModal = (event) => setModalOpen(Boolean(event.detail?.open));
+    window.addEventListener("vticket:modal", onModal);
+    return () => window.removeEventListener("vticket:modal", onModal);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
       messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, isLoading, showSupportForm, isOpen]);
+
+  if (isHiddenRoute || modalOpen) return null;
 
   const handleSubmit = (e) => {
     e.preventDefault();

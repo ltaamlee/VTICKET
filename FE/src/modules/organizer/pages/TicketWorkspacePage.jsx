@@ -29,7 +29,7 @@ function TicketWorkspacePage() {
         async function loadEvents() {
             setEventsLoading(true);
             try {
-                const firstResponse = await getEvents({ page: 1, approvedOnly: true });
+                const firstResponse = await getEvents({ page: 1, approvedOnly: true, pageSize: 100 });
                 const firstData = firstResponse.data;
                 const firstEvents = firstData?.events;
                 if (!Array.isArray(firstEvents)) {
@@ -42,7 +42,7 @@ function TicketWorkspacePage() {
                 );
                 const remainingPages = await Promise.all(
                     Array.from({ length: totalEventPages - 1 }, (_, index) =>
-                        getEvents({ page: index + 2, approvedOnly: true })
+                        getEvents({ page: index + 2, approvedOnly: true, pageSize: 100 })
                     )
                 );
                 const allEvents = [

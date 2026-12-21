@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 
 const AuthContext = createContext(null);
 
@@ -16,6 +16,28 @@ export function AuthProvider({ children }) {
     const [token, setToken] = useState(
         () => localStorage.getItem("token") || null
     );
+
+    useEffect(() => {
+        const syncFromStorage = () => {
+            const nextToken = localStorage.getItem("token");
+            let nextUser = null;
+            try {
+                const savedUser = localStorage.getItem("user");
+                nextUser = savedUser ? JSON.parse(savedUser) : null;
+            } catch {
+                localStorage.removeItem("user");
+            }
+            setToken(nextToken);
+            setUser(nextUser);
+        };
+
+        window.addEventListener("storage", syncFromStorage);
+        window.addEventListener("focus", syncFromStorage);
+        return () => {
+            window.removeEventListener("storage", syncFromStorage);
+            window.removeEventListener("focus", syncFromStorage);
+        };
+    }, []);
 
     const login = (data) => {
         localStorage.setItem("token", data.token);

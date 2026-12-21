@@ -1,4 +1,4 @@
-const REACTION_TYPES = ["LIKE", "LOVE", "HAHA", "SAD", "ANGRY"];
+const { FORUM_REACTION_TYPES: REACTION_TYPES } = require("../shared/constants");
 
 class ForumMapper {
     /**

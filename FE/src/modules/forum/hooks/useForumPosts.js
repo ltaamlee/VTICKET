@@ -12,7 +12,7 @@ import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 export function useForumPosts({
     page = 1,
-    limit: requestedLimit,
+    pageSize: requestedPageSize,
     keyword = "",
     eventId = "",
     mine = false,
@@ -22,7 +22,7 @@ export function useForumPosts({
     onTotalChange,
 } = {}) {
     const defaultPageSize = useDefaultPageSize();
-    const limit = requestedLimit ?? defaultPageSize;
+    const pageSize = requestedPageSize ?? defaultPageSize;
     const { isAuthenticated } = useAuth();
     const redirectToLogin = useAuthRedirect();
 
@@ -56,14 +56,14 @@ export function useForumPosts({
     const executeFetch = useCallback(() => {
         return getPosts({
             page,
-            limit,
+            pageSize,
             keyword,
             eventId,
             mine: isAuthenticated && mine,
             liked: isAuthenticated && liked,
             sortBy,
         });
-    }, [page, limit, keyword, eventId, mine, liked, sortBy, isAuthenticated]);
+    }, [page, pageSize, keyword, eventId, mine, liked, sortBy, isAuthenticated]);
 
     const refreshPosts = useCallback(
         async ({ silent = false } = {}) => {

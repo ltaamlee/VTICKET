@@ -17,6 +17,7 @@ import BankAccountsPage from "./BankAccountsPage";
 import TopupWalletModal from "../components/TopupWalletModal";
 import TransactionDetailModal from "../components/TransactionDetailModal";
 import { getMyWallet, syncTopup, syncTopupPayos, } from "../services/walletService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     formatVnd,
     formatDateTime,
@@ -25,6 +26,7 @@ import {
 } from "../constants/walletConstants";
 
 export default function WalletPage({ embedded = false }) {
+    const pageSize = useDefaultPageSize();
     const [wallet, setWallet] = useState(null);
     const [transactions, setTransactions] = useState([]);
     const [txPagination, setTxPagination] = useState(null);
@@ -50,7 +52,7 @@ export default function WalletPage({ embedded = false }) {
         try {
             setLoading(true);
             setError("");
-            const res = await getMyWallet({ page, type: txType });
+            const res = await getMyWallet({ page, pageSize, type: txType });
             setWallet(res.data?.wallet || null);
             if (res.data?.paymentOptions) setPaymentOptionsState(res.data.paymentOptions);
             setTransactions(res.data?.transactions || []);
@@ -60,7 +62,7 @@ export default function WalletPage({ embedded = false }) {
         } finally {
             setLoading(false);
         }
-    }, [txPage, txType]);
+    }, [txPage, txType, pageSize]);
     useEffect(() => {
         loadWallet(txPage);
     }, [loadWallet, txPage]);
@@ -299,7 +301,7 @@ export default function WalletPage({ embedded = false }) {
                                                         <ArrowUpRight className="h-4 w-4 shrink-0 text-red-500" />
                                                     )}
                                                     <span className="truncate">
-                                                        {WALLET_TX_LABELS[tx.type] || tx.type}
+                                                        {WALLET_TX_LABELS[tx.type] || "Giao dịch khác"}
                                                     </span>
                                                 </span>
                                             </td>

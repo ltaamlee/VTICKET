@@ -55,4 +55,20 @@ function parseDateRange(startDateParam, endDateParam, defaultDays = 7) {
     return { startDate, endDate, rangeStart, rangeEnd, days };
 }
 
-module.exports = { parseDateRange, toVnDateString };
+function buildDateRangeFilter(fromDate, toDate, field = "createdAt") {
+    if (!fromDate && !toDate) return {};
+
+    const range = {};
+    if (fromDate) {
+        const start = new Date(fromDate);
+        if (!Number.isNaN(start.getTime())) range.gte = start;
+    }
+    if (toDate) {
+        const end = new Date(`${String(toDate).slice(0, 10)}T23:59:59.999`);
+        if (!Number.isNaN(end.getTime())) range.lte = end;
+    }
+
+    return Object.keys(range).length ? { [field]: range } : {};
+}
+
+module.exports = { parseDateRange, toVnDateString, buildDateRangeFilter };

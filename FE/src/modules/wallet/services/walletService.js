@@ -1,19 +1,7 @@
 import { apiRequest } from "../../../services/api";
+import { buildQuery } from "../../../utils/query";
 
-/**
- * Service API cho ví điện tử + rút tiền (dùng chung mọi vai trò).
- */
-
-function toQuery(params = {}) {
-    const search = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && value !== "") {
-            search.append(key, String(value));
-        }
-    });
-    const query = search.toString();
-    return query ? `?${query}` : "";
-}
+const toQuery = buildQuery;
 
 // Ví của tôi (số dư + lịch sử giao dịch)
 export function getMyWallet(params = {}) {

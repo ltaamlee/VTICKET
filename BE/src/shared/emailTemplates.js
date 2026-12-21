@@ -1,12 +1,3 @@
-/**
- * Bộ template email HTML dùng chung.
- *
- * Quy ước thiết kế:
- * - Bố cục table-based, style inline để hiển thị đồng nhất trên Gmail/Outlook.
- * - Tối giản, không icon/emoji trang trí; chỉ dùng chữ, màu và đường kẻ.
- * - Mọi dữ liệu động phải được escape trước khi truyền vào.
- */
-
 const BRAND = {
     name: "VTicket",
     primary: "#2563EB",
@@ -100,9 +91,6 @@ function renderButton({ href, label, variant = "primary" }) {
     </table>`;
 }
 
-/**
- * Một dòng thông tin dạng "nhãn - giá trị" trong bảng chi tiết.
- */
 function renderInfoRow(label, value, { last = false } = {}) {
     return `<tr>
       <td style="padding:10px 0;${last ? "" : `border-bottom:1px solid ${BRAND.border};`}font-size:13px;color:${BRAND.muted};white-space:nowrap;vertical-align:top;">${escapeHtml(label)}</td>
@@ -110,10 +98,6 @@ function renderInfoRow(label, value, { last = false } = {}) {
     </tr>`;
 }
 
-/**
- * Thẻ vé điện tử (e-ticket) trong email, phong cách thẻ đen:
- * ảnh sự kiện, tên sự kiện, địa điểm, hàng ngày/giờ/ghế và ô QR trắng.
- */
 function renderTicketCard({
     eventName,
     ticketTypeName,
@@ -208,7 +192,7 @@ function renderTicketCard({
 }
 
 /**
- * Tiêu đề một khối trong email.
+ * Tiêu đề email.
  */
 function renderSectionHeading(text) {
     return `<div style="margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${BRAND.muted};">${escapeHtml(text)}</div>`;

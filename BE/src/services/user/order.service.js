@@ -10,8 +10,9 @@ const JwtUtils = require("../../utils/jwtUtils");
 const generateOrderCode = require("../../utils/orderCode");
 const { enterWaitingRoom } = require("./waitingRoom.service");
 
-const HOLD_MS = 15 * 60 * 1000;
-const objectId = (value) => typeof value === "string" && /^[a-f\d]{24}$/i.test(value);
+const { ORDER_HOLD_MS: HOLD_MS } = require("../../shared/constants");
+const { isObjectId } = require("../../utils/objectId");
+const objectId = isObjectId;
 
 function assertId(id) {
     if (!objectId(id)) throw new BadRequestException("Mã đơn hàng hoặc sự kiện không hợp lệ");
@@ -90,11 +91,7 @@ async function cancelOrder({ userId, orderId }) {
 }
 
 /**
- * Hoàn tiền một đơn vé đã thanh toán (ví dụ sự kiện bị huỷ).
- *
- * - Chỉ áp dụng cho đơn PAID; idempotent (đơn đã REFUNDED trả về alreadyRefunded).
- * - Hoàn về ví nội bộ, ghi một WalletTransaction REFUND liên kết với đơn.
- * - Vé của đơn bị vô hiệu hoá để không dùng lại được.
+ * Hoàn tiền một đơn vé đã thanh toán
  */
 async function refundOrder({ orderId, reason = "Hoàn tiền đơn hàng" }) {
     assertId(orderId);
@@ -727,13 +724,13 @@ async function getOrder({ userId, orderId, sync = false }) {
     };
 }
 
-async function listOrders({ userId, page = "1" }) {
+async function listOrders({ userId, page = "1", pageSize: requestedPageSize }) {
     if (!/^[1-9]\d*$/.test(String(page)) || !Number.isSafeInteger(Number(page)) ||
         Number(page) > Math.floor(Number.MAX_SAFE_INTEGER / 100)) {
         throw new BadRequestException("Trang không hợp lệ");
     }
     const currentPage = Number(page);
-    const pageSize = await resolvePageSize();
+    const pageSize = await resolvePageSize(requestedPageSize);
     const [orders, total] = await Promise.all([
         prisma.order.findMany({
             where: { userId, status: { in: ["PAID", "REFUNDED"] } },

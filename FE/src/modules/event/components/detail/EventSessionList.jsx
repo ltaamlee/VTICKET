@@ -1,4 +1,4 @@
-import { CalendarDays, Check, Clock } from "lucide-react";
+import { CalendarDays, Clock } from "lucide-react";
 
 function formatTime(value) {
     return new Date(value).toLocaleTimeString("vi-VN", {

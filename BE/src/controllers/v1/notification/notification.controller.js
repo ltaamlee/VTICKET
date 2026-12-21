@@ -19,10 +19,10 @@ class NotificationController {
      * GET /api/v1/notifications
      * Danh sách thông báo (có phân trang).
      */
-    list = asyncHandler(async (req, res) => {
+    getNotifications = asyncHandler(async (req, res) => {
         const { page, pageSize, status } = req.query;
 
-        const result = await this.notificationService.list(req.user.id, {
+        const result = await this.notificationService.getNotifications(req.user.id, {
             page,
             pageSize,
             status,
@@ -95,7 +95,7 @@ class NotificationController {
     /**
      * DELETE /api/v1/notifications/:id
      */
-    remove = asyncHandler(async (req, res) => {
+    deleteNotification = asyncHandler(async (req, res) => {
         const { id } = req.params;
 
         const removed = await this.notificationService.remove(req.user.id, id);
@@ -134,4 +134,8 @@ class NotificationController {
     });
 }
 
-module.exports = new NotificationController();
+const instance = new NotificationController();
+instance.list = instance.getNotifications;
+instance.remove = instance.deleteNotification;
+
+module.exports = instance;

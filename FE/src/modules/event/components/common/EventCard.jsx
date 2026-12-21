@@ -97,7 +97,7 @@ export default function EventCard({ event }) {
                 {/* Địa điểm */}
                 <div className="mt-2.5 flex items-start gap-1.5 text-xs text-gray-500">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400 mt-0.5" />
-                    <span className="line-clamp-1">{event.location || "Đang cập nhật địa điểm"}</span>
+                    <span className="whitespace-normal break-words leading-relaxed">{event.location || "Đang cập nhật địa điểm"}</span>
                 </div>
 
                 {/* Chân thẻ: Giá vé và Nút xem chi tiết */}

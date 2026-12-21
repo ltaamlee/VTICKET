@@ -1,12 +1,5 @@
-export const formatVnd = (value) =>
-    new Intl.NumberFormat("vi-VN", {
-        style: "currency",
-        currency: "VND",
-        maximumFractionDigits: 0,
-    }).format(Number(value) || 0);
-
-export const formatDateTime = (value) =>
-    value ? new Date(value).toLocaleString("vi-VN") : "—";
+export { formatVnd } from "../../../utils/formatCurrency";
+export { formatDateTime } from "../../../utils/date";
 
 // Nhãn hiển thị cho từng loại giao dịch ví
 export const WALLET_TX_LABELS = {
@@ -19,6 +12,19 @@ export const WALLET_TX_LABELS = {
     WALLET_PAYMENT: "Thanh toán bằng ví",
     REFUND: "Hoàn tiền đơn hàng",
     ADJUSTMENT: "Điều chỉnh",
+};
+
+export const WALLET_TX_STATUS_META = {
+    PENDING: { label: "Đang xử lý", tone: "warning" },
+    COMPLETED: { label: "Hoàn tất", tone: "success" },
+    REVERSED: { label: "Đã đảo", tone: "neutral" },
+};
+
+export const WALLET_REFERENCE_TYPE_LABELS = {
+    ORDER: "Đơn hàng",
+    RESALE_ORDER: "Đơn mua vé bán lại",
+    WITHDRAW_REQUEST: "Yêu cầu rút tiền",
+    WALLET_TOPUP: "Nạp tiền ví",
 };
 
 
@@ -50,6 +56,7 @@ export const WITHDRAW_STATUS_META = {
 
 // Trạng thái còn hiệu lực (tiền đang được giữ, người dùng vẫn huỷ được).
 export const WITHDRAW_ACTIVE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
+export const RECONCILABLE_WITHDRAW_STATUSES = ["PROCESSING", "APPROVED"];
 
 export const WITHDRAW_FILTERS = [
     { key: "all", label: "Tất cả" },

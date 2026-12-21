@@ -5,8 +5,7 @@ import { Repeat2 } from "lucide-react";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import Pagination from "../../../components/common/Pagination";
-import ResaleEventCard from "../components/ResaleEventCard";
-import EventFilterBar from "../../event/components/list/EventFilterBar";
+import EventResaleCard from "../components/EventResaleCard";
 import SellTicketModal from "../components/SellTicketModal";
 import { listResaleEvents } from "../services/resaleService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
@@ -214,7 +213,7 @@ const ResalePage = () => {
                             ) : (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                                     {events.map((event) => (
-                                        <ResaleEventCard
+                                        <EventResaleCard
                                             key={event.id}
                                             event={event}
                                         />

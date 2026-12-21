@@ -1,17 +1,7 @@
-/**
- * Wallet Service - Ví điện tử dùng chung.
- *
- * Thiết kế:
- *  - Mỗi người dùng (USER / ORGANIZER / ADMIN) có đúng một ví; hệ thống còn
- *    một ví đặc biệt PLATFORM để giữ doanh thu phí sàn của Admin.
- *  - Số dư được cập nhật bằng các thao tác "compare-and-set" trong cùng một
- *    transaction với sổ cái (WalletTransaction), nên không bao giờ âm và
- *    không bị ghi trùng (idempotencyKey).
- *  - Mọi lần ghi có/ghi nợ đều ghi một dòng sổ cái bất biến để đối soát.
- */
-
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { roundVnd } = require("../../utils/money");
+const { generateCode } = require("../../utils/codeGenerator");
 const {
     BadRequestException,
     ConflictException,
@@ -25,19 +15,7 @@ const MIN_TOPUP_AMOUNT = 10_000;
 const MAX_TOPUP_AMOUNT = 500_000_000;
 const TOPUP_TTL_MS = 15 * 60 * 1000;
 
-function generateWithdrawCode(now = new Date()) {
-    const stamp = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-    ].join("");
-    const random = Math.random().toString(36).slice(2, 8).toUpperCase();
-    return `WD-${stamp}-${random}`;
-}
-
-function roundVnd(value) {
-    return Math.round(Number(value) || 0);
-}
+const generateWithdrawCode = (now) => generateCode("WD", now);
 
 /**
  * Lấy (hoặc tạo) ví của một người dùng.
@@ -212,21 +190,9 @@ async function creditPlatformFee(tx, { amount, referenceType, referenceId, descr
 
 // ==================== NẠP TIỀN VÀO VÍ ====================
 
-function generateTopupReference(now = new Date()) {
-    const stamp = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-    ].join("");
-    const random = Math.random().toString(36).slice(2, 8).toUpperCase();
-    // Mã đơn thanh toán gửi cổng SePay; không trùng với orderCode vé (VTK-...) hay mã bán lại.
-    return `NPT-${stamp}-${random}`;
-}
+const generateTopupReference = (now) => generateCode("NPT", now);
 
-const TOPUP_PROVIDER_LABELS = {
-    SEPAY: "SePay",
-    PAYOS: "PayOS",
-};
+const { TOPUP_PROVIDER_LABELS } = require("../../shared/constants");
 
 /**
  * Tạo lượt nạp tiền vào ví (chờ thanh toán qua cổng).
@@ -339,10 +305,10 @@ async function expireTopup(reference, status = "EXPIRED") {
 /**
  * @param {boolean} [platform] - true: xem ví hệ thống (dùng cho Admin)
  */
-async function getWalletOverview(userId, { page = 1, platform = false, type } = {}) {
+async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize, platform = false, type } = {}) {
     const wallet = platform ? await ensurePlatformWallet() : await ensureWallet(userId);
     const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
+    const pageSize = await resolvePageSize(requestedPageSize);
 
     // Cổng thanh toán đang bật (theo System Setting) để FE ẩn/hiện lựa chọn.
     const adminSystem = require("../admin/adminSystem.service");
@@ -424,9 +390,9 @@ async function listWithdrawRequests(userId, { page = 1, status } = {}) {
 /**
  * Admin xem danh sách lượt nạp tiền (tra cứu theo trạng thái / mã tham chiếu).
  */
-async function listAllTopups({ status, keyword, page = 1 } = {}) {
+async function listAllTopups({ status, keyword, page = 1, pageSize: requestedPageSize } = {}) {
     const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
+    const pageSize = await resolvePageSize(requestedPageSize);
 
     const where = {};
     if (status && status !== "all") where.status = status;

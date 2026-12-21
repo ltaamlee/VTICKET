@@ -1,4 +1,5 @@
 import { apiRequest } from "../../../services/api";
+import { uploadImage } from "../../../services/upload";
 
 /**
  * Gửi đơn đăng ký làm Ban Tổ Chức
@@ -48,12 +49,5 @@ export function cancelOrganizerRequest(id) {
  * @param {string} folder - Thư mục trên Cloudinary
  */
 export function uploadVerificationDocument(file, folder = "vticket/organizer-documents") {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("folder", folder);
-
-    return apiRequest("/upload/image", {
-        method: "POST",
-        body: formData,
-    });
+    return uploadImage(file, folder);
 }

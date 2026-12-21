@@ -60,10 +60,6 @@ export const BRAND_PRESETS = [
     { name: "Xám than", color: "#475569" },
 ];
 
-/**
- * Chuyen HEX -> RGB (0-255 moi kenh).
- * Tra ve null neu chuoi khong phai HEX hop le.
- */
 export function hexToRgb(hex) {
     const normalized = String(hex || "").trim().replace(/^#/, "");
 
@@ -76,9 +72,6 @@ export function hexToRgb(hex) {
     };
 }
 
-/**
- * Chuyen RGB (0-255 moi kenh) -> HEX.
- */
 export function rgbToHex(r, g, b) {
     const toHex = (value) =>
         Math.round(Math.min(255, Math.max(0, value)))
@@ -174,10 +167,6 @@ function isInGamut({ l, c, h }) {
     );
 }
 
-/**
- * Giam chroma cho den khi mau nam trong gamut sRGB.
- * Neu chroma da o muc thap nhat ma van ngoai gamut thi giam lightness.
- */
 function clampToGamut(l, c, h) {
     if (isInGamut({ l, c, h })) return c;
 
@@ -208,7 +197,6 @@ function clampToGamut(l, c, h) {
     return 0;
 }
 
-/** Do sang / chroma cua mau chu dao theo he so cua tone tham chieu. */
 function toneRatio(tone, anchorTone) {
     const reference = REFERENCE_SCALE[tone];
     const anchor = REFERENCE_SCALE[anchorTone];
@@ -218,16 +206,6 @@ function toneRatio(tone, anchorTone) {
     return reference.c / anchor.c;
 }
 
-/**
- * Sinh bang mau day du (50 -> 950) tu mot mau chu dao.
- *
- * @param {string} hex          Mau chu dao (HEX 6 ky tu).
- * @param {object} [options]
- * @param {string} [options.anchorTone="600"]
- *        Tone nao se giu nguyen mau chu dao. Ví du "500" -> mau chon
- *        se la mau dung o cap 500, cac cap khac tuyet doi theo.
- * @returns {object} Bang mau { "50": "#hex", ... } kem metadata.
- */
 export function buildBrandPalette(hex, options = {}) {
     const { anchorTone = "600" } = options;
 
@@ -283,10 +261,7 @@ export function buildBrandPalette(hex, options = {}) {
     };
 }
 
-/**
- * Do tuong phan giua mau nen va mau chu dao (WCAG).
- * Dung de chon mau chu cho nut "text-white" hay "text-(--brand-950)".
- */export function getContrastRatio(hexA, hexB) {
+ export function getContrastRatio(hexA, hexB) {
     const a = hexToRgb(hexA);
     const b = hexToRgb(hexB);
 
@@ -317,14 +292,6 @@ export function getReadableTextColor(background) {
     return onWhite >= onDark ? "#FFFFFF" : "#0B1220";
 }
 
-/**
- * Cac ho mau "phan tach" trong codebase (indigo, violet, sky...) duoc
- * ghep vao cung mot hue voi mau thuong hieu de giao dien co dong bo.
- *
- * Voi moi ho, cac cap duoc giu nguyen do lech sang toi cua chinh no,
- * nhung hue se lay tu mau thuong hieu. Cach nay giu duoc "khong bi sac"
- * giua cac trang ma van doi toan bo mau theo setting.
- */
 const DERIVED_FAMILY_OFFSETS = {
     indigo: 0,
     violet: -6,
@@ -334,13 +301,6 @@ const DERIVED_FAMILY_OFFSETS = {
     teal: 4,
 };
 
-/**
- * Tao bang mau cho mot ho mau phat sinh tu mau thuong hieu.
- *
- * @param {string} hex        Mau chu dao.
- * @param {string} family     Ten ho: "indigo" | "violet" | "sky" | ...
- * @param {string} anchorTone Cap giu nguyen mau goc.
- */
 export function buildDerivedFamily(hex, family, anchorTone = "600") {
     const offset = DERIVED_FAMILY_OFFSETS[family] ?? 0;
 

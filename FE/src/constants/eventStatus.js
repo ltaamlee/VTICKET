@@ -17,7 +17,7 @@ export const EVENT_STATUS_META = {
 export function getEventStatusMeta(status) {
     return (
         EVENT_STATUS_META[status] || {
-            label: status || "Không xác định",
+            label: "Không xác định",
             tone: "neutral",
         }
     );

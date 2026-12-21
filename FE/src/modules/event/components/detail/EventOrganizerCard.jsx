@@ -1,7 +1,8 @@
-import { Building2, CheckCircle2, Mail, Phone, MapPin, Globe } from "lucide-react";
+import { Building2, CheckCircle2, Globe } from "lucide-react";
 
 /**
- * EventOrganizerCard - Hiển thị hồ sơ chi tiết của Ban tổ chức sự kiện
+ * EventOrganizerCard - Hiển thị hồ sơ chi tiết của Ban tổ chức sự kiện.
+ * Không render email/phone/address vì các thông tin này đã nằm trong phần mô tả sự kiện.
  */
 export default function EventOrganizerCard({ organizer }) {
     if (!organizer) return null;
@@ -14,7 +15,6 @@ export default function EventOrganizerCard({ organizer }) {
             </h2>
 
             <div className="flex flex-col sm:flex-row items-start gap-5">
-                {/* Logo Ban tổ chức */}
                 <div className="h-20 w-20 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-2xl font-black shrink-0 overflow-hidden shadow-xs">
                     {organizer.logo ? (
                         <img
@@ -27,7 +27,6 @@ export default function EventOrganizerCard({ organizer }) {
                     )}
                 </div>
 
-                {/* Thông tin hồ sơ */}
                 <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2">
                         <h3 className="text-lg font-bold text-slate-900">{organizer.name}</h3>
@@ -49,43 +48,21 @@ export default function EventOrganizerCard({ organizer }) {
                         </p>
                     )}
 
-                    {/* Các kênh liên hệ */}
-                    <div className="pt-2 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-600">
-                        {organizer.email && (
-                            <div className="flex items-center gap-2">
-                                <Mail className="h-4 w-4 text-slate-400 shrink-0" />
-                                <span className="truncate">{organizer.email}</span>
-                            </div>
-                        )}
-                        {organizer.phone && (
-                            <div className="flex items-center gap-2">
-                                <Phone className="h-4 w-4 text-slate-400 shrink-0" />
-                                <span>{organizer.phone}</span>
-                            </div>
-                        )}
-                        {organizer.address && (
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                                <MapPin className="h-4 w-4 text-slate-400 shrink-0" />
-                                <span className="truncate">{organizer.address}</span>
-                            </div>
-                        )}
-                        {organizer.website && (
-                            <div className="flex items-center gap-2 sm:col-span-2">
-                                <Globe className="h-4 w-4 text-blue-600 shrink-0" />
-                                <a
-                                    href={organizer.website.startsWith("http") ? organizer.website : `https://${organizer.website}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="text-blue-600 hover:underline truncate font-medium"
-                                >
-                                    {organizer.website}
-                                </a>
-                            </div>
-                        )}
-                    </div>
+                    {organizer.website && (
+                        <div className="pt-1 flex items-center gap-2 text-xs text-slate-600">
+                            <Globe className="h-4 w-4 text-blue-600 shrink-0" />
+                            <a
+                                href={organizer.website.startsWith("http") ? organizer.website : `https://${organizer.website}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-blue-600 hover:underline truncate font-medium"
+                            >
+                                {organizer.website}
+                            </a>
+                        </div>
+                    )}
                 </div>
             </div>
         </div>
     );
 }
-

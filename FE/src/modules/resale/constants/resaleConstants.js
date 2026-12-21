@@ -1,3 +1,5 @@
+import { formatDateTime } from "../../../utils/date";
+
 export const RESALE_STATUS = {
     AVAILABLE: {
         label: "Đang bán",
@@ -5,6 +7,10 @@ export const RESALE_STATUS = {
     },
     RESERVED: {
         label: "Đang giữ",
+        tone: "warning",
+    },
+    RESERVED: {
+        label: "Đang giữ vé",
         tone: "warning",
     },
     SOLD: {
@@ -33,7 +39,7 @@ export const RESALE_MAX_PRICE = 1_000_000_000;
 export function getResaleStatus(status) {
     return (
         RESALE_STATUS[status] || {
-            label: status || "Không rõ",
+            label: status ? `Trạng thái: ${status}` : "Không rõ",
             tone: "neutral",
         }
     );
@@ -68,6 +74,15 @@ export function getResalePriceDiff(listing) {
     return { diff, percent, isCheaper: diff < 0 };
 }
 
-export function formatResalePrice(value) {
-    return `${Number(value || 0).toLocaleString("vi-VN")} đ`;
+export { formatPrice as formatResalePrice } from "../../../utils/formatCurrency";
+
+/**
+ * Mỗi tin đăng bán lại gắn với đúng 1 vé (ReSale.ticketId là unique).
+ * Vẫn ưu tiên field quantity nếu BE sau này trả về, để FE không phải sửa lại.
+ */
+export function getResaleQuantity(listing) {
+    const value = Number(listing?.quantity ?? listing?.ticket?.quantity);
+    return Number.isFinite(value) && value > 0 ? value : 1;
 }
+
+export { formatDateTime as formatResaleDateTime };

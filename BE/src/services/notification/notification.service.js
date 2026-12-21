@@ -378,7 +378,7 @@ async function countUnread(userId) {
 /**
  * Lấy danh sách thông báo (có phân trang + lọc trạng thái đọc).
  */
-async function list(userId, { page = 1, pageSize, status } = {}) {
+async function getNotifications(userId, { page = 1, pageSize, status } = {}) {
     const currentPage = Math.max(1, Math.floor(Number(page) || 1));
     const size = await resolvePageSize(pageSize);
     const skip = (currentPage - 1) * size;
@@ -454,7 +454,7 @@ module.exports = {
     resolveChannels,
     notify,
     countUnread,
-    list,
+    getNotifications,
     markAsRead,
     remove,
     clearRead,
