@@ -1,13 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ImagePlus, Smile, X } from "lucide-react";
-import Button from "../../../components/common/button/Button";
-import { Alert } from "../../../components/common/Arlet";
-import { handleDialogBackdropClick } from "../../../utils/dialog";
-import { createPost, updatePost, uploadForumImage } from "../services/forumService";
-import { useTaggableEvents } from "../hooks/useTaggableEvents";
-import { formatShortEventDate } from "../utils/forumHelpers";
-import GifPicker from "./GifPicker";
-import EmojiPicker from "./EmojiPicker";
+import Button from "../../../../components/common/button/Button";
+import { Alert } from "../../../../components/common/Arlet";
+import { handleDialogBackdropClick } from "../../../../utils/dialog";
+import { createPost, updatePost, uploadForumImage } from "../../services/forumService";
+import { useTaggableEvents } from "../../hooks/useTaggableEvents";
+import { formatShortEventDate } from "../../utils/forumHelpers";
+import GifPicker from "../common/GifPicker";
+import EmojiPicker from "../common/EmojiPicker";
 
 function PostFormBody({
     headingId,

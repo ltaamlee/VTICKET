@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { CornerDownRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
-import AuthorBadge from "./AuthorBadge";
+import AuthorBadge from "../common/AuthorBadge";
 import CommentComposer from "./CommentComposer";
-import PostActionBar from "./PostActionBar";
-import ForumMediaGallery from "./ForumMediaGallery";
+import PostActionBar from "../post/PostActionBar";
+import ForumMediaGallery from "../common/ForumMediaGallery";
 
 
 function countAllReplies(comment) {
@@ -216,7 +216,7 @@ function CommentItem({
                                 previewTitle="Xem ảnh bình luận"
                             />
 
-                            {/* Cụm 4 icon trên bài đăng: Tim, Bình luận, Đăng lại, Chia sẻ */}
+                            {/*  Tim, Bình luận, Chia sẻ */}
                             <div className="mt-2.5 pt-1">
                                 <PostActionBar
                                     postId={postId || comment.id}

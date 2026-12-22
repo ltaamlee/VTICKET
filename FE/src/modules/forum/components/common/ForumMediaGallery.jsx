@@ -1,5 +1,5 @@
 import { useState } from "react";
-import ImagePreviewModal from "../../../components/common/ImagePreviewModal";
+import ImagePreviewModal from "../../../../components/common/ImagePreviewModal";
 
 /**
  * Hiển thị danh sách ảnh và GIF trong bài đăng / bình luận diễn đàn,

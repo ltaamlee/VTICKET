@@ -6,17 +6,19 @@ import {
     Pencil,
     Trash2,
 } from "lucide-react";
-import AuthorBadge from "./AuthorBadge";
-import { canEditPost } from "../utils/forumHelpers";
+import AuthorBadge from "../common/AuthorBadge";
+import { canEditPost } from "../../utils/forumHelpers";
 import PostActionBar from "./PostActionBar";
-import ForumMediaGallery from "./ForumMediaGallery";
+import ForumMediaGallery from "../common/ForumMediaGallery";
 
 function PostCard({
     post,
+    variant = "list",
     onReact,
     reactingPostId = null,
     onEdit,
     onDelete,
+    onCommentClick,
     hideEventTag = false,
 }) {
     const navigate = useNavigate();
@@ -33,13 +35,17 @@ function PostCard({
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, [menuOpen]);
+
+    const isDetail = variant === "detail";
     const postDetailPath = `/forum/${post.id}`;
     const isHidden = post.status === "HIDDEN";
     const isEventOrganizer = Boolean(
         post.event?.organizerId && post.author?.id === post.event.organizerId
     );
+    const bodyText = isDetail ? post.content : post.excerpt;
 
     const handleCardClick = (e) => {
+        if (isDetail) return;
         if (e.target.closest("button, a, input, textarea")) {
             return;
         }
@@ -49,8 +55,19 @@ function PostCard({
     return (
         <article
             onClick={handleCardClick}
-            className="cursor-pointer px-5 py-5 transition-colors hover:bg-slate-50/60 sm:px-6"
+            className={
+                isDetail
+                    ? "rounded-2xl border border-slate-200/80 bg-white px-5 py-5 shadow-2xs sm:px-6"
+                    : "cursor-pointer px-5 py-5 transition-colors hover:bg-slate-50/60 sm:px-6"
+            }
         >
+            {isDetail && isHidden && (
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-medium text-amber-800">
+                    <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Bài viết này đang bị quản trị viên tạm ẩn khỏi cộng đồng.
+                </div>
+            )}
+
             <div className="flex items-start justify-between gap-3">
                 {/* Header tác giả phong cách Threads: [Avatar] Tên tác giả > Tên sự kiện  Thời gian */}
                 <div className="min-w-0 flex-1">
@@ -63,8 +80,8 @@ function PostCard({
                     />
                 </div>
 
-                <div cla ssName="flex shrink-0 items-center gap-2">
-                    {isHidden && (
+                <div className="flex shrink-0 items-center gap-2">
+                    {!isDetail && isHidden && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
                             <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                             Đang bị ẩn
@@ -120,9 +137,13 @@ function PostCard({
             </div>
 
             <div className="mt-4">
-                {post.excerpt && (
-                    <p className="mt-2 line-clamp-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">
-                        {post.excerpt}
+                {bodyText && (
+                    <p
+                        className={`mt-2 whitespace-pre-line text-sm leading-relaxed text-slate-700 ${
+                            isDetail ? "wrap-break-word" : "line-clamp-3"
+                        }`}
+                    >
+                        {bodyText}
                     </p>
                 )}
 
@@ -140,9 +161,10 @@ function PostCard({
                 <PostActionBar
                     postId={post.id}
                     reactions={post.reactions}
-                    commentCount={post.commentCount}
-                    disabled={reactingPostId === post.id}
-                    onReact={(type) => onReact?.(post.id, type)}
+                    commentCount={post.totalComments ?? post.commentCount ?? 0}
+                    disabled={isDetail ? Boolean(reactingPostId) : reactingPostId === post.id}
+                    onReact={(type) => (isDetail ? onReact?.(type) : onReact?.(post.id, type))}
+                    onCommentClick={onCommentClick}
                 />
             </div>
         </article>
