@@ -9,8 +9,10 @@ const {
     NotFoundException,
 } = require("../../exceptions");
 
-const VALID_REACTION_TYPES = ["LIKE", "LOVE", "HAHA", "SAD", "ANGRY"];
-const TAGGABLE_EVENT_STATUSES = ["APPROVED", "ENDED"];
+const {
+    FORUM_REACTION_TYPES: VALID_REACTION_TYPES,
+    TAGGABLE_EVENT_STATUSES,
+} = require("../../shared/constants");
 
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 20000;

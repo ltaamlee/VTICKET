@@ -1,4 +1,5 @@
 import { NavLink } from "react-router-dom";
+import { Repeat2 } from "lucide-react";
 import { useSystemSettings } from "../../contexts/SystemSettingsContext";
 
 const menuItems = [
@@ -21,7 +22,16 @@ const menuItems = [
         ),
     },
     {
-        label: "Quản lý vé",
+        label: "Quản lý đơn hàng",
+        path: "/organizer/orders",
+        icon: (
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2m-6 9h6m-6 4h4" />
+            </svg>
+        ),
+    },
+    {
+        label: "Vé & Check-in",
         path: "/organizer/tickets",
         icon: (
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -31,13 +41,9 @@ const menuItems = [
         ),
     },
     {
-        label: "Quản lý check-in",
-        path: "/organizer/check-in",
-        icon: (
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 7V5a1 1 0 0 1 1-1h2m10 0h2a1 1 0 0 1 1 1v2m0 10v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M9 12l2 2 4-4" />
-            </svg>
-        ),
+        label: "Quản lý Resale",
+        path: "/organizer/resales",
+        icon: <Repeat2 className="h-5 w-5" aria-hidden="true" />,
     },
     {
         label: "Ví & rút tiền",

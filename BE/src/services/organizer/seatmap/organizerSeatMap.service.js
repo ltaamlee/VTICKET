@@ -4,7 +4,7 @@ const BaseService = require("../../public/base.service");
 const seatMapValidationService = require("./seatMapValidation.service");
 const organizerZoneService = require("../zone/organizerZone.service");
 
-const SEAT_MAP_STATUS_VALUES = ["DRAFT", "READY", "ARCHIVED"];
+const { SEAT_MAP_STATUSES: SEAT_MAP_STATUS_VALUES } = require("../../../shared/constants");
 
 class OrganizerSeatMapService extends BaseService {
     validateOrganizer(organizerId) {

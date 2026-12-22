@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { X, ExternalLink } from "lucide-react";
 
+import { MODAL_OVERLAY_CLASS } from "./Modal";
+
 /**
  * Reusable modal for zooming and previewing images.
 
@@ -48,7 +50,7 @@ export default function ImagePreviewModal({ isOpen, src, title, onClose }) {
                     <span className="max-w-md truncate text-sm font-semibold text-gray-200">
                         {imageTitle}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="absolute right-2 flex items-center gap-2">
                         <a
                             href={imageUrl}
                             target="_blank"

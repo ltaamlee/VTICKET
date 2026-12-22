@@ -356,6 +356,13 @@ model Event {
 
   seatMapId String? @db.ObjectId
   seatMap   SeatMap? @relation("EventSeatMap", fields: [seatMapId], references: [id])
+  // Cấu hình bán lại vé (Resale) do Ban tổ chức thiết lập.
+  // resaleEnabled: BTC bật/tắt resale cho sự kiện (Admin có thể bỏ qua cấu hình này).
+  // resaleEndAt: hạn chót đăng bán vé lại (mặc định là thời điểm bắt đầu sự kiện).
+  // maxResalePrice: giá bán lại tối đa (VND), null = chỉ áp giới hạn toàn hệ thống.
+  resaleEnabled  Boolean   @default(true)
+  resaleEndAt    DateTime?
+  maxResalePrice Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

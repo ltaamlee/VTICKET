@@ -66,11 +66,23 @@ async function createPayosCheckout({ userId, orderId }) {
         where: { id: orderId, userId },
         select: { id: true, orderCode: true, totalAmount: true, status: true, expiresAt: true },
     });
-    if (!order) throw new NotFoundException("Không tìm thấy đơn hàng");
-    if (order.status !== "PENDING_PAYMENT" || !order.expiresAt || order.expiresAt <= new Date()) {
+    // Lượt giữ vé chưa chốt thành Order vẫn phải thanh toán được qua PayOS.
+    const reservation = order ? null : await prisma.bookingReservation.findFirst({
+        where: { id: orderId, userId },
+        select: { id: true, reference: true, totalAmount: true, status: true, expiresAt: true },
+    });
+    if (!order && !reservation) throw new NotFoundException("Không tìm thấy đơn hàng");
+    const target = order || {
+        id: reservation.id,
+        orderCode: reservation.reference,
+        totalAmount: reservation.totalAmount,
+        status: reservation.status,
+        expiresAt: reservation.expiresAt,
+    };
+    if (target.status !== "PENDING_PAYMENT" || !target.expiresAt || target.expiresAt <= new Date()) {
         throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
     }
-    if (!Number.isSafeInteger(order.totalAmount) || order.totalAmount <= 0) {
+    if (!Number.isSafeInteger(target.totalAmount) || target.totalAmount <= 0) {
         throw new BadRequestException("Số tiền đơn hàng không hợp lệ");
     }
 
@@ -78,11 +90,11 @@ async function createPayosCheckout({ userId, orderId }) {
     return createPayosLink({
         userId,
         targetType: "ORDER",
-        targetId: order.id,
-        amount: order.totalAmount,
-        description: `VTK${order.orderCode}`.slice(0, 25),
-        expiresAt: order.expiresAt,
-        returnPath: `/orders/${order.id}`,
+        targetId: target.id,
+        amount: target.totalAmount,
+        description: `VTK${target.orderCode}`.slice(0, 25),
+        expiresAt: target.expiresAt,
+        returnPath: `/orders/${target.id}`,
         config,
     });
 }
@@ -190,8 +202,32 @@ async function applyPaidPayosIntent(intent, { transactionId, now = new Date() })
             where: { id: intent.targetId },
             include: { orderItems: { include: { tickets: { include: { seat: true } }, ticketType: { include: { zone: true } } } } },
         });
-        if (!order) return { outcome: "REVIEW_REQUIRED", reason: "UNKNOWN_ORDER" };
-
+        // Thanh toán cho lượt giữ vé chưa chốt thành Order.
+        if (!order) {
+            const reservation = await tx.bookingReservation.findUnique({ where: { id: intent.targetId } });
+            if (!reservation) return { outcome: "REVIEW_REQUIRED", reason: "UNKNOWN_ORDER" };
+            if (reservation.status !== "PENDING_PAYMENT" || reservation.expiresAt <= now) {
+                return { outcome: "REVIEW_REQUIRED", reason: "ORDER_NOT_PAYABLE" };
+            }
+            const claimed = await tx.payosIntent.updateMany({
+                where: { id: intent.id, status: "PENDING" },
+                data: { status: "PAID", paidAt: now },
+            });
+            if (!claimed.count) return { outcome: "ALREADY_PAID" };
+            const { finalizeBookingReservation } = require("../user/order.service");
+            const paidOrder = await finalizeBookingReservation(tx, reservation, now);
+            await tx.payment.create({
+                data: { orderId: paidOrder.id, transactionCode: String(transactionId || `PAYOS-${intent.orderCode}`), amount: paidOrder.totalAmount, method: "PAYOS", status: "SUCCESS", paidAt: now },
+            });
+            paidContext = {
+                eventId: reservation.eventId,
+                userId: reservation.userId,
+                amount: paidOrder.totalAmount,
+                orderCode: paidOrder.orderCode,
+                orderId: paidOrder.id,
+            };
+            return { outcome: "APPLIED", order: paidOrder };
+        }
         if (order.status === "PAID") return { outcome: "ALREADY_PAID", order };
 
         const claimed = await tx.payosIntent.updateMany({

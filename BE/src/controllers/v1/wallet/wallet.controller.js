@@ -9,20 +9,16 @@ function resolveWalletPath(role) {
     return "/wallet";
 }
 
-/**
- * Controller ví dùng chung: mọi vai trò đã đăng nhập (USER / ORGANIZER / ADMIN)
- * đều có ví riêng và có thể rút tiền.
- */
 class WalletController {
     constructor(service = walletService, withdrawals = withdrawalService) {
         this.walletService = service;
         this.withdrawalService = withdrawals;
     }
 
-    // GET /wallet
-    overview = asyncHandler(async (req, res) => {
+    getWalletOverview = asyncHandler(async (req, res) => {
         const result = await this.walletService.getWalletOverview(req.user.id, {
             page: req.query.page,
+            pageSize: req.query.pageSize,
             type: req.query.type,
             // Admin xem ví hệ thống (ví nhận phí sàn).
             platform: req.user.role === "ADMIN",
@@ -31,25 +27,20 @@ class WalletController {
     });
 
     // GET /wallet/withdraw-policy
-    // Chính sách rút tiền (hạn mức, phí) để FE xem trước - backend vẫn tính lại khi tạo.
     withdrawPolicy = asyncHandler(async (req, res) => {
         const policy = await this.withdrawalService.getWithdrawPolicy();
         return sendResponse(res, 200, "Lấy chính sách rút tiền thành công", policy);
     });
 
-    // GET /wallet/withdrawals
     withdrawals = asyncHandler(async (req, res) => {
         const result = await this.withdrawalService.listWithdrawRequests(req.user.id, {
             page: req.query.page,
+            pageSize: req.query.pageSize,
             status: req.query.status,
         });
         return sendResponse(res, 200, "Lấy danh sách yêu cầu rút tiền thành công", result);
     });
 
-    // POST /wallet/withdrawals
-    // Chỉ nhận tài khoản ngân hàng đã lưu + số tiền; mọi thông tin ngân hàng
-    // do backend tự tra cứu và sao chép vào yêu cầu. Yêu cầu được gửi thẳng
-    // sang payout adapter (không cần admin duyệt).
     createWithdrawal = asyncHandler(async (req, res) => {
         const result = await this.withdrawalService.requestWithdraw(req.user.id, {
             bankAccountId: req.body.bankAccountId,
@@ -137,4 +128,7 @@ class WalletController {
     });
 }
 
-module.exports = new WalletController();
+const instance = new WalletController();
+instance.overview = instance.getWalletOverview;
+
+module.exports = instance;

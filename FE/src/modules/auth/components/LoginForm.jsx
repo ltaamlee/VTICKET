@@ -31,8 +31,6 @@ function LoginForm() {
 
 			// Lưu token
 			const token = response.data.token;
-			localStorage.setItem("token", token);
-
 			const user = response.data.user;
 
 			if (!user) {

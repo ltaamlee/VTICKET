@@ -3,15 +3,7 @@ const prisma = require("../../config/prisma");
 const BaseService = require("../public/base.service");
 const { resolvePageSize } = require("../../shared/pageSize");
 
-const TICKET_STATUSES = [
-    "AVAILABLE",
-    "RESERVED",
-    "ISSUED",
-    "CHECKED_IN",
-    "CANCELLED",
-    "REFUNDED",
-    "EXPIRED",
-];
+const { TICKET_STATUSES } = require("../../shared/constants");
 
 class OrganizerTicketService extends BaseService {
     validateOrganizer(organizerId) {

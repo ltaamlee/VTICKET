@@ -1,16 +1,5 @@
 import { apiRequest } from "../../../services/api";
-
-function buildQuery(params = {}) {
-    const searchParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-        if (value === undefined || value === null || value === "") {
-            return;
-        }
-        searchParams.append(key, String(value));
-    });
-    const query = searchParams.toString();
-    return query ? `?${query}` : "";
-}
+import { buildQuery } from "../../../utils/query";
 
 export function getForumStats() {
     return apiRequest("/admin/forum/stats", {
@@ -27,7 +16,7 @@ export function getForumPosts({
 } = {}) {
     const query = buildQuery({
         page,
-        limit,
+        pageSize,
         keyword: keyword.trim(),
         status,
         eventId,
@@ -60,7 +49,7 @@ export function getForumComments({
 } = {}) {
     const query = buildQuery({
         page,
-        limit,
+        pageSize,
         keyword: keyword.trim(),
         status,
         postId,

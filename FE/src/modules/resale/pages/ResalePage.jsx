@@ -5,19 +5,22 @@ import { Repeat2 } from "lucide-react";
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import Pagination from "../../../components/common/Pagination";
-import ResaleEventCard from "../components/ResaleEventCard";
-import EventFilterBar from "../../event/components/list/EventFilterBar";
+import EventResaleCard from "../components/EventResaleCard";
 import SellTicketModal from "../components/SellTicketModal";
 import { listResaleEvents } from "../services/resaleService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
 
 const ResalePage = () => {
     const PAGE_SIZE = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
     const { isAuthenticated } = useAuth();
-    const { showAlert } = useAlert();
+    const { showAlert, notifyError } = useAlert();
+    // Admin có thể tắt sàn bán lại toàn hệ thống.
+    const { settings } = useSystemSettings();
+    const resaleEnabled = settings?.resaleEnabled !== false;
     const [sellOpen, setSellOpen] = useState(false);
 
     // Bộ lọc đọc từ URL
@@ -42,7 +45,6 @@ const ResalePage = () => {
     });
 
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
 
     const updateSearchParams = useCallback(
         (updates) => {
@@ -78,7 +80,6 @@ const ResalePage = () => {
         const fetchEvents = async () => {
             try {
                 setLoading(true);
-                setError("");
 
                 const response = await listResaleEvents({
                     page,
@@ -110,7 +111,7 @@ const ResalePage = () => {
             } catch (err) {
                 if (!isMounted) return;
 
-                setError(
+                notifyError(
                     err?.response?.data?.message ||
                         "Không thể tải danh sách sự kiện bán lại. Vui lòng thử lại."
                 );
@@ -137,6 +138,7 @@ const ResalePage = () => {
         sortBy,
         sortOrder,
         PAGE_SIZE,
+        notifyError,
     ]);
 
     const handlePageChange = (nextPage) => {
@@ -147,7 +149,7 @@ const ResalePage = () => {
     const total = pagination?.total ?? events.length;
 
     return (
-        <div className="flex min-h-screen flex-col bg-gray-50 text-gray-900">
+        <div className="flex min-h-screen flex-col bg-white text-gray-900">
             <Header />
 
             <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-8 sm:px-6 lg:px-8">
@@ -159,7 +161,7 @@ const ResalePage = () => {
                         </h1>
                     </div>
 
-                    {isAuthenticated && (
+                    {isAuthenticated && resaleEnabled && (
                         <button
                             type="button"
                             onClick={() => setSellOpen(true)}
@@ -171,15 +173,15 @@ const ResalePage = () => {
                     )}
                 </div>
 
+                {!resaleEnabled && (
+                    <div className="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-xs font-medium text-amber-800">
+                        Sàn bán lại vé đang tạm đóng. Bạn vẫn xem được vé đăng bán
+                        trước đó nhưng không thể đăng bán hoặc mua vé mới.
+                    </div>
+                )}
+
                 <div className="flex items-start gap-8">
                     <div className="min-w-0 flex-1">
-                        {/* Thanh lọc và sắp xếp - không còn danh mục */}
-                        {error && (
-                            <div className="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-xs font-medium text-rose-700">
-                                {error}
-                            </div>
-                        )}
-
                         <div className="min-h-[300px]">
                             {loading ? (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -203,7 +205,7 @@ const ResalePage = () => {
                             ) : (
                                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                                     {events.map((event) => (
-                                        <ResaleEventCard
+                                        <EventResaleCard
                                             key={event.id}
                                             event={event}
                                         />
@@ -212,7 +214,7 @@ const ResalePage = () => {
                             )}
                         </div>
 
-                        {!loading && !error && (pagination?.totalPages || 0) > 1 && (
+                        {!loading && (pagination?.totalPages || 0) > 1 && (
                             <div className="mt-10 flex justify-center">
                                 <Pagination
                                     page={pagination.currentPage}

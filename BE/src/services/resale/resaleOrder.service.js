@@ -10,6 +10,7 @@ const {
     ConflictException,
     NotFoundException,
 } = require("./resaleOrder.shared");
+const { resolveEventResale } = require("../../shared/resalePolicy");
 
 /**
  * Tạo đơn mua vé bán lại (chưa thanh toán).
@@ -49,6 +50,14 @@ async function createResaleOrder({ userId, resaleId }) {
         throw new ConflictException("Vé trong tin bán không còn đủ điều kiện giao dịch");
     }
 
+    // Chính sách resale có thể vừa bị thay đổi (Admin tắt sàn, BTC tắt resale,
+    // quá hạn chót) sau khi tin bán đã được tạo -> chặn mua.
+    const policy = await resolveEventResale(listing.ticket.event, { now });
+
+    if (!policy.enabled) {
+        throw new ConflictException(policy.reason);
+    }
+
     const feeRate = await getPlatformFeeRate();
     // Làm tròn DUY NHẤT một lần tại đây. Giá trị ghi vào DB là số nguyên và
     // được dùng lại nguyên vẹn cho cả checkout lẫn đối soát IPN, nên cổng
@@ -69,17 +78,26 @@ async function createResaleOrder({ userId, resaleId }) {
             throw new ConflictException("Vé vừa được người khác mua");
         }
 
-        return tx.resaleOrder.create({
-            data: {
-                orderCode: generateOrderCode(now),
-                userId,
+        const orderData = {
+            orderCode: generateOrderCode(now),
+            userId,
+            totalAmount,
+            platformFee,
+            sellerAmount,
+            method: "SEPAY",
+            status: "PENDING_PAYMENT",
+            expiresAt,
+        };
+
+        return tx.resaleOrder.upsert({
+            where: { resaleId },
+            create: {
                 resaleId,
-                totalAmount,
-                platformFee,
-                sellerAmount,
-                method: "SEPAY",
-                status: "PENDING_PAYMENT",
-                expiresAt,
+                ...orderData,
+            },
+            update: {
+                ...orderData,
+                paidAt: null,
             },
         });
     }).then(async (order) => {

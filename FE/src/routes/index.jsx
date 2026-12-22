@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 
 import ProtectedRoute from "../routes/ProtectedRoute";
 import HomePage from "../modules/home/pages/HomePage";
@@ -39,6 +39,8 @@ const ForumManagement = load(() => import("../modules/admin/pages/ForumManagemen
 const SystemPage = load(() => import("../modules/admin/pages/SystemManagementPage"));
 const WithdrawManagementPage = load(() => import("../modules/admin/pages/WithdrawManagementPage"));
 const SupportManagementPage = load(() => import("../modules/admin/pages/SupportManagementPage"));
+const AdminResalePage = load(() => import("../modules/admin/pages/ResaleManagementPage"));
+const AdminOrderPage = load(() => import("../modules/admin/pages/OrderManagementPage"));
 
 // Ví
 const WalletPage = load(() => import("../modules/wallet/pages/WalletPage"));
@@ -56,15 +58,15 @@ const PostDetailPage = load(() => import("../modules/forum/pages/PostDetailPage"
 
 // Bán lại vé
 const ResalePage = load(() => import("../modules/resale/pages/ResalePage"));
-const ResaleEventTicketsPage = load(() => import("../modules/resale/pages/ResaleEventTicketsPage"));
+const ResaleTicketsPage = load(() => import("../modules/resale/pages/ResaleTicketsPage"));
 const ResaleOrderPage = load(() => import("../modules/resale/pages/ResaleOrderPage"));
 const ResaleDetailPage = load(() => import("../modules/resale/pages/ResaleDetailPage"));
-
 // Ban tổ chức
 const OrganizerEventPage = load(() => import("../modules/organizer/pages/EventManagementPage"));
 const OrganizerDashboardPage = load(() => import("../modules/organizer/pages/DashboardPage"));
-const OrganizerTicketPage = load(() => import("../modules/organizer/pages/TicketManagementPage"));
-const OrganizerCheckInPage = load(() => import("../modules/organizer/pages/CheckInManagementPage"));
+const OrganizerTicketPage = load(() => import("../modules/organizer/pages/TicketWorkspacePage"));
+const OrganizerResalePage = load(() => import("../modules/organizer/pages/ResaleManagementPage"));
+const OrganizerOrderPage = load(() => import("../modules/organizer/pages/OrderManagementPage"));
 const SeatMapEditorPage = load(() => import("../modules/organizer/pages/SeatMapEditorPage"));
 
 function PageLoader() {
@@ -73,6 +75,12 @@ function PageLoader() {
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-gray-200 border-t-blue-600" />
     </div>
   );
+}
+
+function ResaleEntryRoute() {
+  const { id } = useParams();
+  const isListingId = /^[0-9a-fA-F]{24}$/.test(id || "");
+  return isListingId ? <ResaleDetailPage /> : <ResaleTicketsPage />;
 }
 
 function AppRoutes() {
@@ -104,9 +112,8 @@ function AppRoutes() {
           {/* Resale (bán lại vé) */}
           <Route path="/resales" element={<ResalePage />} />
           {/* Phải đặt trước "/resales/:id" để không bị route động nuốt mất */}
-          <Route path="/resales/events/:eventId" element={<ResaleEventTicketsPage />} />
           <Route path="/resales/orders/:orderId" element={<ResaleOrderPage />} />
-          <Route path="/resales/:id" element={<ResaleDetailPage />} />
+          <Route path="/resales/:id" element={<ResaleEntryRoute />} />
 
           {/* Customer account and ticket routes */}
           <Route element={<ProtectedRoute allowedRoles={["USER"]} />}>
@@ -118,6 +125,7 @@ function AppRoutes() {
             {/* Khu vực tài khoản khách hàng (layout Ticketbox-style) */}
             <Route element={<AccountLayout />}>
               <Route path="/my-tickets" element={<MyTicketsPage />} />
+              <Route path="/my-resales" element={<Navigate to="/my-tickets?tab=selling" replace />} />
               <Route path="/wallet" element={<WalletPage />} />
               {/* Trang ngân hàng đã gộp vào Ví; giữ redirect cho link cũ. */}
               <Route path="/wallet/bank-accounts" element={<Navigate to="/wallet" replace />} />
@@ -135,6 +143,8 @@ function AppRoutes() {
               {/* Đã gộp vào Quản lý người dùng (tab Xét duyệt Ban Tổ Chức) */}
               <Route path="organizer-requests" element={<Navigate to="/admin/users?tab=requests" replace />} />
               <Route path="events" element={<AdminEventPage />} />
+              <Route path="orders" element={<AdminOrderPage />} />
+              <Route path="resales" element={<AdminResalePage />} />
               <Route path="forum" element={<ForumManagement />} />
               <Route path="wallet" element={<WalletPage />} />
               <Route path="withdrawals" element={<WithdrawManagementPage />} />
@@ -149,8 +159,10 @@ function AppRoutes() {
               <Route index element={<OrganizerDashboardPage />} />
               <Route path="dashboard" element={<OrganizerDashboardPage />} />
               <Route path="events" element={<OrganizerEventPage />} />
+              <Route path="orders" element={<OrganizerOrderPage />} />
               <Route path="tickets" element={<OrganizerTicketPage />} />
-              <Route path="check-in" element={<OrganizerCheckInPage />} />
+              <Route path="resales" element={<OrganizerResalePage />} />
+              <Route path="check-in" element={<Navigate to="/organizer/tickets?tab=check-in" replace />} />
               <Route path="wallet" element={<WalletPage />} />
               {/* Đã gộp vào Ví & rút tiền. */}
               <Route path="bank-accounts" element={<Navigate to="/organizer/wallet" replace />} />

@@ -1,8 +1,3 @@
-/**
- * Badge meta dùng chung cho vai trò và trạng thái tài khoản.
- * Render qua <StatusBadge status={...} meta={...} /> của components/common/badge/Badge.
- */
-
 export const ROLE_BADGE_META = {
     ADMIN: { label: "Quản trị viên", tone: "purple" },
     ORGANIZER: { label: "Ban tổ chức", tone: "info" },
@@ -16,9 +11,9 @@ export const USER_STATUS_META = {
 };
 
 export function getRoleBadge(role) {
-    return ROLE_BADGE_META[role] || { label: role || "Chưa xác định", tone: "neutral" };
+    return ROLE_BADGE_META[role] || { label: "Chưa xác định", tone: "neutral" };
 }
 
 export function getStatusBadge(status) {
-    return USER_STATUS_META[status] || { label: status || "Chưa xác định", tone: "neutral" };
+    return USER_STATUS_META[status] || { label: "Chưa xác định", tone: "neutral" };
 }

@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Ticket, Armchair } from "lucide-react";
+import { CalendarDays, Clock, Ticket, Armchair, Repeat2 } from "lucide-react";
 
 import { inputClass, labelClass } from "../../modals/formStyles";
 
@@ -146,6 +146,86 @@ export default function EventScheduleSection({ formData, handleChange }) {
                     <p className="mt-1.5 text-xs text-gray-400">
                         Giới hạn từ 1 đến 10 vé mỗi đơn hàng. Để trống mặc định là 10 vé.
                     </p>
+                </div>
+            </section>
+
+            <div className="h-px bg-gray-100" />
+
+            {/* Cấu hình bán lại vé */}
+            <section className="space-y-4">
+                <div className="flex items-center gap-2">
+                    <Repeat2 size={16} className="text-blue-600" />
+                    <h4 className="text-sm font-semibold text-gray-800">
+                        Bán lại vé (Resale)
+                    </h4>
+                </div>
+
+                <label className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 p-3">
+                    <span className="min-w-0">
+                        <span className="block text-sm font-medium text-gray-800">
+                            Cho phép bán lại vé
+                        </span>
+                        <span className="mt-0.5 block text-xs text-gray-400">
+                            Người sở hữu vé có thể đăng bán lại trên sàn.
+                        </span>
+                    </span>
+                    <input
+                        type="checkbox"
+                        name="resaleEnabled"
+                        checked={formData.resaleEnabled !== false}
+                        onChange={(e) =>
+                            handleChange({
+                                target: {
+                                    name: "resaleEnabled",
+                                    value: e.target.checked,
+                                    type: "checkbox",
+                                },
+                            })
+                        }
+                        className="mt-1 h-4 w-4 shrink-0 accent-blue-600"
+                    />
+                </label>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                        <label className={labelClass} htmlFor="resaleEndAt">
+                            Hạn chót bán lại
+                        </label>
+                        <input
+                            id="resaleEndAt"
+                            type="datetime-local"
+                            name="resaleEndAt"
+                            value={formData.resaleEndAt}
+                            max={formData.startAt || undefined}
+                            onChange={handleChange}
+                            disabled={formData.resaleEnabled === false}
+                            className={inputClass}
+                        />
+                        <p className="mt-1.5 text-xs text-gray-400">
+                            Để trống = hết hạn khi sự kiện bắt đầu.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label className={labelClass} htmlFor="maxResalePrice">
+                            Giá bán lại tối đa (đ)
+                        </label>
+                        <input
+                            id="maxResalePrice"
+                            type="number"
+                            name="maxResalePrice"
+                            min="1"
+                            step="1000"
+                            value={formData.maxResalePrice}
+                            onChange={handleChange}
+                            disabled={formData.resaleEnabled === false}
+                            placeholder="Theo cấu hình hệ thống"
+                            className={inputClass}
+                        />
+                        <p className="mt-1.5 text-xs text-gray-400">
+                            Để trống = áp dụng giới hạn chung của sàn.
+                        </p>
+                    </div>
                 </div>
             </section>
         </div>

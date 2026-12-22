@@ -64,7 +64,7 @@ function OrganizerEventPage() {
     useEffect(() => {
         const fetchCategories = async () => {
             try {
-                const firstPage = await getCategories({ page: 1 });
+                const firstPage = await getCategories({ page: 1, pageSize: 100 });
                 const firstData = firstPage?.data;
                 const firstCategories = Array.isArray(firstData)
                     ? firstData
@@ -80,7 +80,7 @@ function OrganizerEventPage() {
                 );
                 const remainingPages = await Promise.all(
                     Array.from({ length: totalPages - 1 }, (_, index) =>
-                        getCategories({ page: index + 2 })
+                        getCategories({ page: index + 2, pageSize: 100 })
                     )
                 );
 
@@ -119,7 +119,7 @@ function OrganizerEventPage() {
             setError("");
 
             try {
-                const result = await getEvents({ page, keyword, status, categoryId });
+                const result = await getEvents({ page, pageSize, keyword, status, categoryId });
 
                 if (cancelled) return;
 

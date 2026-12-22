@@ -1,12 +1,3 @@
-/**
- * Admin Support Service - Hỗ trợ khách hàng qua email.
- *
- * Luồng:
- *  - Admin tìm người dùng (dùng lại /admin/users).
- *  - Admin soạn email hỗ trợ -> gửi qua SMTP -> lưu bản ghi SupportEmail
- *    để xem lại lịch sử (kể cả khi gửi thất bại).
- */
-
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
 const {
@@ -15,7 +6,6 @@ const {
 } = require("../../exceptions");
 const emailService = require("../../shared/email.service");
 
-// Cho phép các thẻ định dạng cơ bản từ trình soạn thảo; bỏ script/iframe/event handler.
 function sanitizeHtml(input) {
     return String(input || "")
         .replace(/<\s*(script|style|iframe|object|embed|form|input|textarea|select|button)[^>]*>[\s\S]*?<\s*\/\s*\1\s*>/gi, "")
@@ -34,10 +24,9 @@ function stripHtml(html) {
 }
 
 class AdminSupportService {
-    // Lịch sử email hỗ trợ đã gửi (phân trang, tìm theo người nhận / tiêu đề).
-    async listEmails({ page = 1, keyword = "", status = "" } = {}) {
+    async getEmails({ page = 1, pageSize: requestedPageSize, keyword = "", status = "" } = {}) {
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword = typeof keyword === "string" ? keyword.trim() : "";
@@ -220,8 +209,7 @@ class AdminSupportService {
         };
     }
 
-    // Thống kê cho trang hỗ trợ (dữ liệu chính là SupportTicket, email chỉ là kênh gửi).
-    async getStats() {
+    async getEmailStats() {
         const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
         const active = { deletedAt: null };
         const [
@@ -252,7 +240,6 @@ class AdminSupportService {
         const handled = resolvedTickets + closedTickets;
 
         return {
-            // Toàn bộ email trong hệ thống (cả gửi đi lẫn nhận về).
             total: sent + failed + incoming,
             sent,
             failed,
@@ -264,9 +251,7 @@ class AdminSupportService {
                 inProgress: inProgressTickets,
                 resolved: resolvedTickets,
                 closed: closedTickets,
-                // Đã gửi phản hồi / đã giải quyết.
                 sent: handled,
-                // Còn phải xử lý.
                 pending: openTickets + inProgressTickets,
                 unread: unreadTickets,
                 trashed: trashedTickets,
@@ -275,18 +260,14 @@ class AdminSupportService {
         };
     }
 
-    // ===== Yêu cầu hỗ trợ NGƯỜI DÙNG gửi lên (SupportTicket) =====
-    // Đây là hộp thư đến: các phiếu do form CSKH / chatbot tạo, chưa từng nằm
-    // trong bảng SupportEmail (bảng đó chỉ lưu email admin gửi đi).
-    async listTickets({ page = 1, keyword = "", status = "", folder = "INBOX" } = {}) {
+    async listTickets({ page = 1, pageSize: requestedPageSize, keyword = "", status = "", folder = "INBOX" } = {}) {
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword = typeof keyword === "string" ? keyword.trim() : "";
         const where = {};
 
-        // Folder kiểu Gmail: thùng rác tách riêng, còn lại đều đã xóa mềm.
         if (folder === "TRASH") {
             where.deletedAt = { not: null };
         } else {
@@ -307,16 +288,10 @@ class AdminSupportService {
                 { subject: { contains: searchKeyword, mode: "insensitive" } },
                 { message: { contains: searchKeyword, mode: "insensitive" } },
             ];
-            // Tìm theo mã ObjectId: chỉ thêm điều kiện khi từ khóa đúng dạng
-            // ObjectId (24 ký tự hex) hoặc là hậu tố mã hiển thị (#XXXXXX).
-            // Prisma/Mongo sẽ lỗi Malformed ObjectID nếu contains trên field id.
             const hexId = searchKeyword.replace(/^#/, "");
             if (/^[0-9a-fA-F]{24}$/.test(hexId)) {
                 or.push({ id: hexId });
-            } else if (/^[0-9a-fA-F]{4,6}$/.test(hexId)) {
-                // Mã hiển thị là 6 ký tự cuối của id: không lọc bằng Prisma được
-                // trên Mongo nên bỏ qua, tìm theo các field text ở trên.
-            }
+            } else if (/^[0-9a-fA-F]{4,6}$/.test(hexId)) {}
             where.OR = or;
         }
 
@@ -358,7 +333,6 @@ class AdminSupportService {
         };
     }
 
-    // Chi tiết một phiếu hỗ trợ kèm lịch sử trao đổi (phản hồi đã lưu trong DB).
     async getTicketDetail(ticketId) {
         const ticket = await prisma.supportTicket.findUnique({
             where: { id: ticketId },
@@ -383,7 +357,6 @@ class AdminSupportService {
         return ticket;
     }
 
-    // Mở thư = đã đọc (không đổi trạng thái xử lý).
     async markTicketRead(ticketId) {
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
@@ -394,7 +367,6 @@ class AdminSupportService {
         });
     }
 
-    // Bật/tắt sao quan trọng (kiểu Gmail).
     async setTicketStarred(ticketId, starred) {
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
@@ -404,7 +376,6 @@ class AdminSupportService {
         });
     }
 
-    // Xóa mềm / khôi phục.
     async setTicketDeleted(ticketId, deleted) {
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
@@ -414,7 +385,6 @@ class AdminSupportService {
         });
     }
 
-    // Cập nhật trạng thái xử lý phiếu.
     async updateTicketStatus(ticketId, status) {
         if (!["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(status)) {
             throw new BadRequestException("Trạng thái không hợp lệ");
@@ -429,10 +399,6 @@ class AdminSupportService {
         });
     }
 
-    /**
-     * Phản hồi ticket: lưu vào DB trước, gửi email sau.
-     * Chỉ khi email gửi thành công mới đánh dấu ticket RESOLVED (Đã gửi).
-     */
     async replyToTicket(senderId, ticketId, { subject, contentHtml } = {}) {
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
@@ -479,7 +445,6 @@ class AdminSupportService {
             const errorMessage = error.code || error.message || "Gửi email thất bại";
             console.error(`[AdminSupport] Reply FAILED ticket=${ticket.id} to=${ticket.email} error=${errorMessage}`);
             await prisma.supportEmail.update({ where: { id: saved.id }, data: { status: "FAILED", errorMessage } });
-            // Gửi thất bại: phiếu quay về đang xử lý để thử lại.
             await prisma.supportTicket.update({ where: { id: ticket.id }, data: { status: "IN_PROGRESS", readAt: ticket.readAt || new Date() } });
             const err = new BadRequestException(
                 errorMessage === "SMTP_NOT_CONFIGURED" ? "Chưa cấu hình SMTP để gửi email hỗ trợ" : "Gửi email thất bại, vui lòng thử lại"

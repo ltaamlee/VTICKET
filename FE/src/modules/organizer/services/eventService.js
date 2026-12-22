@@ -1,8 +1,10 @@
 import { apiRequest } from "../../../services/api";
+import { uploadImage } from "../../../services/upload";
 
-export function getEvents({ page = 1, keyword = "", status = "", categoryId = "", approvedOnly = false } = {}) {
+export function getEvents({ page = 1, pageSize = 10, keyword = "", status = "", categoryId = "", approvedOnly = false } = {}) {
     const params = new URLSearchParams({
         page: String(page),
+        pageSize: String(pageSize),
         keyword,
         status,
         categoryId,
@@ -40,6 +42,13 @@ export function updateEvent(id, data) {
     });
 }
 
+export function updateEventResaleConfig(id, data) {
+    return apiRequest(`/organizer/events/${id}/resale`, {
+        method: "PATCH",
+        body: JSON.stringify(data),
+    });
+}
+
 export function deleteEvent(id) {
     return apiRequest(`/organizer/events/${id}`, {
         method: "DELETE",
@@ -47,15 +56,7 @@ export function deleteEvent(id) {
 }
 
 export function uploadEventImage(file, folder = "events") {
-    const formData = new FormData();
-
-    formData.append("file", file);
-    formData.append("folder", folder);
-
-    return apiRequest("/upload/image", {
-        method: "POST",
-        body: formData,
-    });
+    return uploadImage(file, folder);
 }
 
 export function submitEvent(id) {

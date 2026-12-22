@@ -6,13 +6,11 @@ import {
     formatVnd,
     formatDateTime,
     WALLET_TX_LABELS,
+    WALLET_TX_STATUS_META,
+    WALLET_REFERENCE_TYPE_LABELS,
 } from "../constants/walletConstants";
 
-const TX_STATUS_META = {
-    PENDING: { label: "Đang xử lý", tone: "warning" },
-    COMPLETED: { label: "Hoàn tất", tone: "success" },
-    REVERSED: { label: "Đã đảo", tone: "neutral" },
-};
+const TX_STATUS_META = WALLET_TX_STATUS_META;
 
 function InfoRow({ label, children, mono = false }) {
     return (
@@ -38,7 +36,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
     const positive = transaction.amount > 0;
     const statusMeta =
         TX_STATUS_META[transaction.status] || {
-            label: transaction.status || "—",
+            label: "Không xác định",
             tone: "neutral",
         };
 
@@ -46,7 +44,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
         <DetailPanel
             icon={Receipt}
             title="Chi tiết giao dịch"
-            subtitle={WALLET_TX_LABELS[transaction.type] || transaction.type}
+            subtitle={WALLET_TX_LABELS[transaction.type] || "Giao dịch khác"}
             onClose={onClose}
             footer={
                 <button
@@ -99,7 +97,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                 {/* Thông tin chi tiết */}
                 <div className="rounded-xl border border-gray-100 px-4">
                     <InfoRow label="Loại giao dịch">
-                        {WALLET_TX_LABELS[transaction.type] || transaction.type}
+                        {WALLET_TX_LABELS[transaction.type] || "Giao dịch khác"}
                     </InfoRow>
                     <InfoRow label="Mã giao dịch" mono>
                         {transaction.id}
@@ -115,7 +113,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                     </InfoRow>
                     <InfoRow label="Nguồn phát sinh">
                         {transaction.referenceType
-                            ? `${transaction.referenceType}${
+                            ? `${WALLET_REFERENCE_TYPE_LABELS[transaction.referenceType] || "Không xác định"}${
                                   transaction.referenceId
                                       ? ` · ${transaction.referenceId}`
                                       : ""

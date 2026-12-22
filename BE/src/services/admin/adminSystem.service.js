@@ -65,6 +65,16 @@ const DEFAULT_SETTINGS = {
         feeValue: 0,
         maxPendingRequests: 3,
     },
+
+    // Chinh sach san ban lai ve (Admin bat/tat toan he thong).
+    // - enabled: cho phep san ban lai hoat dong hay khong.
+    // - maxPriceMultiplier: gioi han gia ban lai theo gia goc (1.5 = toi da 150%).
+    // - allowOrganizerControl: BTC duoc tu bat/tat resale cho su kien cua minh.
+    resale: {
+        enabled: true,
+        maxPriceMultiplier: 1.5,
+        allowOrganizerControl: true,
+    },
 };
 
 class AdminSystemService {
@@ -615,6 +625,40 @@ class AdminSystemService {
             ) {
                 throw this.validationError(
                     "Số yêu cầu rút chờ xử lý tối đa phải từ 1 đến 50."
+                );
+            }
+        }
+
+        // RESALE - chính sách sàn bán lại vé
+        if (key === "resale") {
+            const { enabled, maxPriceMultiplier, allowOrganizerControl } = value;
+
+            if (enabled !== undefined && typeof enabled !== "boolean") {
+                throw this.validationError(
+                    "Trạng thái sàn bán lại phải là true hoặc false."
+                );
+            }
+
+            if (
+                maxPriceMultiplier !== undefined &&
+                (
+                    typeof maxPriceMultiplier !== "number" ||
+                    !Number.isFinite(maxPriceMultiplier) ||
+                    maxPriceMultiplier < 1 ||
+                    maxPriceMultiplier > 10
+                )
+            ) {
+                throw this.validationError(
+                    "Hệ số giá bán lại tối đa phải từ 1 đến 10."
+                );
+            }
+
+            if (
+                allowOrganizerControl !== undefined &&
+                typeof allowOrganizerControl !== "boolean"
+            ) {
+                throw this.validationError(
+                    "Quyền cấu hình resale của Ban tổ chức phải là true hoặc false."
                 );
             }
         }

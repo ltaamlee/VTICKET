@@ -6,8 +6,10 @@ const {
 
 const zoneValidationService = require("./zoneValidation.service");
 
-const SEAT_TYPE_VALUES = ["STANDARD", "VIP", "WHEELCHAIR"];
-const SEAT_STATUS_VALUES = ["AVAILABLE", "RESERVED", "BOOKED", "BLOCKED"];
+const {
+    SEAT_TYPES: SEAT_TYPE_VALUES,
+    SEAT_STATUSES: SEAT_STATUS_VALUES,
+} = require("../../../shared/constants");
 
 class ZoneBuilderService {
     // Sinh danh sách ghế cho một Zone.

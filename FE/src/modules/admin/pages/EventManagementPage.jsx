@@ -106,6 +106,7 @@ function AdminEventPage() {
         try {
             const response = await getEvents({
                 page,
+                pageSize,
                 keyword,
                 status,
                 categoryId,
@@ -119,7 +120,7 @@ function AdminEventPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, keyword, status, categoryId, organizerId]);
+    }, [page, pageSize, keyword, status, categoryId, organizerId]);
 
     // Nạp danh sách danh mục & ban tổ chức cho bộ lọc
     useEffect(() => {
@@ -127,7 +128,7 @@ function AdminEventPage() {
 
         async function loadFilterOptions() {
             try {
-                const categoryRes = await getCategories({ page: 1 });
+                const categoryRes = await getCategories({ page: 1, pageSize: 100 });
                 if (!cancelled) {
                     setCategories(categoryRes.data?.categories || []);
                 }
@@ -136,12 +137,12 @@ function AdminEventPage() {
             }
 
             try {
-                const firstRes = await getUsers({ page: 1, role: "ORGANIZER" });
+                const firstRes = await getUsers({ page: 1, pageSize: 100, role: "ORGANIZER" });
                 const firstUsers = firstRes.data?.users || [];
                 const totalPages = firstRes.data?.pagination?.totalPages || 1;
                 const restPages = await Promise.all(
                     Array.from({ length: totalPages - 1 }, (_, index) =>
-                        getUsers({ page: index + 2, role: "ORGANIZER" })
+                        getUsers({ page: index + 2, pageSize: 100, role: "ORGANIZER" })
                     )
                 );
                 const allOrganizers = [

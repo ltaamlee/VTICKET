@@ -37,7 +37,7 @@ export default function OrderPage() {
 
     useEffect(() => {
         let cancelled = false;
-        getMyWallet({ page: 1 })
+        getMyWallet({ page: 1, pageSize: 1 })
             .then((res) => {
                 if (!cancelled) setWalletBalance(res.data?.wallet?.availableBalance ?? 0);
             })
@@ -80,7 +80,8 @@ export default function OrderPage() {
                     if (response.data.serverTime) setOffset(new Date(response.data.serverTime).getTime() - Date.now());
                     setOrder(response.data);
                     setError("");
-                    if (response.data.status === "PAID" && (searchParams.get("payment") === "success" || response.data.id !== id)) {
+                    // Đơn đã thanh toán (kể cả khi mở từ thông báo) luôn chuyển sang trang thành công.
+                    if (response.data.status === "PAID") {
                         navigate(`/orders/${encodeURIComponent(response.data.id)}/success`, { replace: true });
                         return;
                     }
@@ -232,12 +233,12 @@ export default function OrderPage() {
         walletInsufficient;
 
     return (
-        <div className="flex min-h-screen flex-col bg-slate-50">
+        <div className="flex min-h-screen flex-col bg-white">
             <Header />
             {canPay && <BookingCountdown expiresAt={order.expiresAt} now={now === null ? null : now + offset} />}
 
             <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
                     <div>
                         <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                             {order && !order.orderCode ? "Thông tin giữ vé" : "Thanh toán đơn hàng"}
@@ -252,9 +253,7 @@ export default function OrderPage() {
                 </div>
 
                 {loading && (
-                    <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center text-slate-500 shadow-sm">
-                        Đang tải thông tin đơn hàng...
-                    </div>
+                    <p className="mt-8 text-sm text-slate-500">Đang tải thông tin đơn hàng...</p>
                 )}
                 {error && (
                     <Alert variant="error" className="mt-4">
@@ -268,8 +267,8 @@ export default function OrderPage() {
                 )}
 
                 {order && (
-                    <div className="mt-6 grid gap-6 lg:grid-cols-3">
-                        <div className="space-y-6 lg:col-span-2">
+                    <div className="mt-8 grid gap-x-12 gap-y-10 lg:grid-cols-5">
+                        <div className="space-y-10 lg:col-span-3">
                             <OrderBuyerInfoCard
                                 editable
                                 profile={profile}
@@ -279,12 +278,12 @@ export default function OrderPage() {
                                 onRetry={() => setProfileAttempt((current) => current + 1)}
                             />
 
-                            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-                                <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                                    <h2 className="text-base font-semibold text-slate-900">Chi tiết vé</h2>
-                                    <span className="text-sm font-medium text-slate-500">{totalTickets} vé</span>
+                            <section>
+                                <div className="flex items-center justify-between">
+                                    <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Chi tiết vé</h2>
+                                    <span className="text-sm text-slate-500">{totalTickets} vé</span>
                                 </div>
-                                <div className="divide-y divide-slate-100">
+                                <div className="mt-3 divide-y divide-slate-100 border-y border-slate-200">
                                     {order.items.map((item) => (
                                         <OrderTicketCard key={item.id} item={item} />
                                     ))}
@@ -292,10 +291,63 @@ export default function OrderPage() {
                             </section>
                         </div>
 
-                        <aside>
+                        <aside className="lg:col-span-2">
                             <OrderSummaryCard order={order} totalTickets={totalTickets}>
                                 {canPay && (
                                     <>
+                                        <div>
+                                            <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">Phương thức thanh toán</p>
+                                            <div className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
+                                                {(order.paymentOptions?.sepay ?? true) && (
+                                                    <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
+                                                        <span className="flex items-center gap-2.5">
+                                                            <input
+                                                                type="radio"
+                                                                name="payMethod"
+                                                                checked={payMethod === "SEPAY"}
+                                                                onChange={() => setPayMethod("SEPAY")}
+                                                                className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                            />
+                                                            Chuyển khoản ngân hàng (SePay)
+                                                        </span>
+                                                    </label>
+                                                )}
+                                                {(order.paymentOptions?.payos ?? true) && (
+                                                    <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
+                                                        <span className="flex items-center gap-2.5">
+                                                            <input
+                                                                type="radio"
+                                                                name="payMethod"
+                                                                checked={payMethod === "PAYOS"}
+                                                                onChange={() => setPayMethod("PAYOS")}
+                                                                className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                            />
+                                                            Cổng PayOS (QR / thẻ)
+                                                        </span>
+                                                    </label>
+                                                )}
+                                                <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
+                                                    <span className="flex items-center gap-2.5">
+                                                        <input
+                                                            type="radio"
+                                                            name="payMethod"
+                                                            checked={payMethod === "WALLET"}
+                                                            onChange={() => setPayMethod("WALLET")}
+                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                        />
+                                                        Ví điện tử VTicket
+                                                    </span>
+                                                    <span className={`text-sm font-semibold ${walletBalance === null ? "text-slate-400" : "text-emerald-600"}`}>
+                                                        {walletBalance === null ? "—" : formatVnd(walletBalance)}
+                                                    </span>
+                                                </label>
+                                            </div>
+                                            {walletInsufficient && (
+                                                <p className="mt-2 text-xs text-red-600">
+                                                    Số dư ví không đủ để thanh toán đơn này.
+                                                </p>
+                                            )}
+                                        </div>
                                         <label className="flex cursor-pointer select-none items-start gap-2.5 text-xs text-slate-600">
                                             <input
                                                 type="checkbox"
@@ -327,62 +379,11 @@ export default function OrderPage() {
                                                 của VTicket.
                                             </span>
                                         </label>
-                                        <div className="space-y-2">
-                                            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Phương thức thanh toán</p>
-                                            {(order.paymentOptions?.sepay ?? true) && (
-                                                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
-                                                    <span className="flex items-center gap-2">
-                                                        <input
-                                                            type="radio"
-                                                            name="payMethod"
-                                                            checked={payMethod === "SEPAY"}
-                                                            onChange={() => setPayMethod("SEPAY")}
-                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                                                        />
-                                                        Chuyển khoản ngân hàng (SePay)
-                                                    </span>
-                                                </label>
-                                            )}
-                                            {(order.paymentOptions?.payos ?? true) && (
-                                                <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
-                                                    <span className="flex items-center gap-2">
-                                                        <input
-                                                            type="radio"
-                                                            name="payMethod"
-                                                            checked={payMethod === "PAYOS"}
-                                                            onChange={() => setPayMethod("PAYOS")}
-                                                            className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                                                        />
-                                                        Cổng PayOS (QR / thẻ)
-                                                    </span>
-                                                </label>
-                                            )}
-                                            <label className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-700 has-[:checked]:border-blue-500 has-[:checked]:bg-blue-50">
-                                                <span className="flex items-center gap-2">
-                                                    <input
-                                                        type="radio"
-                                                        name="payMethod"
-                                                        checked={payMethod === "WALLET"}
-                                                        onChange={() => setPayMethod("WALLET")}
-                                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                                                    />
-                                                    Ví điện tử VTicket
-                                                </span>
-                                                <span className={`font-semibold ${walletBalance === null ? "text-slate-400" : "text-emerald-600"}`}>
-                                                    {walletBalance === null ? "—" : formatVnd(walletBalance)}
-                                                </span>
-                                            </label>
-                                            {walletInsufficient && (
-                                                <p className="text-xs text-red-600">
-                                                    Số dư ví không đủ để thanh toán đơn này.
-                                                </p>
-                                            )}
-                                        </div>
                                         <button
                                             type="button"
                                             onClick={payMethod === "WALLET" ? payWithWallet : payMethod === "PAYOS" ? payWithPayos : pay}
                                             disabled={payDisabled}
-                                            className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                            className="w-full rounded-md bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
                                             {paying
                                                 ? "Đang xử lý..."
@@ -397,7 +398,7 @@ export default function OrderPage() {
                                 {order.status === "EXPIRED" && (order.eventId || order.items[0]?.ticketType.event.id) && (
                                     <Link
                                         to={`/events/${encodeURIComponent(order.eventId || order.items[0].ticketType.event.id)}`}
-                                        className="block w-full rounded-xl bg-slate-900 px-4 py-3 text-center text-sm font-bold text-white transition hover:bg-slate-800"
+                                        className="block w-full rounded-md bg-slate-900 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-slate-800"
                                     >
                                         Đặt lại vé
                                     </Link>
@@ -410,9 +411,9 @@ export default function OrderPage() {
             <Footer />
 
             {showLeaveModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 px-4 backdrop-blur-[2px]">
-                    <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
-                        <h2 className="text-center text-lg font-bold text-slate-900">Hủy đơn hàng?</h2>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 px-4 backdrop-blur-[2px]">
+                    <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-lg bg-white p-6 shadow-xl">
+                        <h2 className="text-lg font-semibold text-slate-900">Hủy đơn hàng?</h2>
                         <p className="mt-3 text-sm text-slate-600">Bạn có chắc chắn muốn tiếp tục?</p>
                         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-slate-600">
                             <li>Bạn sẽ mất vị trí mình đã lựa chọn.</li>
@@ -423,7 +424,7 @@ export default function OrderPage() {
                                 type="button"
                                 onClick={handleConfirmCancel}
                                 disabled={cancelling}
-                                className="rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-bold text-rose-500 transition hover:bg-rose-50 disabled:opacity-50"
+                                className="rounded-md border border-rose-300 bg-white px-4 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:opacity-50"
                             >
                                 {cancelling ? "Đang hủy..." : "Hủy đơn"}
                             </button>
@@ -431,7 +432,7 @@ export default function OrderPage() {
                                 type="button"
                                 onClick={() => setShowLeaveModal(false)}
                                 disabled={cancelling}
-                                className="rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-emerald-600 disabled:opacity-50"
+                                className="rounded-md bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
                             >
                                 Ở lại
                             </button>

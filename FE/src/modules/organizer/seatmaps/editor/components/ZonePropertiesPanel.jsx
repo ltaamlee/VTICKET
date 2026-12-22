@@ -380,7 +380,7 @@ export default function ZonePropertiesPanel({
                         <p className="text-[11px] text-gray-400">
                             {ZONE_TYPES.find(
                                 (t) => t.value === zone.type
-                            )?.label || zone.type}
+                            )?.label || "Khác"}
                         </p>
                     </div>
                 </div>

@@ -42,8 +42,8 @@ class AdminUserService {
     }
 
     // Lấy danh sách tài khoản, tìm kiếm, lọc vai trò và phân trang
-    async getUsers({ page = 1, keyword = "", role = "" } = {}) {        const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+    async getUsers({ page = 1, pageSize: requestedPageSize, keyword = "", role = "" } = {}) {        const currentPage = Math.max(1, Number(page) || 1);
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =

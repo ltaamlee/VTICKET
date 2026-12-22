@@ -1,26 +1,7 @@
-/**
- * Withdrawal Service - Máy trạng thái rút tiền với payout tự động.
- *
- * Thiết kế tài chính:
- *  - Khi tạo yêu cầu: GIỮ tiền bằng frozenBalance (không trừ balance), có điều
- *    kiện compare-and-set để không giữ vượt số dư khả dụng (balance - frozen).
- *  - Sau khi giữ tiền, gọi PayoutAdapter (mock ở Sandbox/Staging, bank ở Prod).
- *  - Payout XÁC NHẬN thành công -> trừ balance + frozen, cộng totalWithdrawn,
- *    ghi đúng MỘT dòng sổ cái WITHDRAW (idempotencyKey = WITHDRAW_PAID:<id>).
- *  - Payout XÁC NHẬN thất bại / người dùng huỷ -> giải phóng frozen, ghi đúng
- *    MỘT dòng sổ cái WITHDRAW_REFUND (idempotencyKey = WITHDRAW_REFUND:<id>).
- *  - Payout TIMEOUT / không rõ kết quả -> giữ nguyên tiền + trạng thái PROCESSING,
- *    KHÔNG hoàn tiền, chờ đối soát (reconcile) với provider để tránh chuyển hai lần.
- *
- * Không bao giờ giải phóng hai lần: mỗi bước chuyển trạng thái là một updateMany
- * có điều kiện trạng thái nguồn (atomic compare-and-set) và releasedAt chỉ được
- * ghi một lần.
- *
- * Sổ cái (WalletTransaction) là bất biến: ta không sửa/xoá dòng cũ, chỉ thêm.
- */
-
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { roundVnd } = require("../../utils/money");
+const { generateCode } = require("../../utils/codeGenerator");
 const {
     BadRequestException,
     ConflictException,
@@ -28,20 +9,11 @@ const {
 } = require("../../exceptions");
 const PayoutError = require("../payout/PayoutError");
 
-// Tiền còn đang giữ (chưa có kết quả chi trả cuối cùng).
-const ACTIVE_STATUSES = ["PENDING", "PROCESSING", "APPROVED"];
-// Trạng thái kết thúc.
-const TERMINAL_STATUSES = ["PAID", "REJECTED", "CANCELLED", "FAILED"];
-
-const STATUS_LABELS = {
-    PENDING: "Chờ chi trả",
-    PROCESSING: "Đang chi trả",
-    APPROVED: "Đang chuyển khoản",
-    PAID: "Hoàn tất",
-    REJECTED: "Bị từ chối",
-    CANCELLED: "Đã huỷ",
-    FAILED: "Thất bại",
-};
+const {
+    WITHDRAWAL_ACTIVE_STATUSES: ACTIVE_STATUSES,
+    WITHDRAWAL_TERMINAL_STATUSES: TERMINAL_STATUSES,
+    WITHDRAWAL_STATUS_LABELS: STATUS_LABELS,
+} = require("../../shared/constants");
 
 // Số lần tối đa gọi adapter cho một yêu cầu (tránh vòng lặp vô hạn).
 const MAX_PAYOUT_ATTEMPTS = 3;
@@ -71,19 +43,7 @@ async function runTransaction(fn) {
     );
 }
 
-function roundVnd(value) {
-    return Math.round(Number(value) || 0);
-}
-
-function generateWithdrawCode(now = new Date()) {
-    const stamp = [
-        now.getFullYear(),
-        String(now.getMonth() + 1).padStart(2, "0"),
-        String(now.getDate()).padStart(2, "0"),
-    ].join("");
-    const random = Math.random().toString(36).slice(2, 8).toUpperCase();
-    return `WD-${stamp}-${random}`;
-}
+const generateWithdrawCode = (now) => generateCode("WD", now);
 
 /** Che số tài khoản khi trả ra API cho chính chủ (vd 0123456789 -> ******6789). */
 function maskAccountNumber(accountNumber) {
@@ -747,9 +707,9 @@ function sanitizeForOwner(request) {
     };
 }
 
-async function listWithdrawRequests(userId, { page = 1, status } = {}) {
+async function listWithdrawRequests(userId, { page = 1, pageSize: requestedPageSize, status } = {}) {
     const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
+    const pageSize = await resolvePageSize(requestedPageSize);
 
     const where = { userId };
     if (status && status !== "all" && STATUS_LABELS[status]) where.status = status;
@@ -817,9 +777,9 @@ async function cancelWithdraw(userId, requestId) {
 
 // ==================== ADMIN GIÁM SÁT / ĐỐI SOÁT ====================
 
-async function listAllWithdrawRequests({ status, keyword, organizerId, page = 1 } = {}) {
+async function listAllWithdrawRequests({ status, keyword, organizerId, page = 1, pageSize: requestedPageSize } = {}) {
     const currentPage = Math.max(1, Number(page) || 1);
-    const pageSize = await resolvePageSize();
+    const pageSize = await resolvePageSize(requestedPageSize);
 
     // Trang admin chỉ hiển thị yêu cầu rút của Ban tổ chức / Admin.
     // Ví cá nhân của khách hàng (USER) rút tự động qua payout adapter nên

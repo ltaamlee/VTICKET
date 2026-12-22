@@ -3,7 +3,6 @@ import { useState } from "react";
 import IconButton from "../../../components/common/button/IconButton";
 import { Badge } from "../../../components/common/badge/Badge";
 import { TableStateRow } from "../../../components/common/table/TableState";
-import DataCardList, { DataCard } from "../../../components/common/table/DataCardList";
 import { EVENT_STATUS_META } from "../../../constants/eventStatus";
 
 import EventDetailModal from "./modals/EventDetailModal";
@@ -31,10 +30,7 @@ function EventTable({
             setSelectedEvent(result.data || event);
             setModalType(type);
         } catch (error) {
-            onAlert?.(
-                "error",
-                error.message || "Không thể tải chi tiết sự kiện."
-            );
+            onAlert?.("error", error.message || "Không thể tải chi tiết sự kiện.");
         }
     };
 
@@ -88,117 +84,39 @@ function EventTable({
     };
 
     const getStatus = (status) => {
-        return EVENT_STATUS_META[status] || {
-            label: status || "Chưa xác định",
-            tone: "neutral",
-        };
+        return (
+            EVENT_STATUS_META[status] || {
+                label: "Chưa xác định",
+                tone: "neutral",
+            }
+        );
     };
 
     return (
         <>
-            <DataCardList
-                items={events}
-                loading={loading}
-                loadingTitle="Đang tải danh sách sự kiện..."
-                emptyTitle="Chưa có sự kiện"
-                emptyDescription="Không tìm thấy sự kiện phù hợp."
-                renderItem={(event, index) => {
-                    const status = getStatus(event.status);
-
-                    return (
-                        <DataCard
-                            key={event.id}
-                            index={(currentPage - 1) * pageSize + index + 1}
-                            title={event.name || "Chưa cập nhật"}
-                            subtitle={event.location || "Chưa cập nhật địa điểm"}
-                            badges={
-                                <Badge tone={status.tone} size="md">
-                                    {status.label}
-                                </Badge>
-                            }
-                            fields={[
-                                {
-                                    key: "category",
-                                    label: "Danh mục",
-                                    value:
-                                        event.category?.name ||
-                                        event.categoryName ||
-                                        "Chưa phân loại",
-                                },
-                                {
-                                    key: "time",
-                                    label: "Thời gian",
-                                    value: formatDate(event.startAt),
-                                },
-                                {
-                                    key: "seatMap",
-                                    label: "Sơ đồ ghế",
-                                    value: event.seatMap?.name || "Chưa gắn sơ đồ",
-                                },
-                                {
-                                    key: "sessions",
-                                    label: "Suất diễn",
-                                    value: event._count?.sessions
-                                        ? `${event._count.sessions} suất`
-                                        : "Chưa có",
-                                },
-                            ]}
-                            actions={
-                                <>
-                                    <IconButton
-                                        icon="view"
-                                        variant="view"
-                                        title="Xem chi tiết"
-                                        onClick={() => handleView(event)}
-                                    />
-                                    <IconButton
-                                        icon="edit"
-                                        variant="edit"
-                                        title="Chỉnh sửa"
-                                        onClick={() => handleEdit(event)}
-                                    />
-                                    <IconButton
-                                        icon="delete"
-                                        variant="delete"
-                                        title="Xóa sự kiện"
-                                        onClick={() => handleDelete(event)}
-                                    />
-                                </>
-                            }
-                        />
-                    );
-                }}
-            />
-
-            <div className="table-shell hidden md:block">
+            <div className="table-shell">
                 <table className="data-table w-full min-w-[820px] table-fixed text-left text-sm text-gray-600">
                     <thead className="text-xs">
                         <tr>
                             <th className="w-12 px-3 py-4 sm:px-4">STT</th>
-                            <th className="px-3 py-4 sm:px-4">
-                                Tên sự kiện
-                            </th>
+                            <th className="px-3 py-4 sm:px-4">Tên sự kiện</th>
                             <th className="hidden w-32 px-3 py-4 md:table-cell md:px-4">Danh mục</th>
-                            <th className="hidden px-3 py-4 lg:table-cell lg:w-48 lg:px-4">
-                                Địa điểm
-                            </th>
-                            <th className="hidden w-40 px-3 py-4 xl:table-cell xl:px-4">
-                                Thời gian diễn ra
-                            </th>
-                            <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">
-                                Sơ đồ ghế
-                            </th>
-                                        <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
-                                        <th className="hidden w-20 px-3 py-4 sm:table-cell sm:px-4">Suất diễn</th>
-                                        <th className="w-36 px-2 py-4 text-center">
-                                            Thao tác
-                                        </th>
+                            <th className="hidden px-3 py-4 lg:table-cell lg:w-48 lg:px-4">Địa điểm</th>
+                            <th className="hidden w-40 px-3 py-4 xl:table-cell xl:px-4">Thời gian diễn ra</th>
+                            <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">Sơ đồ ghế</th>
+                            <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
+                            <th className="hidden w-20 px-3 py-4 sm:table-cell sm:px-4">Suất diễn</th>
+                            <th className="w-36 px-2 py-4 text-center">Thao tác</th>
                         </tr>
                     </thead>
 
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
-                            <TableStateRow colSpan={9} state="loading" title="Đang tải danh sách sự kiện..." />
+                            <TableStateRow
+                                colSpan={9}
+                                state="loading"
+                                title="Đang tải danh sách sự kiện..."
+                            />
                         ) : events.length === 0 ? (
                             <TableStateRow
                                 colSpan={9}
@@ -211,26 +129,22 @@ function EventTable({
                                 const status = getStatus(event.status);
 
                                 return (
-                                    <tr
-                                        key={event.id}
-                                        className="hover:bg-gray-50"
-                                    >
+                                    <tr key={event.id} className="hover:bg-gray-50">
                                         <td className="px-3 py-4 sm:px-4">
-                                            {(currentPage - 1) * pageSize +
-                                                index +
-                                                1}
+                                            {(currentPage - 1) * pageSize + index + 1}
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">
-                                            <div className="truncate font-medium text-gray-900" title={event.name || ""}>
+                                            <div
+                                                className="truncate font-medium text-gray-900"
+                                                title={event.name || ""}
+                                            >
                                                 {event.name || "Chưa cập nhật"}
                                             </div>
                                         </td>
 
                                         <td className="hidden truncate px-3 py-4 md:table-cell md:px-4">
-                                            {event.category?.name ||
-                                                event.categoryName ||
-                                                "Chưa phân loại"}
+                                            {event.category?.name || event.categoryName || "Chưa phân loại"}
                                         </td>
 
                                         <td className="hidden truncate px-3 py-4 lg:table-cell lg:px-4">
@@ -271,27 +185,21 @@ function EventTable({
                                                     icon="view"
                                                     variant="view"
                                                     title="Xem chi tiết"
-                                                    onClick={() =>
-                                                        handleView(event)
-                                                    }
+                                                    onClick={() => handleView(event)}
                                                 />
 
                                                 <IconButton
                                                     icon="edit"
                                                     variant="edit"
                                                     title="Chỉnh sửa"
-                                                    onClick={() =>
-                                                        handleEdit(event)
-                                                    }
+                                                    onClick={() => handleEdit(event)}
                                                 />
 
                                                 <IconButton
                                                     icon="delete"
                                                     variant="delete"
                                                     title="Xóa sự kiện"
-                                                    onClick={() =>
-                                                        handleDelete(event)
-                                                    }
+                                                    onClick={() => handleDelete(event)}
                                                 />
                                             </div>
                                         </td>
@@ -303,12 +211,7 @@ function EventTable({
                 </table>
             </div>
 
-            {modalType === "view" && (
-                <EventDetailModal
-                    event={selectedEvent}
-                    onClose={handleCloseModal}
-                />
-            )}
+            {modalType === "view" && <EventDetailModal event={selectedEvent} onClose={handleCloseModal} />}
 
             {modalType === "edit" && (
                 <EventFormModal

@@ -11,12 +11,13 @@ class OrganizerEventController {
 
     // Lấy danh sách sự kiện
     getEvents = asyncHandler(async (req, res) => {
-        const { page = 1, keyword = "", status = "", categoryId = "" } = req.query;
+        const { page = 1, pageSize, keyword = "", status = "", categoryId = "" } = req.query;
         const approvedOnly = req.query.approvedOnly === "true";
 
         const result = await this.organizerEventService.getEvents({
             organizerId: req.user.id,
             page,
+            pageSize,
             keyword,
             status,
             categoryId,
@@ -54,6 +55,21 @@ class OrganizerEventController {
         });
 
         return sendResponse( res, 201, "Tạo sự kiện thành công", result );
+    });
+
+    // Cập nhật cấu hình bán lại vé (Resale) cho sự kiện
+    updateResaleConfig = asyncHandler(async (req, res) => {
+        const { id } = req.params;
+
+        const result = await this.organizerEventService.updateResaleConfig({
+            eventId: id,
+            organizerId: req.user.id,
+            resaleEnabled: req.body.resaleEnabled,
+            resaleEndAt: req.body.resaleEndAt,
+            maxResalePrice: req.body.maxResalePrice,
+        });
+
+        return sendResponse( res, 200, "Cập nhật cấu hình bán lại vé thành công", result );
     });
 
     // Cập nhật sự kiện
