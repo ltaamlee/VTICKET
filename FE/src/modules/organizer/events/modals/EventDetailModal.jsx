@@ -1,25 +1,6 @@
 import { useEffect, useState } from "react";
 import RichText from "../../../../components/common/editor/RichText";
-import {
-    X,
-    CalendarDays,
-    CalendarClock,
-    MapPin,
-    Tag,
-    Clock,
-    FileText,
-    Link,
-    Send,
-    Image as ImageIcon,
-    ClipboardCheck,
-    Armchair,
-    Users,
-    Mail,
-    Phone,
-    ShieldCheck,
-    AlertCircle,
-    Video,
-} from "lucide-react";
+import { Repeat2, X, CalendarDays, CalendarClock, MapPin, Tag, Clock, FileText, Link, Send, Image as ImageIcon, ClipboardCheck, Armchair, Users, Mail, Phone, ShieldCheck, AlertCircle, Video, Save, LoaderCircle } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
 import DetailPanel from "../../../../components/common/form/DetailPanel";
@@ -29,6 +10,7 @@ import { EVENT_STATUS_META } from "../../../../constants/eventStatus";
 import {
     getEventDetail as getOrganizerEventDetail,
     submitEvent,
+    updateEventResaleConfig,
 } from "../../services/eventService";
 import { getSeatMapDetail as getOrganizerSeatMapDetail } from "../../services/seatMapService";
 import {
@@ -40,6 +22,16 @@ import EventSeatMapTab from "./EventSeatMapTab";
 
 const TAB_INFO = "info";
 const TAB_SEAT_MAP = "seat-map";
+const TAB_RESALE = "resale";
+
+function toLocalDateTime(value) {
+    if (!value) return "";
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+}
 
 // Thành phần hiển thị thông tin (khai báo ngoài component để không tạo mới mỗi render).
 const InfoItem = ({ icon: Icon, label, value }) => (
@@ -95,6 +87,12 @@ function EventDetailModal({
     // Sơ đồ ghế đầy đủ (hình dạng, toạ độ, giá) để vẽ xem trước.
     const [seatMap, setSeatMap] = useState(null);
     const [activeTab, setActiveTab] = useState(TAB_INFO);
+    const [resaleForm, setResaleForm] = useState({
+        resaleEnabled: true,
+        resaleEndAt: "",
+        maxResalePrice: "",
+    });
+    const [savingResale, setSavingResale] = useState(false);
 
     const isAdmin = scope === "admin";
 
@@ -110,6 +108,11 @@ function EventDetailModal({
     useEffect(() => {
         setCurrentStatus(event?.status);
         setActiveTab(TAB_INFO);
+        setResaleForm({
+            resaleEnabled: event?.resaleEnabled !== false,
+            resaleEndAt: toLocalDateTime(event?.resaleEndAt),
+            maxResalePrice: event?.maxResalePrice ?? "",
+        });
     }, [event]);
 
     useEffect(() => {
@@ -145,6 +148,15 @@ function EventDetailModal({
             cancelled = true;
         };
     }, [event?.id, fetchEventDetail, onAlert]);
+
+    useEffect(() => {
+        if (!detail?.id) return;
+        setResaleForm({
+            resaleEnabled: detail.resaleEnabled !== false,
+            resaleEndAt: toLocalDateTime(detail.resaleEndAt),
+            maxResalePrice: detail.maxResalePrice ?? "",
+        });
+    }, [detail?.id, detail?.resaleEnabled, detail?.resaleEndAt, detail?.maxResalePrice]);
 
     // Tải sơ đồ ghế đầy đủ (khu vực + hình dạng + toạ độ + giá).
     useEffect(() => {
@@ -204,7 +216,7 @@ function EventDetailModal({
     const sessions = detail?.sessions || event.sessions || [];
 
     const status = EVENT_STATUS_META[currentStatus] || {
-        label: currentStatus || "Chưa xác định",
+        label: "Chưa xác định",
         tone: "neutral",
     };
 
@@ -271,6 +283,41 @@ function EventDetailModal({
         }
     };
 
+    const handleSaveResale = async () => {
+        if (loading || savingResale || isAdmin) return;
+
+        try {
+            setSavingResale(true);
+
+            const maxPrice =
+                resaleForm.maxResalePrice === "" ||
+                resaleForm.maxResalePrice === null
+                    ? null
+                    : Number(resaleForm.maxResalePrice);
+            if (maxPrice !== null && (!Number.isFinite(maxPrice) || maxPrice <= 0)) {
+                onAlert?.("error", "Giá bán lại tối đa phải lớn hơn 0.");
+                return;
+            }
+
+            await updateEventResaleConfig(event.id, {
+                resaleEnabled: Boolean(resaleForm.resaleEnabled),
+                resaleEndAt: resaleForm.resaleEndAt || null,
+                maxResalePrice: maxPrice,
+            });
+
+            onSuccess?.("Đã cập nhật cấu hình bán lại vé cho sự kiện.");
+        } catch (error) {
+            onAlert?.(
+                "error",
+                error.response?.data?.message ||
+                    error.message ||
+                    "Không thể cập nhật cấu hình bán lại vé."
+            );
+        } finally {
+            setSavingResale(false);
+        }
+    };
+
     // Thành phần hiển thị thông tin.
 
     return (
@@ -299,6 +346,13 @@ function EventDetailModal({
                                 label: "Sơ đồ ghế",
                                 icon: Armchair,
                             },
+                            ...(!isAdmin
+                                ? [{
+                                    id: TAB_RESALE,
+                                    label: "Bán lại vé",
+                                    icon: Repeat2,
+                                }]
+                                : []),
                         ]}
                         defaultTab={TAB_INFO}
                         onChange={setActiveTab}
@@ -405,11 +459,8 @@ function EventDetailModal({
                         <div className="flex min-w-0 flex-1 flex-col justify-center gap-3">
                             <div>
                                 <span
-                                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${BADGE_TONES[status.tone]?.soft || "bg-slate-100 text-slate-700"}`}
+                                    className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${BADGE_TONES[status.tone]?.soft || "bg-slate-100 text-slate-700"}`}
                                 >
-                                    <span
-                                        className={`h-1.5 w-1.5 rounded-full ${BADGE_TONES[status.tone]?.dot || "bg-slate-400"}`}
-                                    />
                                     {status.label}
                                 </span>
                             </div>
@@ -662,6 +713,62 @@ function EventDetailModal({
                 {activeTab === TAB_SEAT_MAP && (
                     <div className="space-y-5 p-6">
                         <EventSeatMapTab seatMap={seatMap} />
+                    </div>
+                )}
+
+                {/* TAB: BÁN LẠI VÉ */}
+                {activeTab === TAB_RESALE && !isAdmin && (
+                    <div className="space-y-5 p-6">
+                        <div className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
+                            Cấu hình bán lại vé cho sự kiện này. Admin có thể tắt sàn resale toàn hệ thống; khi đó cấu hình của bạn sẽ không có hiệu lực.
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4">
+                            <div>
+                                <p className="text-sm font-semibold text-gray-900">Cho phép bán lại vé</p>
+                                <p className="mt-1 text-xs text-gray-500">Tắt để ngăn người dùng đăng bán lại vé của sự kiện này.</p>
+                            </div>
+                            <button
+                                type="button"
+                                role="switch"
+                                aria-checked={resaleForm.resaleEnabled}
+                                onClick={() => setResaleForm((prev) => ({ ...prev, resaleEnabled: !prev.resaleEnabled }))}
+                                className={`relative h-6 w-11 shrink-0 rounded-full transition ${resaleForm.resaleEnabled ? "bg-blue-600" : "bg-gray-300"}`}
+                            >
+                                <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${resaleForm.resaleEnabled ? "left-6" : "left-1"}`} />
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <label className="block">
+                                <span className="mb-2 block text-sm font-medium text-gray-700">Hạn chót bán lại</span>
+                                <input
+                                    type="datetime-local"
+                                    value={resaleForm.resaleEndAt}
+                                    onChange={(e) => setResaleForm((prev) => ({ ...prev, resaleEndAt: e.target.value }))}
+                                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                />
+                                <span className="mt-1 block text-xs text-gray-500">Để trống = dùng thời gian bắt đầu sự kiện.</span>
+                            </label>
+                            <label className="block">
+                                <span className="mb-2 block text-sm font-medium text-gray-700">Giá bán lại tối đa (VNĐ)</span>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    value={resaleForm.maxResalePrice}
+                                    onChange={(e) => setResaleForm((prev) => ({ ...prev, maxResalePrice: e.target.value }))}
+                                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                                />
+                                <span className="mt-1 block text-xs text-gray-500">Để trống = áp cấu hình giá của Admin.</span>
+                            </label>
+                        </div>
+
+                        <div className="flex justify-end">
+                            <Button type="button" variant="primary" onClick={handleSaveResale} disabled={loading || savingResale}>
+                                {savingResale ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
+                                {savingResale ? "Đang lưu..." : "Lưu cấu hình resale"}
+                            </Button>
+                        </div>
                     </div>
                 )}
 

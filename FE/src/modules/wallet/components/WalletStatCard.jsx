@@ -10,7 +10,6 @@ export function WithdrawStatusBadge({ status, meta }) {
             status={status}
             meta={meta}
             variant="outline"
-            fallbackLabel={status}
         />
     );
 }

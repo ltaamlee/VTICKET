@@ -1,23 +1,12 @@
-/**
- * Admin Dashboard Service - số liệu tổng quan cho trang quản trị.
- *
- * Nguyên tắc doanh thu:
- *  - Chỉ tính các giao dịch ĐÃ THÀNH CÔNG: Payment SUCCESS (thanh toán vé qua
- *    SePay/PayOS/ví) và đơn bán lại đã thanh toán.
- *  - KHÔNG cộng tiền nạp ví vào doanh thu: nạp ví chỉ chuyển tiền vào số dư cá
- *    nhân (WalletTopup PAID), không phải doanh thu của nền tảng - nạp ví rồi
- *    mua vé sẽ bị tính hai lần nếu cộng cả hai.
- *  - KHÔNG coi số dư ví người dùng là doanh thu.
- *  - Không tính đơn chưa thanh toán hoặc đã huỷ.
- */
-
 const prisma = require("../../config/prisma");
 const { parseDateRange, toVnDateString } = require("../../utils/dateRange");
 
 const DAY_MS = 86400000;
-const WITHDRAW_ACTIVE = ["PENDING", "PROCESSING", "APPROVED"];
-const WITHDRAW_FAILED = ["FAILED", "REJECTED"];
-const TOPUP_FAILED = ["EXPIRED", "CANCELLED"];
+const {
+    WITHDRAWAL_ACTIVE_STATUSES: WITHDRAW_ACTIVE,
+    WITHDRAWAL_FAILED_STATUSES: WITHDRAW_FAILED,
+    TOPUP_FAILED_STATUSES: TOPUP_FAILED,
+} = require("../../shared/constants");
 
 /** Khoảng thời gian liền trước (cùng độ dài) để so sánh tăng trưởng. */
 function previousRange(range) {
@@ -54,9 +43,6 @@ function bucketByDay(rows, dateField, valueField, days) {
 }
 
 class AdminDashboardService {
-    /**
-     * Dữ liệu tổng quan đầy đủ của dashboard trong một khoảng thời gian.
-     */
     getOverview = async ({ startDate, endDate } = {}) => {
         const range = parseDateRange(startDate, endDate, 7);
         const prev = previousRange(range);
@@ -76,15 +62,11 @@ class AdminDashboardService {
             totalOrders,
             ordersPaid,
             ordersPending,
-            ordersCancelled,
-            ordersRefunded,
             orderStatusGroups,
             revenuePayments,
             prevRevenuePayments,
             resalePaid,
-            prevResalePaid,
             prevPaymentsByDay,
-            prevResaleByDay,
             topupAgg,
             topupCount,
             walletPaymentAgg,
@@ -105,7 +87,15 @@ class AdminDashboardService {
             prisma.event.count(),
             prisma.event.count({ where: { status: { in: ["APPROVED", "ENDED"] } } }),
             prisma.event.count({ where: { status: "PENDING" } }),
-            prisma.event.groupBy({ by: ["status"], _count: { _all: true } }),
+            // Dùng raw aggregate vì DB có thể còn giá trị COMPLETED từ schema cũ
+            // (Prisma client hiện tại chỉ nhận ENDED -> groupBy sẽ throw).
+            prisma.$runCommandRaw({
+                aggregate: "events",
+                pipeline: [
+                    { $group: { _id: "$status", count: { $sum: 1 } } },
+                ],
+                cursor: {},
+            }),
             prisma.event.findMany({
                 where: inRange("createdAt"),
                 select: { createdAt: true },
@@ -123,11 +113,19 @@ class AdminDashboardService {
             }),
             // ----- Doanh thu (chỉ giao dịch thành công) -----
             prisma.payment.findMany({
-                where: { status: "SUCCESS", ...inRange("paidAt") },
+                where: {
+                    status: "SUCCESS",
+                    ...inRange("paidAt"),
+                    order: { status: { not: "REFUNDED" } },
+                },
                 select: { amount: true, paidAt: true, method: true },
             }),
             prisma.payment.aggregate({
-                where: { status: "SUCCESS", ...inPrev("paidAt") },
+                where: {
+                    status: "SUCCESS",
+                    ...inPrev("paidAt"),
+                    order: { status: { not: "REFUNDED" } },
+                },
                 _sum: { amount: true },
             }),
             prisma.resaleOrder.findMany({
@@ -139,7 +137,11 @@ class AdminDashboardService {
                 _sum: { totalAmount: true },
             }),
             prisma.payment.findMany({
-                where: { status: "SUCCESS", ...inPrev("paidAt") },
+                where: {
+                    status: "SUCCESS",
+                    ...inPrev("paidAt"),
+                    order: { status: { not: "REFUNDED" } },
+                },
                 select: { amount: true, paidAt: true },
             }),
             prisma.resaleOrder.findMany({
@@ -173,19 +175,23 @@ class AdminDashboardService {
         ]);
 
         // ===== Doanh thu =====
-        const ticketRevenue = revenuePayments.reduce((sum, p) => sum + (p.amount || 0), 0);
-        const resaleRevenue = resalePaid.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
-        const totalRevenue = ticketRevenue + resaleRevenue;
-        const prevRevenue =
-            (prevRevenuePayments._sum.amount || 0) +
-            (prevResalePaid._sum.totalAmount || 0);
+        // Giao dịch resale đã tạo một Payment giả lập trong finalizeResalePurchase,
+        // nên chỉ giữ làm chỉ số giám sát riêng, không cộng lại vào tổng doanh thu.
+        // Prisma findMany có thể trả object lạ (client cũ / adapter trả { data: [] }).
+        // Chuẩn hoá về mảng để các phép reduce/map không bao giờ crash dashboard.
+        const asArray = (value) => (Array.isArray(value) ? value : []);
+        const payments = asArray(revenuePayments);
+        const resaleRows = asArray(resalePaid);
+        const prevPaymentRows = asArray(prevPaymentsByDay);
 
-        // Doanh thu theo ngày (vé + bán lại), giữ đúng các ngày trong khoảng đã chọn.
+        const ticketRevenue = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+        const resaleRevenue = resaleRows.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
+        const totalRevenue = ticketRevenue;
+        const prevRevenue = prevRevenuePayments?._sum?.amount || 0;
+
+        // Doanh thu theo ngày (chỉ payment SUCCESS của đơn chưa hoàn tiền).
         const revenueByDay = bucketByDay(
-            [
-                ...revenuePayments.map((p) => ({ paidAt: p.paidAt, amount: p.amount })),
-                ...resalePaid.map((r) => ({ paidAt: r.paidAt, amount: r.totalAmount })),
-            ],
+            payments.map((p) => ({ paidAt: p.paidAt, amount: p.amount })),
             "paidAt",
             "amount",
             range.days
@@ -193,28 +199,25 @@ class AdminDashboardService {
 
         // Doanh thu theo phương thức thanh toán.
         const revenueByMethod = new Map();
-        for (const p of revenuePayments) {
+        for (const p of payments) {
             const key = p.method || "OTHER";
             revenueByMethod.set(key, (revenueByMethod.get(key) || 0) + (p.amount || 0));
         }
-        if (resaleRevenue) {
-            revenueByMethod.set("RESALE", (revenueByMethod.get("RESALE") || 0) + resaleRevenue);
-        }
 
         // ===== Sự kiện tạo theo ngày =====
-        const eventsByDay = bucketByDay(eventsCreated, "createdAt", null, range.days).map(
-            (entry) => ({ date: entry.date, count: entry.count })
-        );
+        const eventsByDay = bucketByDay(
+            asArray(eventsCreated),
+            "createdAt",
+            null,
+            range.days
+        ).map((entry) => ({ date: entry.date, count: entry.count }));
 
         // ===== So sánh doanh thu kỳ này / kỳ trước theo từng ngày =====
         const prevDays = Array.from({ length: range.days.length }, (_, idx) =>
             toVnDateString(new Date(prev.rangeStart.getTime() + idx * DAY_MS))
         );
         const prevByDay = bucketByDay(
-            [
-                ...prevPaymentsByDay.map((p) => ({ paidAt: p.paidAt, amount: p.amount })),
-                ...prevResaleByDay.map((r) => ({ paidAt: r.paidAt, amount: r.totalAmount })),
-            ],
+            prevPaymentRows.map((p) => ({ paidAt: p.paidAt, amount: p.amount })),
             "paidAt",
             "amount",
             prevDays
@@ -270,14 +273,17 @@ class AdminDashboardService {
                     method,
                     amount,
                 })),
-                orderStatus: orderStatusGroups.map((group) => ({
+                orderStatus: asArray(orderStatusGroups).map((group) => ({
                     status: group.status,
-                    count: group._count._all,
+                    count: group._count?._all || 0,
                 })),
-                eventStatus: eventStatusGroups.map((group) => ({
-                    status: group.status,
-                    count: group._count._all,
-                })),
+                eventStatus: Object.entries(
+                    asArray(eventStatusGroups?.cursor?.firstBatch).reduce((acc, group) => {
+                        const status = group._id === "COMPLETED" ? "ENDED" : group._id;
+                        acc[status] = (acc[status] || 0) + group.count;
+                        return acc;
+                    }, {})
+                ).map(([status, count]) => ({ status, count })),
                 eventsByDay,
             },
 
@@ -285,12 +291,12 @@ class AdminDashboardService {
             finance: {
                 topup: {
                     count: topupCount,
-                    amount: topupAgg._sum.amount || 0,
+                    amount: topupAgg?._sum?.amount || 0,
                     failedCount: topupFailed,
                 },
                 ticketPayment: {
                     count: walletPaymentCount,
-                    amount: Math.abs(walletPaymentAgg._sum.amount || 0),
+                    amount: Math.abs(walletPaymentAgg?._sum?.amount || 0),
                 },
                 withdraw: {
                     processing: withdrawProcessing,
@@ -367,8 +373,10 @@ class AdminDashboardService {
                 }),
             ]);
 
+        const asArray = (value) => (Array.isArray(value) ? value : []);
+
         const activities = [
-            ...users.map((u) => ({
+            ...asArray(users).map((u) => ({
                 id: `user:${u.id}`,
                 kind: "USER_REGISTERED",
                 title: "Người dùng đăng ký mới",
@@ -377,7 +385,7 @@ class AdminDashboardService {
                 at: u.createdAt,
                 link: "/admin/users",
             })),
-            ...events.map((e) => ({
+            ...asArray(events).map((e) => ({
                 id: `event:${e.id}`,
                 kind: "EVENT_CREATED",
                 title: "Sự kiện mới được tạo",
@@ -386,7 +394,7 @@ class AdminDashboardService {
                 at: e.createdAt,
                 link: "/admin/events",
             })),
-            ...topups.map((t) => ({
+            ...asArray(topups).map((t) => ({
                 id: `topup:${t.id}`,
                 kind: "WALLET_TOPUP",
                 title: "Nạp tiền vào ví",
@@ -395,7 +403,7 @@ class AdminDashboardService {
                 at: t.paidAt || null,
                 link: "/admin/withdrawals",
             })),
-            ...withdrawals.map((w) => ({
+            ...asArray(withdrawals).map((w) => ({
                 id: `withdraw:${w.id}`,
                 kind: "WITHDRAW_REQUEST",
                 title: "Yêu cầu rút tiền",
@@ -404,7 +412,7 @@ class AdminDashboardService {
                 at: w.createdAt,
                 link: "/admin/withdrawals",
             })),
-            ...orders.map((o) => ({
+            ...asArray(orders).map((o) => ({
                 id: `order:${o.id}`,
                 kind: "ORDER_PAID",
                 title: "Đơn hàng đã thanh toán",
@@ -413,7 +421,7 @@ class AdminDashboardService {
                 at: o.updatedAt,
                 link: "/admin/events",
             })),
-            ...resaleOrders.map((r) => ({
+            ...asArray(resaleOrders).map((r) => ({
                 id: `resale:${r.id}`,
                 kind: "RESALE_PAID",
                 title: "Đơn bán lại đã thanh toán",

@@ -1,5 +1,5 @@
 const prisma = require("../../config/prisma");
-const { EventStatus, isValidEventStatus, getEventStatus, syncCompletedEvents } = require("../../shared/eventStatus");
+const { EventStatus, isValidEventStatus, getEventStatus, syncEndedEvents } = require("../../shared/eventStatus");
 const notificationService = require("../notification/notification.service");
 const BaseService = require("../public/base.service");
 const { resolvePageSize } = require("../../shared/pageSize");
@@ -18,14 +18,15 @@ class AdminEventService extends BaseService {
 
     async getEvents({
         page = 1,
+        pageSize: requestedPageSize,
         keyword = "",
         status = "",
         categoryId = "",
         organizerId = "",
     } = {}) {
-        await syncCompletedEvents();
+        await syncEndedEvents();
         const currentPage = Math.max(1, Number(page) || 1);
-        const pageSize = await resolvePageSize();
+        const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
         const searchKeyword =

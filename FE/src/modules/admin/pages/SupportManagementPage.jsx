@@ -28,6 +28,7 @@ import {
     restoreSupportTicket,
     replySupportTicket,
 } from "../services/supportService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const FOLDERS = [
     { key: "INBOX", label: "Tất cả yêu cầu", icon: Inbox },
@@ -108,6 +109,7 @@ function StatusBadge({ status }) {
 
 
 export default function SupportManagementPage() {
+    const pageSize = useDefaultPageSize();
     const { refreshPendingCounts } = usePendingCounts();
     const [stats, setStats] = useState(null);
     const [notice, setNotice] = useState(null);
@@ -144,7 +146,7 @@ export default function SupportManagementPage() {
         try {
             setLoading(true);
             setListError("");
-            const res = await listSupportTickets({ page, keyword, folder });
+            const res = await listSupportTickets({ page, pageSize, keyword, folder });
             setTickets(res.data?.tickets || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
@@ -153,7 +155,7 @@ export default function SupportManagementPage() {
         } finally {
             setLoading(false);
         }
-    }, [page, keyword, folder]);
+    }, [page, pageSize, keyword, folder]);
 
     useEffect(() => {
         loadStats();

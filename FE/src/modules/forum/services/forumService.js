@@ -1,16 +1,6 @@
 import { apiRequest } from "../../../services/api";
-
-function buildQuery(params = {}) {
-    const searchParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-        if (value === undefined || value === null || value === "" || value === false) {
-            return;
-        }
-        searchParams.append(key, String(value));
-    });
-    const query = searchParams.toString();
-    return query ? `?${query}` : "";
-}
+import { buildQuery } from "../../../utils/query";
+import { uploadImage } from "../../../services/upload";
 
 export function getTaggableEvents({ keyword = "", limit = 30 } = {}) {
     const query = buildQuery({
@@ -37,18 +27,12 @@ export function getMyActivity({ limit = 30 } = {}) {
 }
 
 export function uploadForumImage(file) {
-    const formData = new FormData();
-    formData.append("file", file);
-    formData.append("folder", "forum");
-    return apiRequest("/upload/image", {
-        method: "POST",
-        body: formData,
-    });
+    return uploadImage(file, "forum");
 }
 
 export function getPosts({
     page = 1,
-    limit = 10,
+    pageSize = 10,
     keyword = "",
     eventId = "",
     mine = false,
@@ -57,7 +41,7 @@ export function getPosts({
 } = {}) {
     const query = buildQuery({
         page,
-        limit,
+        pageSize,
         keyword: keyword.trim(),
         eventId,
         mine: mine ? "true" : "",

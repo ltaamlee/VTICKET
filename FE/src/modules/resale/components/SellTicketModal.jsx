@@ -14,7 +14,7 @@ import FormPanel, {
     FORM_PANEL_LABEL_CLASS,
 } from "../../../components/common/form/FormPanel";
 import CurrencyInput from "../../../components/common/form/CurrencyInput";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import {
     createResaleListing,
     listMySellableTickets,
@@ -22,15 +22,13 @@ import {
 import { RESALE_MAX_PRICE, formatResalePrice } from "../constants/resaleConstants";
 
 /**
- * SellTicketModal - Modal bán vé ngay trên sàn resale.
- *
- * Bước 1: chọn một vé còn đủ điều kiện đăng bán.
+ * Bước 1: Chọn một vé đủ điều kiện đăng bán
  * Bước 2: nhập giá bán lại (có gợi ý theo giá gốc) và đăng bán.
  */
 export default function SellTicketModal({ onClose, onSuccess }) {
+    const { notifyError } = useAlert();
     const [tickets, setTickets] = useState([]);
     const [loadingTickets, setLoadingTickets] = useState(true);
-    const [loadError, setLoadError] = useState("");
 
     const [selectedId, setSelectedId] = useState("");
     const [price, setPrice] = useState(0);
@@ -40,7 +38,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
     useEffect(() => {
         let cancelled = false;
 
-        listMySellableTickets({ page: 1 })
+        listMySellableTickets({ page: 1, pageSize: 100 })
             .then((res) => {
                 if (cancelled) return;
                 const list = res.data?.tickets || [];
@@ -49,7 +47,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
             })
             .catch((err) => {
                 if (!cancelled) {
-                    setLoadError(
+                    notifyError(
                         err.message || "Không thể tải danh sách vé có thể bán"
                     );
                 }
@@ -61,10 +59,16 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [notifyError]);
 
     const selectedTicket = tickets.find((t) => t.id === selectedId) || null;
     const originalPrice = Number(selectedTicket?.ticketType?.price || 0);
+
+    // Giới hạn giá bán lại do BE tính theo giá gốc + chính sách sự kiện/hệ thống.
+    const maxPrice = Number.isFinite(Number(selectedTicket?.maxResalePrice)) &&
+        Number(selectedTicket?.maxResalePrice) > 0
+        ? Number(selectedTicket.maxResalePrice)
+        : RESALE_MAX_PRICE;
 
     const suggestions = useMemo(() => {
         if (!originalPrice) return [];
@@ -75,7 +79,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         ];
     }, [originalPrice]);
 
-    const isOverMax = price > RESALE_MAX_PRICE;
+    const isOverMax = price > maxPrice;
     const diffPercent = originalPrice
         ? Math.round(((price - originalPrice) / originalPrice) * 100)
         : 0;
@@ -93,7 +97,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         }
         if (isOverMax) {
             setError(
-                `Giá bán không được vượt quá ${RESALE_MAX_PRICE.toLocaleString("vi-VN")} đ.`
+                `Giá bán không được vượt quá ${maxPrice.toLocaleString("vi-VN")} đ.`
             );
             return;
         }
@@ -106,7 +110,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
 
             onSuccess?.("Đăng bán vé thành công! Vé của bạn đã lên sàn.");
         } catch (err) {
-            setError(err.message || "Không thể đăng bán vé. Vui lòng thử lại.");
+            notifyError(err.message || "Không thể đăng bán vé. Vui lòng thử lại.");
         } finally {
             setSubmitting(false);
         }
@@ -116,15 +120,12 @@ export default function SellTicketModal({ onClose, onSuccess }) {
         <FormPanel
             icon={Repeat2}
             title="Bán vé của bạn"
-            subtitle="Chọn vé muốn bán lại và đặt giá bán"
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={submitting}
             error={error}
             submitText="Đăng bán vé"
         >
-            {loadError && <Alert variant="error">{loadError}</Alert>}
-
             {/* Bước 1: chọn vé */}
             <div>
                 <label className={FORM_PANEL_LABEL_CLASS}>
@@ -147,8 +148,8 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                             Không có vé nào để bán lại
                         </p>
                         <p className="mt-1 text-xs text-gray-500">
-                            Chỉ vé đã mua, chưa check-in và sự kiện còn diễn ra mới
-                            đăng bán được.
+                            Chỉ vé đã mua, chưa check-in và sự kiện còn trong thời
+                            hạn cho phép bán lại mới đăng bán được.
                         </p>
                     </div>
                 ) : (
@@ -168,11 +169,10 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                         setSelectedId(ticket.id);
                                         setPrice(0);
                                     }}
-                                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
-                                        active
-                                            ? "border-blue-500 bg-blue-50/70 ring-1 ring-blue-500"
-                                            : "border-gray-200 bg-white hover:border-blue-300"
-                                    }`}
+                                    className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${active
+                                        ? "border-blue-500 bg-blue-50/70 ring-1 ring-blue-500"
+                                        : "border-gray-200 bg-white hover:border-blue-300"
+                                        }`}
                                 >
                                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
                                         {event.thumbnailUrl ? (
@@ -208,11 +208,10 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                     </div>
 
                                     <span
-                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${
-                                            active
-                                                ? "border-blue-600 bg-blue-600 text-white"
-                                                : "border-gray-300 text-transparent"
-                                        }`}
+                                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${active
+                                            ? "border-blue-600 bg-blue-600 text-white"
+                                            : "border-gray-300 text-transparent"
+                                            }`}
                                     >
                                         <Check className="h-3.5 w-3.5" />
                                     </span>
@@ -226,32 +225,13 @@ export default function SellTicketModal({ onClose, onSuccess }) {
             {/* Bước 2: giá bán */}
             {selectedTicket && (
                 <>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
-                        {selectedTicket.ticketType?.session?.startAt && (
-                            <span className="flex items-center gap-1.5">
-                                <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                {new Date(
-                                    selectedTicket.ticketType.session.startAt
-                                ).toLocaleString("vi-VN")}
-                            </span>
-                        )}
-                        {selectedTicket.event?.location && (
-                            <span className="flex min-w-0 items-center gap-1.5">
-                                <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400" />
-                                <span className="line-clamp-1">
-                                    {selectedTicket.event.location}
-                                </span>
-                            </span>
-                        )}
-                    </div>
-
                     {originalPrice > 0 && (
-                        <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-4">
+                        <div className="rounded-lg p-4">
                             <div className="flex items-center justify-between text-xs">
                                 <span className="font-medium text-blue-700">
                                     Giá vé gốc
                                 </span>
-                                <span className="font-semibold text-blue-700">
+                                <span className="font-semibold text-2xl text-green-600">
                                     {formatResalePrice(originalPrice)}
                                 </span>
                             </div>
@@ -261,13 +241,12 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                     <button
                                         key={item.label}
                                         type="button"
-                                        disabled={submitting}
+                                        disabled={submitting || item.value > maxPrice}
                                         onClick={() => setPrice(item.value)}
-                                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed ${
-                                            price === item.value
-                                                ? "border-blue-600 bg-blue-600 text-white"
-                                                : "border-blue-200 bg-white text-blue-700 hover:border-blue-400 hover:bg-blue-50"
-                                        }`}
+                                        className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed ${price === item.value
+                                            ? "border-blue-600 bg-blue-600 text-white"
+                                            : "border-blue-200 bg-white text-blue-700 hover:border-blue-400 hover:bg-blue-50"
+                                            }`}
                                     >
                                         {item.label} · {formatResalePrice(item.value)}
                                     </button>
@@ -293,29 +272,12 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                 đ
                             </span>
                         </div>
-
-                        {price > 0 && !isOverMax && (
-                            <p
-                                className={`mt-2 inline-flex items-center gap-1 text-xs font-semibold ${
-                                    diffPercent < 0
-                                        ? "text-emerald-600"
-                                        : diffPercent === 0
-                                          ? "text-gray-500"
-                                          : "text-amber-600"
-                                }`}
-                            >
-                                {diffPercent < 0 ? (
-                                    <TrendingDown className="h-3.5 w-3.5" />
-                                ) : (
-                                    <TrendingUp className="h-3.5 w-3.5" />
-                                )}
-                                {diffPercent === 0
-                                    ? "Bằng đúng giá gốc"
-                                    : diffPercent < 0
-                                      ? `Thấp hơn giá gốc ${Math.abs(diffPercent)}% — bán nhanh hơn`
-                                      : `Cao hơn giá gốc ${diffPercent}%`}
-                            </p>
-                        )}
+                        <p className="mt-2 text-xs text-gray-400">
+                            Giá bán lại tối đa:{" "}
+                            <span className="font-semibold text-gray-600">
+                                {formatResalePrice(maxPrice)}
+                            </span>
+                        </p>
                     </div>
                 </>
             )}

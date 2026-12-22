@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { X } from "lucide-react";
+import { MODAL_OVERLAY_CLASS } from "../Modal";
 
 /**
  * DetailPanel - Panel modal dùng chung cho các màn hình xem chi tiết.
@@ -23,7 +25,6 @@ function DetailPanel({
     headerExtra,
     footer,
     size = "md",
-    overlayClassName = "fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4",
     panelClassName = "",
     bodyClassName = "px-6 py-5",
     headerClassName = "border-b border-gray-200 px-6 py-4",
@@ -31,8 +32,26 @@ function DetailPanel({
     closeButtonClassName =
         "shrink-0 rounded-lg p-1.5 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600",
 }) {
+    useEffect(() => {
+        window.dispatchEvent(new CustomEvent("vticket:modal", { detail: { open: true } }));
+        const onKeyDown = (event) => {
+            if (event.key === "Escape") onClose?.();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => {
+            window.removeEventListener("keydown", onKeyDown);
+            window.dispatchEvent(new CustomEvent("vticket:modal", { detail: { open: false } }));
+        };
+    }, [onClose]);
+
     return (
-        <div className={overlayClassName}>
+        <div
+            className={MODAL_OVERLAY_CLASS}
+            onMouseDown={(event) => {
+                if (event.target === event.currentTarget) onClose?.();
+            }}
+            role="presentation"
+        >
             <div
                 role="dialog"
                 aria-modal="true"

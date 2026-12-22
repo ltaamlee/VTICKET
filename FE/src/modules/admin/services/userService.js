@@ -7,9 +7,10 @@ export function getUserStats(){
     });
 }
 
-export function getUsers({page = 1, keyword = "", role = ""} = {}){ 
+export function getUsers({page = 1, pageSize = 10, keyword = "", role = ""} = {}){ 
     const params = new URLSearchParams({
 		page: String(page),
+		pageSize: String(pageSize),
 		keyword,
 		role,
 	});

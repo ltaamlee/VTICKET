@@ -1,19 +1,8 @@
 import { Link } from "react-router-dom";
 
 const inputClass =
-    "mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20";
+    "mt-1.5 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-blue-600 focus:ring-1 focus:ring-blue-600/30";
 
-/**
- * Khối thông tin người mua (chỉ đọc trên trang thành công, chỉnh sửa được khi thanh toán).
- *
- * @param {Object} props
- * @param {boolean} [props.editable]
- * @param {Object|null} props.profile
- * @param {Object} props.buyerForm
- * @param {(updater: (prev: Object) => Object) => void} [props.onChange]
- * @param {string} [props.profileError]
- * @param {() => void} [props.onRetry]
- */
 export default function OrderBuyerInfoCard({
     editable = false,
     profile,
@@ -29,11 +18,11 @@ export default function OrderBuyerInfoCard({
     ];
 
     return (
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-4">
-                <h2 className="text-base font-semibold text-slate-900">Thông tin người mua</h2>
+        <section>
+            <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Thông tin người mua</h2>
                 {editable && (
-                    <Link to="/profile" className="text-sm font-semibold text-blue-600 hover:text-blue-700">
+                    <Link to="/profile" className="text-sm font-medium text-blue-600 hover:text-blue-700">
                         Chỉnh sửa hồ sơ
                     </Link>
                 )}

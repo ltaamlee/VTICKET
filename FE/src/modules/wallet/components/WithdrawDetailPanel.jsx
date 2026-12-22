@@ -14,8 +14,10 @@ import {
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { Alert } from "../../../components/common/Arlet";
 import Badge from "../../../components/common/badge/Badge";
+import { DetailField, DetailSection } from "../../../components/common/detail/DetailSection";
 import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
+import { getRoleBadge } from "../../../utils/badgeHelpers";
 import { WithdrawStatusBadge } from "./WalletStatCard";
 import {
     getWithdrawalDetail,
@@ -28,40 +30,10 @@ import {
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_ACTIVE_STATUSES,
+    RECONCILABLE_WITHDRAW_STATUSES,
 } from "../constants/walletConstants";
 
-// Trạng thái đã gửi chi trả, có thể treo do timeout -> cho phép đối soát.
-const RECONCILABLE_STATUSES = ["PROCESSING", "APPROVED"];
-
-function Section({ icon: Icon, title, caption, children }) {
-    return (
-        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-            <div className="flex items-center gap-2 border-b border-gray-100 px-4 py-2.5 sm:px-5">
-                {Icon && <Icon className="h-4 w-4 shrink-0 text-gray-400" />}
-                <h4 className="text-sm font-semibold text-gray-900">{title}</h4>
-                {caption && (
-                    <span className="text-[10px] font-medium text-gray-400">
-                        {caption}
-                    </span>
-                )}
-            </div>
-            <div className="px-4 py-4 sm:px-5">{children}</div>
-        </section>
-    );
-}
-
-function Field({ label, className = "", children }) {
-    return (
-        <div className={`min-w-0 ${className}`}>
-            <dt className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
-                {label}
-            </dt>
-            <dd className="mt-0.5 min-w-0 break-words text-sm text-gray-900">
-                {children}
-            </dd>
-        </div>
-    );
-}
+const RECONCILABLE_STATUSES = RECONCILABLE_WITHDRAW_STATUSES;
 
 /**
  * Chi tiết yêu cầu rút tiền (admin - giám sát & đối soát).
@@ -132,8 +104,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
             setProcessing(true);
             setError("");
             const res = await approveWithdrawal(requestId);
-            const payoutStatus =
-                res.data?.payout?.status || res.data?.request?.status;
+            const payoutStatus = res.data?.payout?.status || res.data?.request?.status;
             setNotice({
                 variant: payoutStatus === "FAILED" ? "warning" : "success",
                 message:
@@ -204,8 +175,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
     };
 
     // Cảnh báo: đang treo nhưng chưa có mã provider -> có thể đã timeout khi gửi.
-    const isStuck =
-        request && request.status === "PROCESSING" && !request.payoutReference;
+    const isStuck = request && request.status === "PROCESSING" && !request.payoutReference;
 
     const renderFooter = () => (
         <>
@@ -234,12 +204,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                 </>
             )}
             {isActive && RECONCILABLE_STATUSES.includes(request?.status) && (
-                <Button
-                    variant="primary"
-                    onClick={handleReconcile}
-                    loading={processing}
-                    icon={RefreshCw}
-                >
+                <Button variant="primary" onClick={handleReconcile} loading={processing} icon={RefreshCw}>
                     Đối soát với cổng chi trả
                 </Button>
             )}
@@ -254,9 +219,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
             <DetailPanel
                 title="Yêu cầu rút tiền"
                 subtitle={
-                    request?.requestCode ? (
-                        <span className="font-mono">{request.requestCode}</span>
-                    ) : null
+                    request?.requestCode ? <span className="font-mono">{request.requestCode}</span> : null
                 }
                 icon={Banknote}
                 size="xl"
@@ -266,16 +229,11 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                 {loading ? (
                     <div className="space-y-3">
                         {[0, 1, 2, 3].map((i) => (
-                            <div
-                                key={i}
-                                className="h-20 animate-pulse rounded-xl bg-gray-100"
-                            />
+                            <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100" />
                         ))}
                     </div>
                 ) : !request ? (
-                    <Alert variant="error">
-                        {error || "Không tìm thấy yêu cầu"}
-                    </Alert>
+                    <Alert variant="error">{error || "Không tìm thấy yêu cầu"}</Alert>
                 ) : (
                     <div className="space-y-4">
                         {error && (
@@ -284,24 +242,19 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                             </Alert>
                         )}
                         {notice && (
-                            <Alert
-                                variant={notice.variant}
-                                onClose={() => setNotice(null)}
-                            >
+                            <Alert variant={notice.variant} onClose={() => setNotice(null)}>
                                 {notice.message}
                             </Alert>
                         )}
                         {isStuck && (
                             <Alert variant="warning">
-                                Yêu cầu đang chờ đối soát: lần gọi cổng chi trả
-                                trước có thể đã timeout. Không hoàn tiền tự động
-                                để tránh chi trả hai lần - hãy đối soát với
-                                provider trước.
+                                Yêu cầu đang chờ đối soát: lần gọi cổng chi trả trước có thể đã timeout. Không
+                                hoàn tiền tự động để tránh chi trả hai lần - hãy đối soát với provider trước.
                             </Alert>
                         )}
 
                         {/* 1. Thông tin yêu cầu */}
-                        <Section icon={FileText} title="Thông tin yêu cầu">
+                        <DetailSection icon={FileText} title="Thông tin yêu cầu">
                             <div className="flex flex-wrap items-start justify-between gap-4">
                                 <div className="min-w-0">
                                     <p className="text-[11px] font-medium uppercase tracking-wide text-gray-900">
@@ -321,70 +274,54 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                                     </span>
                                 </div>
                             </div>
-                        </Section>
+                        </DetailSection>
 
                         {/* 2. Người nhận */}
-                        <Section icon={UserRound} title="Người nhận">
+                        <DetailSection icon={UserRound} title="Người nhận">
                             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field label="Họ tên">
+                                <DetailField label="Họ tên">
                                     {request.user?.profile?.fullName || "—"}
-                                </Field>
-                                <Field label="Vai trò">
+                                </DetailField>
+                                <DetailField label="Vai trò">
                                     {request.user?.role?.roleName ? (
                                         <Badge tone="neutral" size="xs">
-                                            {request.user.role.roleName}
+                                            {getRoleBadge(request.user.role.roleName).label}
                                         </Badge>
                                     ) : (
                                         "—"
                                     )}
-                                </Field>
-                                <Field label="Email" className="sm:col-span-2">
+                                </DetailField>
+                                <DetailField label="Email" className="sm:col-span-2">
                                     {request.user?.email || "—"}
-                                </Field>
+                                </DetailField>
                             </dl>
-                        </Section>
+                        </DetailSection>
 
                         {/* 3. Tài khoản ngân hàng (ảnh chụp lúc tạo) */}
-                        <Section
-                            icon={Landmark}
-                            title="Tài khoản ngân hàng"
-                        >
+                        <DetailSection icon={Landmark} title="Tài khoản ngân hàng">
                             <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <Field label="Ngân hàng">
+                                <DetailField label="Ngân hàng">
                                     {request.bankName || "—"}
                                     {request.bankCode && (
                                         <span className="ml-1 text-xs text-gray-400">
                                             ({request.bankCode})
                                         </span>
                                     )}
-                                </Field>
-                                <Field label="BIN">
-                                    <span className="font-mono">
-                                        {request.bankBin || "—"}
-                                    </span>
-                                </Field>
-                                <Field
-                                    label="Số tài khoản"
-                                    className="sm:col-span-2"
-                                >
+                                </DetailField>
+                                <DetailField label="BIN">
+                                    <span className="font-mono">{request.bankBin || "—"}</span>
+                                </DetailField>
+                                <DetailField label="Số tài khoản" className="sm:col-span-2">
                                     <span className="inline-flex items-center gap-1.5">
-                                        <span className="font-mono">
-                                            {request.bankAccountNumber || "—"}
-                                        </span>
-                                        {renderCopy(
-                                            request.bankAccountNumber,
-                                            "account"
-                                        )}
+                                        <span className="font-mono">{request.bankAccountNumber || "—"}</span>
+                                        {renderCopy(request.bankAccountNumber, "account")}
                                     </span>
-                                </Field>
-                                <Field
-                                    label="Chủ tài khoản"
-                                    className="sm:col-span-2"
-                                >
+                                </DetailField>
+                                <DetailField label="Chủ tài khoản" className="sm:col-span-2">
                                     {request.bankAccountName || "—"}
-                                </Field>
+                                </DetailField>
                             </dl>
-                        </Section>
+                        </DetailSection>
                     </div>
                 )}
             </DetailPanel>
@@ -411,10 +348,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                 variant="danger"
                 loading={processing}
             >
-                <label
-                    htmlFor="reject-reason"
-                    className="mt-4 block text-sm font-medium text-gray-700"
-                >
+                <label htmlFor="reject-reason" className="mt-4 block text-sm font-medium text-gray-700">
                     Lý do (tuỳ chọn)
                 </label>
                 <textarea

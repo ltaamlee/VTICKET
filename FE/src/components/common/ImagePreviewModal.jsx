@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { X, ExternalLink } from "lucide-react";
 
+import { MODAL_OVERLAY_CLASS } from "./Modal";
+
 /**
  * Reusable modal for zooming and previewing images.
  * @param {boolean} [isOpen] - Optional boolean controlling visibility.
@@ -30,19 +32,19 @@ export default function ImagePreviewModal({ isOpen, src, title, onClose }) {
 
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md animate-in fade-in"
+            className={`${MODAL_OVERLAY_CLASS} animate-in fade-in`}
             onClick={onClose}
         >
             <div
-                className="relative flex flex-col items-center max-w-4xl max-h-[90vh] w-full"
+                className="relative flex flex-col items-center w-full max-w-4xl max-h-[90vh]"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Top Control Bar */}
-                <div className="flex items-center justify-between w-full mb-3 px-2 text-white">
-                    <span className="text-sm font-semibold text-gray-200 truncate max-w-md">
+                <div className="relative flex items-center justify-center w-full mb-3 px-2 text-white">
+                    <span className="text-sm font-semibold text-gray-200 truncate max-w-[70%] text-center">
                         {imageTitle}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="absolute right-2 flex items-center gap-2">
                         <a
                             href={imageUrl}
                             target="_blank"

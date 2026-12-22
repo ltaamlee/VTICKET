@@ -17,46 +17,48 @@ class AdminWithdrawController {
     }
 
     // GET /admin/wallet
-    summary = asyncHandler(async (req, res) => {
+    getWalletSummary = asyncHandler(async (req, res) => {
         const result = await this.walletService.getAdminWalletSummary();
         return sendResponse(res, 200, "Lấy thông tin ví hệ thống thành công", result);
     });
 
     // GET /admin/withdrawals
-    list = asyncHandler(async (req, res) => {
+    getWithdrawals = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.listAllWithdrawRequests({
             status: req.query.status,
             keyword: req.query.keyword,
             organizerId: req.query.organizerId,
             page: req.query.page,
+            pageSize: req.query.pageSize,
         });
         return sendResponse(res, 200, "Lấy danh sách yêu cầu rút tiền thành công", result);
     });
 
     // GET /admin/withdrawals/:id - chi tiết + QR VietQR (không kèm sổ cái ví)
-    detail = asyncHandler(async (req, res) => {
+    getWithdrawalDetail = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.getWithdrawDetail(req.params.id);
         return sendResponse(res, 200, "Lấy chi tiết yêu cầu rút tiền thành công", result);
     });
 
     // GET /admin/topups - giám sát các lượt nạp tiền vào ví
-    listTopups = asyncHandler(async (req, res) => {
+    listTopupRequests = asyncHandler(async (req, res) => {
         const result = await this.walletService.listAllTopups({
             status: req.query.status,
             keyword: req.query.keyword,
             page: req.query.page,
+            pageSize: req.query.pageSize,
         });
         return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
     });
 
     // POST /admin/withdrawals/:id/approve - duyệt yêu cầu rút tiền của Organizer
-    approve = asyncHandler(async (req, res) => {
+    approveWithdrawRequest = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.approveWithdraw(req.params.id, req.user.id);
         return sendResponse(res, 200, "Đã duyệt yêu cầu rút tiền", result);
     });
 
     // POST /admin/withdrawals/:id/reject - từ chối yêu cầu rút tiền của Organizer
-    reject = asyncHandler(async (req, res) => {
+    rejectWithdrawRequest = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.rejectWithdraw(req.params.id, req.user.id, {
             reason: req.body?.reason,
         });
@@ -64,7 +66,7 @@ class AdminWithdrawController {
     });
 
     // POST /admin/withdrawals/:id/reconcile - đối soát với provider khi treo/timeout
-    reconcile = asyncHandler(async (req, res) => {
+    reconcileWithdrawRequest = asyncHandler(async (req, res) => {
         const dryRun = req.query.dryRun === "true";
         const result = await this.withdrawals.reconcileWithdrawal(req.params.id, {
             dryRun,
@@ -73,4 +75,15 @@ class AdminWithdrawController {
     });
 }
 
-module.exports = new AdminWithdrawController();
+const instance = new AdminWithdrawController();
+Object.assign(instance, {
+    summary: instance.getWalletSummary,
+    list: instance.getWithdrawals,
+    detail: instance.getWithdrawalDetail,
+    approve: instance.approveWithdrawRequest,
+    reject: instance.rejectWithdrawRequest,
+    reconcile: instance.reconcileWithdrawRequest,
+    listTopups: instance.listTopupRequests,
+});
+
+module.exports = instance;

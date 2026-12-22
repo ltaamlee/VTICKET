@@ -16,10 +16,11 @@ class AdminEventController {
     });
 
     getEvents = asyncHandler(async (req, res) => {
-        const { page = 1, keyword = "", status = "", categoryId = "", organizerId = "" } = req.query;
+        const { page = 1, pageSize, keyword = "", status = "", categoryId = "", organizerId = "" } = req.query;
 
         const result = await this.adminEventService.getEvents({
             page,
+            pageSize,
             keyword,
             status,
             categoryId,

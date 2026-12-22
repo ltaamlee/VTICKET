@@ -88,7 +88,7 @@ export default function EventListPage() {
             try {
                 const res = await getEvents({
                     page: currentPage,
-                    limit: pageSize,
+                    pageSize,
                     keyword,
                     categoryId,
                     location,

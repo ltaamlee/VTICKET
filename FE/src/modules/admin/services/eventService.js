@@ -8,6 +8,7 @@ export function getEventStats() {
 
 export function getEvents({
     page = 1,
+    pageSize = 10,
     keyword = "",
     status = "",
     categoryId = "",
@@ -15,6 +16,7 @@ export function getEvents({
 } = {}) {
     const params = new URLSearchParams({
         page,
+        pageSize,
         keyword,
         status,
         categoryId,

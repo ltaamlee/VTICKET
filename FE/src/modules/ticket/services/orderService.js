@@ -17,8 +17,9 @@ export function cancelOrder(id) {
     return apiRequest(`/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
 
-export function listOrders(page = 1) {
-    return apiRequest(`/orders?page=${encodeURIComponent(page)}`);
+export function listOrders(page = 1, pageSize = 10) {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    return apiRequest(`/orders?${params.toString()}`);
 }
 
 export function createCheckout(id) {

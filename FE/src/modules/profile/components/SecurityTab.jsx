@@ -1,3 +1,5 @@
+import { getStatusBadge } from "../../../utils/badgeHelpers";
+
 export default function SecurityTab({ profile, handleOpenPasswordModal }) {
     return (
         <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
@@ -39,7 +41,7 @@ export default function SecurityTab({ profile, handleOpenPasswordModal }) {
                     </div>
 
                     <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                        {profile?.status || "ACTIVE"}
+                        {getStatusBadge(profile?.status).label}
                     </span>
                 </div>
 

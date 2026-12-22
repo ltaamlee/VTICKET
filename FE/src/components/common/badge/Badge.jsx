@@ -170,7 +170,7 @@ function StatusBadge({
 
     return (
         <Badge tone={config.tone || fallbackTone} icon={config.icon} {...props}>
-            {config.label || fallbackLabel || status || "Không xác định"}
+            {config.label || fallbackLabel || "Không xác định"}
         </Badge>
     );
 }

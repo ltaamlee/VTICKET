@@ -1,8 +1,6 @@
-﻿
-import { useState } from "react";
+﻿import { useState } from "react";
 import IconButton from "../../../../components/common/button/IconButton";
 import { TableStateRow } from "../../../../components/common/table/TableState";
-import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
 import CategoryDetailModal from "../modals/CategoryDetailModal";
 import CategoryFormPanel from "../modals/CategoryFormPanel";
 import CategoryDeleteModal from "../modals/CategoryDeleteModal";
@@ -22,8 +20,8 @@ function CategoryTable({
     const categoryList = Array.isArray(categories)
         ? categories
         : Array.isArray(categories?.categories)
-            ? categories.categories
-            : [];
+          ? categories.categories
+          : [];
 
     const handleView = (category) => {
         setSelectedCategory(category);
@@ -68,75 +66,12 @@ function CategoryTable({
     };
 
     const getEventCount = (category) => {
-        return (
-            category?.eventCount ??
-            category?._count?.events ??
-            0
-        );
+        return category?.eventCount ?? category?._count?.events ?? 0;
     };
 
     return (
         <>
-            <DataCardList
-                items={categoryList}
-                loading={loading}
-                loadingTitle="Đang tải danh sách danh mục..."
-                emptyTitle="Chưa có dữ liệu danh mục"
-                emptyDescription="Không tìm thấy danh mục phù hợp."
-                renderItem={(category, index) => (
-                    <DataCard
-                        key={category?.id ?? category?._id ?? index}
-                        index={
-                            (Math.max(1, Number(currentPage) || 1) - 1) *
-                                (Math.max(1, Number(pageSize) || 10)) +
-                            index +
-                            1
-                        }
-                        title={category?.name || "Chưa cập nhật"}
-                        subtitle={
-                            <span className="inline-block max-w-full truncate rounded-md bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
-                                {category?.slug || "Chưa có slug"}
-                            </span>
-                        }
-                        fields={[
-                            {
-                                key: "events",
-                                label: "Số sự kiện",
-                                value: getEventCount(category),
-                            },
-                            {
-                                key: "createdAt",
-                                label: "Ngày tạo",
-                                value: formatDate(category?.createdAt),
-                            },
-                        ]}
-                        actions={
-                            <>
-                                <IconButton
-                                    icon="view"
-                                    variant="view"
-                                    title="Xem chi tiết"
-                                    onClick={() => handleView(category)}
-                                />
-                                <IconButton
-                                    icon="edit"
-                                    variant="edit"
-                                    title="Chỉnh sửa"
-                                    onClick={() => handleEdit(category)}
-                                />
-                                <IconButton
-                                    icon="delete"
-                                    variant="delete"
-                                    title="Xóa"
-                                    onClick={() => handleDelete(category)}
-                                />
-                            </>
-                        }
-                    />
-                )}
-            />
-
-            <div className="hidden overflow-x-auto rounded-lg border border-gray-100 md:block">
+            <div className="table-shell overflow-x-auto rounded-lg border border-gray-100">
                 <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
                     <thead className="text-xs">
                         <tr>
@@ -146,15 +81,17 @@ function CategoryTable({
                             <th className="hidden px-3 py-4 md:table-cell md:w-40 md:px-4">Slug</th>
                             <th className="hidden w-24 px-3 py-4 sm:table-cell sm:px-4">Số sự kiện</th>
                             <th className="hidden w-32 px-3 py-4 lg:table-cell lg:px-4">Ngày tạo</th>
-                            <th className="w-32 px-2 py-4 text-center">
-                                Thao tác
-                            </th>
+                            <th className="w-32 px-2 py-4 text-center">Thao tác</th>
                         </tr>
                     </thead>
 
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
-                            <TableStateRow colSpan={7} state="loading" title="Đang tải danh sách danh mục..." />
+                            <TableStateRow
+                                colSpan={7}
+                                state="loading"
+                                title="Đang tải danh sách danh mục..."
+                            />
                         ) : categoryList.length === 0 ? (
                             <TableStateRow
                                 colSpan={7}
@@ -164,13 +101,10 @@ function CategoryTable({
                             />
                         ) : (
                             categoryList.map((category, index) => (
-                                <tr
-                                    key={category?.id ?? category?._id ?? index}
-                                    className="hover:bg-gray-50"
-                                >
+                                <tr key={category?.id ?? category?._id ?? index} className="hover:bg-gray-50">
                                     <td className="px-3 py-4 sm:px-4">
                                         {(Math.max(1, Number(currentPage) || 1) - 1) *
-                                            (Math.max(1, Number(pageSize) || 10)) +
+                                            Math.max(1, Number(pageSize) || 10) +
                                             index +
                                             1}
                                     </td>
@@ -243,10 +177,7 @@ function CategoryTable({
             </div>
 
             {modalType === "view" && selectedCategory && (
-                <CategoryDetailModal
-                    category={selectedCategory}
-                    onClose={handleCloseModal}
-                />
+                <CategoryDetailModal category={selectedCategory} onClose={handleCloseModal} />
             )}
 
             {modalType === "edit" && selectedCategory && (

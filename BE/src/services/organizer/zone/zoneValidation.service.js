@@ -2,9 +2,10 @@ const { convertSeatKeys } = require("../../../utils/seatNumbering");
 
 const BaseService = require("../../public/base.service");
 
-const ZONE_TYPE_VALUES = ["SEATED", "STANDING", "STAGE"];
-
-const ZONE_SHAPE_VALUES = [ "RECTANGLE", "ROUNDED", "CIRCLE", "ELLIPSE", "TRIANGLE", "DIAMOND", "TRAPEZOID", "POLYGON", ];
+const {
+    ZONE_TYPES: ZONE_TYPE_VALUES,
+    ZONE_SHAPES: ZONE_SHAPE_VALUES,
+} = require("../../../shared/constants");
 
 class ZoneValidationService extends BaseService {
     isValidId(id) {

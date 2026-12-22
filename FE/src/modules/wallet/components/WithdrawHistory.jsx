@@ -7,6 +7,7 @@ import { TableState } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
 import { WithdrawStatusBadge } from "./WalletStatCard";
 import { listMyWithdrawals, cancelWithdrawal } from "../services/walletService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     formatVnd,
     formatDateTime,
@@ -18,6 +19,7 @@ import {
  * Lịch sử yêu cầu rút tiền của người dùng + huỷ yêu cầu đang chờ duyệt.
  */
 export default function WithdrawHistory({ refreshKey = 0 }) {
+    const pageSize = useDefaultPageSize();
     const [requests, setRequests] = useState([]);
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
@@ -29,7 +31,7 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
     const load = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await listMyWithdrawals({ page });
+            const res = await listMyWithdrawals({ page, pageSize });
             setRequests(res.data?.requests || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
@@ -37,7 +39,7 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
         } finally {
             setLoading(false);
         }
-    }, [page]);
+    }, [page, pageSize]);
 
     useEffect(() => {
         load();

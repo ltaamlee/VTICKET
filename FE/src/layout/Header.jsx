@@ -9,21 +9,28 @@ import {
     Ticket,
     Building2,
     Search,
+    Menu,
+    X,
+    House,
+    CalendarDays,
+    MessagesSquare,
+    Ticket as TicketIcon,
 } from "lucide-react";
 
 import { useAuth } from "../contexts/AuthContext";
 import { useSystemSettings } from "../contexts/SystemSettingsContext";
 import NotificationBell from "../modules/notification/components/NotificationBell";
+import { getRoleBadge } from "../utils/badgeHelpers";
 
 // ==========================================
 // CONSTANTS
 // ==========================================
 
 const NAV_ITEMS = [
-    { label: "Trang chủ", path: "/" },
-    { label: "Sự kiện", path: "/events" },
-    { label: "Diễn đàn", path: "/forum" },
-    { label: "Resale", path: "/resales" },
+    { label: "Trang chủ", path: "/", icon: House },
+    { label: "Sự kiện", path: "/events", icon: CalendarDays },
+    { label: "Diễn đàn", path: "/forum", icon: MessagesSquare },
+    { label: "Resale", path: "/resales", icon: TicketIcon },
 ];
 
 const MENU_ITEMS = {
@@ -154,8 +161,10 @@ function Header() {
 
     const navigate = useNavigate();
     const dropdownRef = useRef(null);
+    const mobileNavRef = useRef(null);
 
     const [showMenu, setShowMenu] = useState(false);
+    const [navOpen, setNavOpen] = useState(false);
     const [searchKeyword, setSearchKeyword] = useState("");
 
     const role = user?.role;
@@ -172,11 +181,18 @@ function Header() {
             ) {
                 setShowMenu(false);
             }
+            if (
+                mobileNavRef.current &&
+                !mobileNavRef.current.contains(event.target)
+            ) {
+                setNavOpen(false);
+            }
         };
 
         const handleEscape = (event) => {
             if (event.key === "Escape") {
                 setShowMenu(false);
+                setNavOpen(false);
             }
         };
 
@@ -231,7 +247,50 @@ function Header() {
 
     return (
         <header className="sticky top-0 z-40 bg-blue-100/90 shadow-sm backdrop-blur-md">
-            <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-6 sm:px-6">
+            <div className="relative mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-6 sm:px-6">
+
+                {/* MOBILE NAV */}
+                <div className="relative shrink-0 lg:hidden" ref={mobileNavRef}>
+                    <button
+                        type="button"
+                        onClick={() => setNavOpen((prev) => !prev)}
+                        aria-expanded={navOpen}
+                        aria-label="Mở menu điều hướng"
+                        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${
+                            navOpen
+                                ? "border-blue-300 bg-blue-100 text-blue-700"
+                                : "border-transparent text-gray-700 hover:border-blue-300 hover:bg-blue-200/60"
+                        }`}
+                    >
+                        {navOpen ? <X size={20} /> : <Menu size={20} />}
+                    </button>
+
+                    {navOpen && (
+                        <nav
+                            aria-label="Menu điều hướng"
+                            className="absolute left-0 top-full z-50 mt-2 w-60 origin-top-left rounded-2xl border border-gray-100 bg-white/95 p-2 shadow-2xl ring-1 ring-black/5 backdrop-blur-md animate-in fade-in zoom-in-95 duration-150"
+                        >
+                            <p className="px-3 py-2 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                                Điều hướng
+                            </p>
+
+                            {NAV_ITEMS.map((item) => {
+                                const Icon = item.icon;
+                                return (
+                                    <Link
+                                        key={item.path}
+                                        to={item.path}
+                                        onClick={() => setNavOpen(false)}
+                                        className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-blue-50 hover:text-blue-600"
+                                    >
+                                        <Icon size={18} className="text-blue-500" />
+                                        {item.label}
+                                    </Link>
+                                );
+                            })}
+                        </nav>
+                    )}
+                </div>
 
                 {/* LOGO */}
                 <Link
@@ -273,7 +332,7 @@ function Header() {
                 </nav>
 
                 {/* AUTHENTICATION */}
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center gap-1 sm:gap-2">
                     {!isAuthenticated ? (
                         <>
                             <Link
@@ -344,7 +403,7 @@ function Header() {
 
                                                 <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
                                                     <Shield className="h-2.5 w-2.5" />
-                                                    {role || "USER"}
+                                                    {getRoleBadge(role).label}
                                                 </span>
                                             </div>
                                         </div>

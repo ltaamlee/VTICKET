@@ -9,17 +9,13 @@ const {
 const generateOrderCode = require("../../utils/orderCode");
 const paymentService = require("../payment/payment.service");
 
-const OBJECT_ID = /^[a-f\d]{24}$/i;
-const HOLD_MS = 15 * 60 * 1000;
-// Phí sàn mặc định khi mua vé bán lại (%)
-const DEFAULT_PLATFORM_FEE_RATE = 2;
-const MAX_PRICE = 1_000_000_000;
-
-function assertId(id, label = "ID") {
-    if (typeof id !== "string" || !OBJECT_ID.test(id)) {
-        throw new BadRequestException(`${label} không hợp lệ`);
-    }
-}
+const { createAssertId, OBJECT_ID_PATTERN: OBJECT_ID } = require("../../utils/objectId");
+const assertId = createAssertId(BadRequestException);
+const {
+    ORDER_HOLD_MS: HOLD_MS,
+    RESALE_PLATFORM_FEE_RATE: DEFAULT_PLATFORM_FEE_RATE,
+} = require("../../shared/constants");
+const { ABSOLUTE_MAX_PRICE: MAX_PRICE } = require("../../shared/resalePolicy");
 
 /**
  * Lấy tỷ lệ phí sàn đang cấu hình trong SystemSetting (payment.platformFeeRate).

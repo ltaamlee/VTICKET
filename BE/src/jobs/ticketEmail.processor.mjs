@@ -61,7 +61,6 @@ async function prepareEmail(prisma, orderId) {
                 eventName: item.ticketType.event.name,
                 ticketTypeName: item.ticketType.name,
                 ticketCode: ticket.ticketCode,
-                sessionText: new Date(startAt).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }),
                 dateText: new Date(startAt).toLocaleDateString("vi-VN", {
                     weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh",
                 }),
@@ -70,6 +69,7 @@ async function prepareEmail(prisma, orderId) {
                 }),
                 zoneName: item.ticketType.zone?.name || "",
                 seatLabel: seat,
+                locationName: item.ticketType.event.location || "",
                 qrCid: cid,
                 badge: totalTickets > 1 ? `Vé ${ticketIndex}/${totalTickets}` : "",
             }));
@@ -92,7 +92,7 @@ async function prepareEmail(prisma, orderId) {
     const payment = order.payments?.find((item) => item.status === "SUCCESS") || order.payments?.[0] || null;
 const METHOD_LABEL = {
     MOMO: "Ví MoMo", VNPAY: "VNPAY", ZALOPAY: "ZaloPay", CASH: "Tiền mặt",
-    SEPAY: "Chuyển khoản ngân hàng (SePay)", WALLET: "Ví điện tử VTicket",
+    SEPAY: "Chuyển khoản ngân hàng (SePay)", PAYOS: "Cổng PayOS", WALLET: "Ví điện tử VTicket",
 };
     const paidAt = payment?.paidAt || order.updatedAt;
 
@@ -109,8 +109,7 @@ const METHOD_LABEL = {
 
     // Thông tin sự kiện
     const eventInfoHtml = renderInfoTable({
-        headingVi: "Thông tin sự kiện",
-        headingEn: "Event Information",
+        heading: "Thông tin sự kiện",
         rows: [
             ["Sự kiện", escapeHtml(event.name)],
             ["Thời gian", `${escapeHtml(eventDate)} · ${escapeHtml(eventTime)}`],
@@ -121,60 +120,31 @@ const METHOD_LABEL = {
 
     // Thông tin người nhận vé
     const recipientHtml = renderInfoTable({
-        headingVi: "Thông tin người nhận vé",
-        headingEn: "Ticket Pick Up Information",
+        heading: "Người nhận vé",
         rows: [
             ["Họ tên", escapeHtml(buyerName || "Quý khách")],
             ["Số điện thoại", escapeHtml(buyerPhone || "Chưa cập nhật")],
             ["Email", escapeHtml(order.user.email)],
         ],
-        footerHtml: `<p style="margin:12px 0 0;padding-top:10px;border-top:1px solid ${BRAND.border};font-size:12px;line-height:1.6;color:${BRAND.muted};">
-            Nhận vé online qua email • Receive tickets online via email
-          </p>`,
-    });
-
-    // Khu vực / ghế theo từng hạng vé
-    const zoneRows = [];
-    for (const item of order.orderItems) {
-        const seatNames = item.tickets
-            .map((ticket) => (ticket.seat ? `${ticket.seat.rowLabel}${ticket.seat.seatNumber}` : ""))
-            .filter(Boolean);
-        zoneRows.push([
-            "Hạng vé / Zone",
-            `${escapeHtml(item.ticketType.name)} (${escapeHtml(item.ticketType.zone?.name || "Khu vực chung")})`,
-        ]);
-        zoneRows.push([
-            "Số ghế / Seat",
-            seatNames.length ? escapeHtml(seatNames.join(", ")) : "Không chỉ định ghế",
-            { mono: seatNames.length > 0 },
-        ]);
-        zoneRows.push(["Đơn giá / Price", formatMoney(item.unitPrice), { tone: BRAND.primary }]);
-    }
-    const zoneHtml = renderInfoTable({
-        headingVi: "Thông tin khu vực",
-        headingEn: "Zone Information",
-        rows: zoneRows,
     });
 
     // Thanh toán
-    const paymentRows = [["Tạm tính / Subtotal", formatMoney(totalAmount)]];
-    paymentRows.push(["Số lượng vé / Tickets", `${totalTickets} vé`]);
+    const paymentRows = [["Số lượng vé", `${totalTickets} vé`]];
     if (payment) {
-        paymentRows.push(["Hình thức thanh toán / Method", escapeHtml(METHOD_LABEL[payment.method] || payment.method)]);
-        paymentRows.push(["Mã giao dịch / Transaction", escapeHtml(payment.transactionCode || "—"), { mono: true }]);
-        paymentRows.push(["Ngày giao dịch / Paid at", new Date(paidAt).toLocaleString("vi-VN", tz)]);
+        paymentRows.push(["Hình thức", escapeHtml(METHOD_LABEL[payment.method] || payment.method)]);
+        paymentRows.push(["Mã giao dịch", escapeHtml(payment.transactionCode || "—"), { mono: true }]);
+        paymentRows.push(["Thời điểm", new Date(paidAt).toLocaleString("vi-VN", tz)]);
     }
-    paymentRows.push(["Trạng thái / Status", `<span style="color:#059669;">Thành công · Success</span>`]);
-    const paymentHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ffffff;border:1px solid #E2E8F0;border-radius:12px;">
+    paymentRows.push(["Trạng thái", `<span style="color:#059669;">Đã thanh toán</span>`]);
+    const paymentHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#ffffff;border:1px solid ${BRAND.border};border-radius:8px;">
         <tr>
           <td style="padding:16px 18px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
               <tr>
                 <td style="vertical-align:top;">
-                  <div style="font-size:14px;font-weight:700;color:${BRAND.ink};">Thông tin thanh toán</div>
-                  <div style="margin-top:1px;font-size:11px;color:#94A3B8;">Payment Information</div>
+                  <div style="font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${BRAND.muted};">Thanh toán</div>
                 </td>
-                <td align="right" style="vertical-align:top;font-size:18px;font-weight:800;color:#DC2626;">${formatMoney(totalAmount)}</td>
+                <td align="right" style="vertical-align:top;font-size:18px;font-weight:700;color:${BRAND.ink};">${formatMoney(totalAmount)}</td>
               </tr>
             </table>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;padding-top:6px;border-top:1px solid ${BRAND.border};">
@@ -191,13 +161,12 @@ const METHOD_LABEL = {
         <p style="margin:0 0 6px;font-size:15px;color:#0F172A;">Xin chào <strong>${escapeHtml(buyerName || "Quý khách")}</strong>,</p>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#334155;">
             Cảm ơn bạn đã mua vé tại VTicket. Đơn hàng <strong>${escapeHtml(order.orderCode)}</strong> đã được thanh toán thành công.
-            Vé điện tử của bạn ở bên dưới — vui lòng xuất trình mã QR tại cổng soát vé.
+            Vui lòng xuất trình mã QR tại cổng soát vé.
         </p>
         ${bannerHtml}
         ${eventInfoHtml}
         ${recipientHtml}
         ${sections.join("")}
-        ${zoneHtml}
         ${paymentHtml}
         <p style="margin:4px 0 18px;font-size:13px;line-height:1.6;color:#64748B;">
             Vui lòng không chia sẻ mã QR cho bất kỳ ai. Nếu bạn cần hỗ trợ, hãy liên hệ ban tổ chức hoặc bộ phận chăm sóc khách hàng của VTicket!

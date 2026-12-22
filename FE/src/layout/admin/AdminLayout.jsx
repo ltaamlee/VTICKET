@@ -40,7 +40,7 @@ function AdminLayout() {
 
     return (
         <PendingCountsProvider>
-            <div className="min-h-screen bg-gray-100">
+            <div className="admin-shell min-h-screen bg-gray-100">
             <AdminSidebar
                 sidebarOpen={sidebarOpen}
                 setSidebarOpen={setSidebarOpen}
@@ -88,7 +88,7 @@ function AdminLayout() {
                                 </p>
 
                                 <p className="text-xs text-gray-500">
-                                    {user?.role || "Quản trị viên"}
+                                    {user?.role ? "Quản trị viên" : "Đang tải…"}
                                 </p>
                             </div>
 

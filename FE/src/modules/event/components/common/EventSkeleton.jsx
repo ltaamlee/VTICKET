@@ -9,13 +9,13 @@ export default function EventSkeleton({ count = 6 }) {
                     key={index}
                     className="overflow-hidden rounded-2xl bg-white border border-gray-100 shadow-sm animate-pulse"
                 >
-                    <div className="h-48 w-full bg-gray-200" />
+                    <div className="aspect-[3/4] w-full bg-gray-200 sm:aspect-video" />
                     <div className="p-5 space-y-3">
                         <div className="flex items-center justify-between">
                             <div className="h-4 w-20 bg-gray-200 rounded-full" />
                             <div className="h-4 w-16 bg-gray-200 rounded-full" />
                         </div>
-                        <div className="h-6 w-3/4 bg-gray-200 rounded-md" />
+                        <div className="h-6 w-4/3 bg-gray-200 rounded-md" />
                         <div className="space-y-2 pt-2">
                             <div className="h-4 w-1/2 bg-gray-200 rounded-sm" />
                             <div className="h-4 w-2/3 bg-gray-200 rounded-sm" />

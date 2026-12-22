@@ -7,12 +7,7 @@
     Audit log
  */
 import { useState } from "react";
-import {
-    Settings,
-    ShieldCheck,
-    Bell,
-    CreditCard,
-} from "lucide-react";
+import { Settings, ShieldCheck, Bell, CreditCard } from "lucide-react";
 
 import { useAlert } from "../../../contexts/AlertContext";
 import Tabs from "../../../components/common/Tabs";

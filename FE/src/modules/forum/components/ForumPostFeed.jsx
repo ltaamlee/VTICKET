@@ -37,7 +37,7 @@ function ForumPostFeed({
         refreshPosts,
         handleReact,
         handleConfirmDelete,
-    } = useForumPosts({ ...filters, page: 1, limit: FORUM_FEED_LIMIT, onTotalChange });
+    } = useForumPosts({ ...filters, page: 1, pageSize: FORUM_FEED_LIMIT, onTotalChange });
 
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [editingPost, setEditingPost] = useState(null);

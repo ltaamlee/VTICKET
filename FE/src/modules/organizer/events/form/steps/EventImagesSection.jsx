@@ -16,8 +16,8 @@ export default function EventImagesSection({
                 <div className="max-w-[280px]">
                     <ImageUploader
                         title="Ảnh thumbnail sự kiện"
-                        ratio="1:1"
-                        recommendation="Khuyến nghị: 600 × 600 px"
+                        ratio="3:4"
+                        recommendation="Khuyến nghị: 900 × 1200 px (tỉ lệ 3:4)"
                         file={thumbnailFile}
                         setFile={setThumbnailFile}
                         imageUrl={formData.thumbnailUrl}

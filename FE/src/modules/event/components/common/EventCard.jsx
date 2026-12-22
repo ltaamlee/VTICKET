@@ -10,6 +10,10 @@ export default function EventCard({ event }) {
 
     const eventUrl = `/events/${event.slug || event.id}`;
 
+    // Điện thoại dùng thumbnail, máy tính dùng banner (fallback chéo nếu thiếu).
+    const mobileImage = event.thumbnailUrl || event.bannerUrl;
+    const desktopImage = event.bannerUrl || event.thumbnailUrl;
+
     // Format ngày giờ hiển thị
     const formatDate = (dateString) => {
         if (!dateString) return "";
@@ -35,17 +39,29 @@ export default function EventCard({ event }) {
 
     return (
         <div className="group flex flex-col overflow-hidden rounded-2xl bg-white border border-gray-200/80 shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:border-blue-300">
-            {/* Ảnh đại diện sự kiện - dùng thumbnail, hiển thị trọn ảnh (không cắt) */}
-            <Link to={eventUrl} className="relative block w-full overflow-hidden bg-gray-100">
-                {event.thumbnailUrl ? (
+            {/* Ảnh sự kiện: mobile = thumbnail (3:4), desktop = banner (16:9) */}
+            <Link
+                to={eventUrl}
+                className="relative block aspect-[3/4] w-full overflow-hidden bg-gray-100 sm:aspect-video"
+            >
+                {mobileImage ? (
                     <img
-                        src={event.thumbnailUrl}
+                        src={mobileImage}
                         alt={event.name}
-                        className="mx-auto block h-auto max-h-72 w-full object-contain transition duration-500 group-hover:scale-105"
+                        className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:hidden"
                         loading="lazy"
                     />
-                ) : (
-                    <div className="flex h-48 w-full items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 text-blue-400 font-semibold text-sm">
+                ) : null}
+                {desktopImage ? (
+                    <img
+                        src={desktopImage}
+                        alt={event.name}
+                        className="absolute inset-0 hidden h-full w-full object-cover object-center transition duration-500 group-hover:scale-105 sm:block"
+                        loading="lazy"
+                    />
+                ) : null}
+                {!mobileImage && !desktopImage && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-tr from-blue-100 to-indigo-100 font-semibold text-sm text-blue-400">
                         VTICKET EVENT
                     </div>
                 )}
@@ -81,7 +97,7 @@ export default function EventCard({ event }) {
                 {/* Địa điểm */}
                 <div className="mt-2.5 flex items-start gap-1.5 text-xs text-gray-500">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400 mt-0.5" />
-                    <span className="line-clamp-1">{event.location || "Đang cập nhật địa điểm"}</span>
+                    <span className="whitespace-normal break-words leading-relaxed">{event.location || "Đang cập nhật địa điểm"}</span>
                 </div>
 
                 {/* Chân thẻ: Giá vé và Nút xem chi tiết */}

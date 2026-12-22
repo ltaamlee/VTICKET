@@ -11,8 +11,9 @@ const isValidEventStatus = (
     return allowedStatuses.includes(status);
 };
 
-// Tự động chuyển các sự kiện đã duyệt nhưng đã qua thời gian kết thúc sang ENDED
-const syncCompletedEvents = async () => {
+// Tự động chuyển các sự kiện đã duyệt nhưng đã qua thời gian kết thúc sang COMPLETED
+const syncEndedEvents = async () => {
+
     const result = await prisma.event.updateMany({
         where: {
             status: EventStatus.APPROVED,
@@ -27,7 +28,7 @@ const syncCompletedEvents = async () => {
 
 // Thống kê số lượng Event theo trạng thái
 const getEventStatus = async (where = {}) => {
-    await syncCompletedEvents();
+    await syncEndedEvents();
     const [totalEvents, ...counts] = await Promise.all([
         prisma.event.count({ where }),
 
@@ -57,5 +58,5 @@ module.exports = {
     EventStatusValues,
     isValidEventStatus,
     getEventStatus,
-    syncCompletedEvents,
+    syncEndedEvents,
 };
