@@ -1,3 +1,4 @@
+import { Heart, MessageSquare } from "lucide-react";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
 import { TableStateRow } from "../../../../components/common/table/TableState";
 import DataCardList, { DataCard } from "../../../../components/common/table/DataCardList";
@@ -104,34 +105,11 @@ export default function PostModerationTable({
                                         <p className="truncate font-medium text-gray-900">
                                             {post.author?.name || "Người dùng"}
                                         </p>
-                                    </td>
-
-                                    <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
-                                        <div className="flex flex-col gap-1 text-xs">
-                                            <span className="text-gray-700">
-                                                {post.reactions?.total ?? 0} cảm xúc
-                                            </span>
-                                            <button
-                                                type="button"
-                                                onClick={() => onFilterCommentsByPost?.(post)}
-                                                className="inline-flex w-fit cursor-pointer items-center gap-1 text-blue-600 hover:underline"
-                                            >
-                                                <span>{post.totalComments ?? post.commentCount ?? 0} bình luận</span>
-                                                {post.hiddenCommentCount > 0 && (
-                                                    <span className="text-amber-700">
-                                                        ({post.hiddenCommentCount} ẩn)
-                                                    </span>
-                                                )}
-                                        </div>
-                                    </td>
-
-                                    <td className="hidden px-3 py-4 md:table-cell md:px-4">
-                                        <p className="truncate font-medium text-gray-900">
-                                            {post.author?.name || "Người dùng"}
-                                        </p>
-                                        <p className="mt-0.5 truncate text-xs text-gray-500">
-                                            {post.author?.email || "—"}
-                                        </p>
+                                        {post.author?.email && (
+                                            <p className="mt-0.5 truncate text-xs text-gray-500">
+                                                {post.author.email}
+                                            </p>
+                                        )}
                                     </td>
 
                                     <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
@@ -159,6 +137,14 @@ export default function PostModerationTable({
                                                 )}
                                             </button>
                                         </div>
+                                    </td>
+
+                                    <td className="hidden whitespace-nowrap px-3 py-4 text-xs text-gray-500 xl:table-cell xl:px-4">
+                                        {formatFullDateTime(post.createdAt)}
+                                    </td>
+
+                                    <td className="px-3 py-4 sm:px-4">
+                                        <ModerationStatusBadge status={post.status} />
                                     </td>
 
                                     <td className="px-3 py-4">
