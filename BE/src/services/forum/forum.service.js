@@ -1,5 +1,6 @@
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { matchesVietnameseKeyword } = require("../../shared/textSearch");
 const ForumMapper = require("../../mappers/forum.mapper");
 const {
     BadRequestException,
@@ -16,6 +17,7 @@ const {
 const MAX_TITLE_LENGTH = 200;
 const MAX_CONTENT_LENGTH = 20000;
 const MAX_COMMENT_LENGTH = 2000;
+const POST_EDIT_WINDOW_MS = 3 * 60 * 60 * 1000;
 
 const AUTHOR_SELECT = {
     id: true,
@@ -177,21 +179,20 @@ class ForumService {
             status: { in: TAGGABLE_EVENT_STATUSES },
         };
 
-        if (cleanKeyword) {
-            where.name = {
-                contains: cleanKeyword,
-                mode: "insensitive",
-            };
-        }
-
         const events = await this.prisma.event.findMany({
             where,
-            take,
+            ...(cleanKeyword ? {} : { take }),
             orderBy: [{ startAt: "desc" }],
             select: EVENT_TAG_SELECT,
         });
 
-        return events;
+        if (!cleanKeyword) {
+            return events;
+        }
+
+        return events
+            .filter((ev) => matchesVietnameseKeyword([ev.name], cleanKeyword))
+            .slice(0, take);
     }
 
     /**
@@ -242,18 +243,8 @@ class ForumService {
             });
         }
 
-        if (typeof keyword === "string" && keyword.trim()) {
-            const cleanKeyword = keyword.trim();
-            andConditions.push({
-                OR: [
-                    { title: { contains: cleanKeyword, mode: "insensitive" } },
-                    { content: { contains: cleanKeyword, mode: "insensitive" } },
-                    { author: { username: { contains: cleanKeyword, mode: "insensitive" } } },
-                    { author: { profile: { fullName: { contains: cleanKeyword, mode: "insensitive" } } } },
-                    { event: { name: { contains: cleanKeyword, mode: "insensitive" } } },
-                ],
-            });
-        }
+        const cleanKeyword =
+            typeof keyword === "string" ? keyword.trim() : "";
 
         if (typeof eventId === "string" && eventId.trim()) {
             const cleanEventId = eventId.trim();
@@ -283,16 +274,41 @@ class ForumService {
             ];
         }
 
-        const [posts, totalPosts] = await Promise.all([
-            this.prisma.post.findMany({
+        let posts;
+        let totalPosts;
+
+        if (cleanKeyword) {
+            const candidates = await this.prisma.post.findMany({
                 where,
-                skip,
-                take: parsedLimit,
                 orderBy,
                 include: POST_SUMMARY_INCLUDE,
-            }),
-            this.prisma.post.count({ where }),
-        ]);
+            });
+            const filtered = candidates.filter((post) =>
+                matchesVietnameseKeyword(
+                    [
+                        post.title,
+                        post.content,
+                        post.author?.username,
+                        post.author?.profile?.fullName,
+                        post.event?.name,
+                    ],
+                    cleanKeyword
+                )
+            );
+            totalPosts = filtered.length;
+            posts = filtered.slice(skip, skip + parsedLimit);
+        } else {
+            [posts, totalPosts] = await Promise.all([
+                this.prisma.post.findMany({
+                    where,
+                    skip,
+                    take: parsedLimit,
+                    orderBy,
+                    include: POST_SUMMARY_INCLUDE,
+                }),
+                this.prisma.post.count({ where }),
+            ]);
+        }
 
         const totalPages = Math.ceil(totalPosts / parsedLimit);
         const pagination = {
@@ -419,6 +435,13 @@ class ForumService {
         if (existingPost.status === "HIDDEN") {
             throw new BadRequestException(
                 "Bài viết đang bị ẩn bởi quản trị viên, không thể chỉnh sửa"
+            );
+        }
+
+        const createdAtMs = new Date(existingPost.createdAt).getTime();
+        if (Date.now() - createdAtMs > POST_EDIT_WINDOW_MS) {
+            throw new BadRequestException(
+                "Bài viết chỉ có thể chỉnh sửa trong vòng 3 giờ kể từ lúc đăng"
             );
         }
 

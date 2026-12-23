@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
 import { useTaggableEvents } from "../../../forum/hooks/useTaggableEvents";
 import { formatShortEventDate } from "../../../forum/utils/forumHelpers";
@@ -26,6 +26,21 @@ export default function ForumModerationToolbar({
         limit: 50,
     });
 
+    useEffect(() => {
+        setSearchDraft(keyword);
+    }, [keyword]);
+
+    useEffect(() => {
+        const trimmed = searchDraft.trim();
+        if (trimmed === keyword) return;
+
+        const timer = setTimeout(() => {
+            onKeywordSubmit?.(trimmed);
+        }, 400);
+
+        return () => clearTimeout(timer);
+    }, [searchDraft, keyword, onKeywordSubmit]);
+
     const handleSubmit = (e) => {
         e.preventDefault();
         onKeywordSubmit?.(searchDraft.trim());
@@ -40,7 +55,7 @@ export default function ForumModerationToolbar({
         <search aria-label="Tìm kiếm và lọc kiểm duyệt diễn đàn">
             <form
                 onSubmit={handleSubmit}
-                className="space-y-3 rounded-xl border border-gray-200 bg-white p-4"
+                className="space-y-3 border-b border-gray-200 p-4"
             >
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                     <div className="relative flex-1">
@@ -54,7 +69,7 @@ export default function ForumModerationToolbar({
                         />
                         <input
                             id={searchInputId}
-                            type="search"
+                            type="text"
                             value={searchDraft}
                             onChange={(e) => setSearchDraft(e.target.value)}
                             onKeyDown={(e) => {

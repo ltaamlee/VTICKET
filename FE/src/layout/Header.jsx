@@ -5,7 +5,6 @@ import {
     LayoutDashboard,
     LogOut,
     ChevronDown,
-    Shield,
     Ticket,
     Building2,
     Search,
@@ -83,16 +82,14 @@ function SearchForm({ mobile = false, value, onChange, onSubmit }) {
         <form
             onSubmit={onSubmit}
             role="search"
-            className={`relative ${
-                mobile
+            className={`relative ${mobile
                     ? "w-full"
                     : "hidden max-w-xs flex-1 sm:block md:max-w-sm lg:max-w-md"
-            }`}
+                }`}
         >
             <Search
-                className={`absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 ${
-                    mobile ? "h-3.5 w-3.5" : "h-4 w-4"
-                }`}
+                className={`absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 ${mobile ? "h-3.5 w-3.5" : "h-4 w-4"
+                    }`}
             />
 
             <input
@@ -106,11 +103,10 @@ function SearchForm({ mobile = false, value, onChange, onSubmit }) {
                 }
                 aria-label="Tìm kiếm sự kiện"
                 autoComplete="off"
-                className={`w-full rounded-full border border-blue-200 bg-white text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-400/20 ${
-                    mobile
+                className={`w-full rounded-full border border-blue-200 bg-white text-gray-800 outline-none transition placeholder:text-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-400/20 ${mobile
                         ? "py-1.5 pl-9 pr-3 text-xs"
                         : "py-2 pl-10 pr-4 text-xs shadow-sm sm:text-sm"
-                }`}
+                    }`}
             />
         </form>
     );
@@ -256,11 +252,10 @@ function Header() {
                         onClick={() => setNavOpen((prev) => !prev)}
                         aria-expanded={navOpen}
                         aria-label="Mở menu điều hướng"
-                        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${
-                            navOpen
+                        className={`relative flex h-10 w-10 items-center justify-center rounded-xl border transition ${navOpen
                                 ? "border-blue-300 bg-blue-100 text-blue-700"
                                 : "border-transparent text-gray-700 hover:border-blue-300 hover:bg-blue-200/60"
-                        }`}
+                            }`}
                     >
                         {navOpen ? <X size={20} /> : <Menu size={20} />}
                     </button>
@@ -364,18 +359,17 @@ function Header() {
                                     aria-expanded={showMenu}
                                     aria-haspopup="menu"
                                     aria-label="Menu tài khoản"
-                                    className="flex cursor-pointer items-center gap-2 rounded-xl border border-transparent p-1.5 transition hover:border-blue-300 hover:bg-blue-200/60"
+                                    className="flex cursor-pointer items-center gap-2 p-1.5"
                                 >
-                                    <UserAvatar user={user} />
-
-                                    <span className="hidden max-w-32 truncate text-left text-sm font-semibold text-gray-800 sm:block">
+                                    <span className="hidden max-w-32 truncate text-right text-sm font-semibold text-gray-800 sm:block">
                                         {user?.fullName || "Người dùng"}
                                     </span>
 
+                                    <UserAvatar user={user} />
+
                                     <ChevronDown
-                                        className={`h-4 w-4 text-gray-600 transition-transform duration-200 ${
-                                            showMenu ? "rotate-180" : ""
-                                        }`}
+                                        className={`h-4 w-4 text-gray-600 transition-transform duration-200 ${showMenu ? "rotate-180" : ""
+                                            }`}
                                     />
                                 </button>
 
@@ -396,15 +390,6 @@ function Header() {
                                                     {user?.fullName ||
                                                         "Người dùng"}
                                                 </p>
-
-                                                <p className="truncate text-xs text-gray-500">
-                                                    {user?.email}
-                                                </p>
-
-                                                <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700">
-                                                    <Shield className="h-2.5 w-2.5" />
-                                                    {getRoleBadge(role).label}
-                                                </span>
                                             </div>
                                         </div>
 

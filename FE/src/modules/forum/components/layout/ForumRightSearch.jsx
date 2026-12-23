@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Calendar, Search, User, X } from "lucide-react";
-import { getForumHighlights, getPosts } from "../services/forumService";
-import { formatShortEventDate } from "../utils/forumHelpers";
+import { getForumHighlights, getPosts } from "../../services/forumService";
+import { formatShortEventDate } from "../../utils/forumHelpers";
 
 function ForumRightSearch() {
     const [keyword, setKeyword] = useState("");

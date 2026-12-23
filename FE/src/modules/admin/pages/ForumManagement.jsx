@@ -1,6 +1,8 @@
 import { FileText, MessageSquare } from "lucide-react";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Alert } from "../../../components/common/Arlet";
+import Pagination from "../../../components/common/Pagination";
 import Tabs from "../../../components/common/Tabs";
 import CommentModerationTable from "../components/forum/CommentModerationTable";
 import { getModerationConfirmConfig } from "../components/forum/forumModerationConfig";
@@ -16,9 +18,12 @@ const moderationTabs = [
 ];
 
 function ForumManagement() {
+    const defaultPageSize = useDefaultPageSize();
     const {
         activeTab,
         handleTabChange,
+        pagination,
+        handlePageChange,
         keyword,
         status,
         eventId,
@@ -37,6 +42,7 @@ function ForumManagement() {
         error,
         refreshList,
         detailPostId,
+        focusCommentId,
         detailPost,
         detailLoading,
         detailError,
@@ -52,6 +58,8 @@ function ForumManagement() {
     const confirmMeta = confirmAction
         ? getModerationConfirmConfig(confirmAction.targetType, confirmAction.nextStatus)
         : null;
+
+    const startIndex = (pagination.currentPage - 1) * (pagination.pageSize || defaultPageSize);
 
     return (
         <div className="space-y-6">
@@ -73,57 +81,72 @@ function ForumManagement() {
                 onChange={handleTabChange}
             />
 
-            <ForumModerationToolbar
-                key={`${activeTab}-${postIdFilter?.id || "all"}`}
-                activeTab={activeTab}
-                keyword={keyword}
-                status={status}
-                eventId={eventId}
-                postIdFilter={postIdFilter}
-                onKeywordSubmit={handleKeywordSubmit}
-                onStatusChange={handleStatusChange}
-                onEventIdChange={handleEventIdChange}
-                onClearPostFilter={handleClearPostFilter}
-                onReset={handleResetFilters}
-            />
-
-            {error && (
-                <Alert variant="error" className="flex-row flex-wrap items-center justify-between gap-3">
-                    <span>{error}</span>
-                    <button
-                        type="button"
-                        onClick={() => refreshList()}
-                        className="cursor-pointer font-semibold underline"
-                    >
-                        Thử lại
-                    </button>
-                </Alert>
-            )}
-
-            {activeTab === "posts" ? (
-                <PostModerationTable
-                    posts={posts}
-                    loading={loading}
-                    onViewPost={openPostDetail}
-                    onFilterCommentsByPost={filterCommentsByPost}
-                    onModeratePost={(post, nextStatus) =>
-                        requestModeration("post", post, nextStatus)
-                    }
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <ForumModerationToolbar
+                    key={`${activeTab}-${postIdFilter?.id || "all"}`}
+                    activeTab={activeTab}
+                    keyword={keyword}
+                    status={status}
+                    eventId={eventId}
+                    postIdFilter={postIdFilter}
+                    onKeywordSubmit={handleKeywordSubmit}
+                    onStatusChange={handleStatusChange}
+                    onEventIdChange={handleEventIdChange}
+                    onClearPostFilter={handleClearPostFilter}
+                    onReset={handleResetFilters}
                 />
-            ) : (
-                <CommentModerationTable
-                    comments={comments}
-                    loading={loading}
-                    onViewPost={openPostDetail}
-                    onModerateComment={(comment, nextStatus) =>
-                        requestModeration("comment", comment, nextStatus)
-                    }
-                />
-            )}
+
+                {error && (
+                    <div className="p-4">
+                        <Alert variant="error" className="flex-row flex-wrap items-center justify-between gap-3">
+                            <span>{error}</span>
+                            <button
+                                type="button"
+                                onClick={() => refreshList()}
+                                className="cursor-pointer font-semibold underline"
+                            >
+                                Thử lại
+                            </button>
+                        </Alert>
+                    </div>
+                )}
+
+                {activeTab === "posts" ? (
+                    <PostModerationTable
+                        posts={posts}
+                        loading={loading}
+                        startIndex={startIndex}
+                        onViewPost={openPostDetail}
+                        onFilterCommentsByPost={filterCommentsByPost}
+                        onModeratePost={(post, nextStatus) =>
+                            requestModeration("post", post, nextStatus)
+                        }
+                    />
+                ) : (
+                    <CommentModerationTable
+                        comments={comments}
+                        loading={loading}
+                        startIndex={startIndex}
+                        onViewPost={openPostDetail}
+                        onModerateComment={(comment, nextStatus) =>
+                            requestModeration("comment", comment, nextStatus)
+                        }
+                    />
+                )}
+
+                {!loading && !error && (
+                    <Pagination
+                        page={pagination.currentPage}
+                        totalPages={pagination.totalPages}
+                        onPageChange={handlePageChange}
+                    />
+                )}
+            </div>
 
             <PostModerationDetailModal
                 isOpen={Boolean(detailPostId)}
                 post={detailPost}
+                focusCommentId={focusCommentId}
                 loading={detailLoading}
                 error={detailError}
                 pendingAction={detailPostId ? confirmAction : null}
