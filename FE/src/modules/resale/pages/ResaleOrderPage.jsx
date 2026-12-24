@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Clock, Ticket, Landmark, } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
@@ -13,7 +13,11 @@ import {
     checkoutResalePurchaseOrder,
     getResalePurchaseOrder,
 } from "../services/resaleService";
-import { formatResalePrice } from "../constants/resaleConstants";
+import { getProfile } from "../../profile/services/profileService";
+import OrderBuyerInfoCard from "../../ticket/components/OrderBuyerInfoCard";
+import OrderStatusBadge from "../../ticket/components/OrderStatusBadge";
+import OrderSummaryCard from "../../ticket/components/OrderSummaryCard";
+import { formatDateTime } from "../../../utils/date";
 
 function money(amount) {
     return `${Number(amount || 0).toLocaleString("vi-VN")} đ`;
@@ -21,6 +25,9 @@ function money(amount) {
 
 /**
  * ResaleOrderPage - Trang thanh toán đơn mua vé bán lại.
+ *
+ * Cùng bố cục với trang thanh toán đơn hàng chính: thông tin người mua +
+ * chi tiết vé bên trái, tóm tắt đơn và phương thức thanh toán bên phải.
  *
  * Thanh toán qua cổng ngân hàng (SePay).
  * Chỉ khi thanh toán thành công, vé mới được chuyển sang tài khoản
@@ -38,6 +45,9 @@ export default function ResaleOrderPage() {
     const [paying, setPaying] = useState(false);
     const [paidTicket, setPaidTicket] = useState(null);
     const [confirmCancel, setConfirmCancel] = useState(false);
+    const [profile, setProfile] = useState(null);
+    const [profileError, setProfileError] = useState("");
+    const [agreedTerms, setAgreedTerms] = useState(false);
 
     const isReturnFromGateway = searchParams.get("payment") === "success";
 
@@ -50,6 +60,24 @@ export default function ResaleOrderPage() {
     const cancelledManuallyRef = useRef(false);
     orderRef.current = order;
     gatewayReturnRef.current = isReturnFromGateway;
+
+    // Thông tin người mua (hiển thị như trang thanh toán chính)
+    useEffect(() => {
+        let cancelled = false;
+        getProfile()
+            .then((response) => {
+                if (!cancelled) {
+                    setProfile(response.data);
+                    setProfileError("");
+                }
+            })
+            .catch((err) => {
+                if (!cancelled) setProfileError(err.message || "Không thể tải thông tin cá nhân");
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     // Tải đơn hàng
     useEffect(() => {
@@ -174,10 +202,10 @@ export default function ResaleOrderPage() {
 
     if (loading) {
         return (
-            <div className="flex min-h-screen flex-col bg-gray-50">
+            <div className="flex min-h-screen flex-col bg-white">
                 <Header />
-                <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
-                    <div className="h-80 animate-pulse rounded-xl border border-gray-200 bg-white" />
+                <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+                    <div className="h-80 animate-pulse rounded-xl border border-slate-200 bg-slate-50" />
                 </main>
                 <Footer />
             </div>
@@ -186,15 +214,13 @@ export default function ResaleOrderPage() {
 
     if (error && !order) {
         return (
-            <div className="flex min-h-screen flex-col bg-gray-50">
+            <div className="flex min-h-screen flex-col bg-white">
                 <Header />
-                <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-10">
-                    <div className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm font-semibold text-rose-700">
-                        {error || "Không tìm thấy đơn hàng"}
-                    </div>
+                <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10">
+                    <Alert variant="error">{error || "Không tìm thấy đơn hàng"}</Alert>
                     <Link
                         to="/resales"
-                        className="mt-5 inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                        className="mt-5 inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
                         <ArrowLeft className="h-4 w-4" />
                         Quay lại sàn vé bán lại
@@ -210,61 +236,44 @@ export default function ResaleOrderPage() {
     const ticket = order.resale?.ticket || {};
     const event = ticket.event || {};
     const ticketType = ticket.ticketType || {};
+    const seat = ticket.seat;
+    const sessionStart = ticketType.session?.startAt || event.startAt;
     const isPaid = order.status === "PAID";
     const isRefundPending = order.status === "REFUND_PENDING";
     const isRefunded = order.status === "REFUNDED";
     const isCancelled = order.status === "CANCELLED";
     const isExpired = order.status === "EXPIRED";
     const isPending = order.status === "PENDING_PAYMENT";
+    const canPay = isPending && agreedTerms && !paying;
+
+    const buyerForm = {
+        fullName: profile?.fullName || "",
+        phone: profile?.phone || "",
+        email: profile?.email || "",
+    };
 
     return (
-        <div className="flex min-h-screen flex-col bg-gray-50">
+        <div className="flex min-h-screen flex-col bg-white">
             <Header />
+            {isPending && order.expiresAt && <CountdownTimer expiresAt={order.expiresAt} />}
 
-            <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-                <button
-                    type="button"
-                    onClick={handleCancel}
-                    className="mb-5 inline-flex items-center gap-2 text-sm font-semibold text-gray-600 transition hover:text-blue-600"
-                >
-                    <ArrowLeft className="h-4 w-4" />
-                    Quay lại sàn vé bán lại
-                </button>
-
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                    <h1 className="text-2xl font-semibold tracking-tight text-gray-900">
-                        Thanh toán mua vé bán lại
-                    </h1>
-
-                    <span
-                        className={`inline-flex items-center rounded-full border px-3.5 py-1 text-sm font-semibold ${
-                            isPaid
-                                ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                                : isRefundPending
-                                ? "border-amber-200 bg-amber-50 text-amber-700"
-                                : isRefunded
-                                ? "border-gray-200 bg-gray-50 text-gray-700"
-                                : isCancelled || isExpired
-                                ? "border-rose-200 bg-rose-50 text-rose-700"
-                                : "border-amber-200 bg-amber-50 text-amber-700"
-                        }`}
-                    >
-                        {isPaid
-                            ? "Đã thanh toán"
-                            : isRefundPending
-                            ? "Đang chờ hoàn tiền"
-                            : isRefunded
-                            ? "Đã hoàn tiền"
-                            : isCancelled
-                            ? "Đã hủy"
-                            : isExpired
-                            ? "Đã hết hạn"
-                            : "Chờ thanh toán"}
-                    </span>
+            <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-5">
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                            Thanh toán mua vé bán lại
+                        </h1>
+                        {order.createdAt && (
+                            <p className="mt-1 text-sm text-slate-500">
+                                Ngày tạo: {formatDateTime(order.createdAt)}
+                            </p>
+                        )}
+                    </div>
+                    <OrderStatusBadge status={order.status} />
                 </div>
 
                 {(isRefundPending || isRefunded) && (
-                    <Alert variant="warning" className="mb-5">
+                    <Alert variant="warning" className="mt-4">
                         {isRefunded
                             ? "Đơn hàng đã được hoàn tiền. Vé không còn khả dụng để chuyển, số tiền sẽ được trả lại bạn."
                             : "Vé không còn khả dụng để chuyển (có thể đã có người khác mua hoặc đã check-in). Số tiền đã được ghi nhận và sẽ được hoàn lại bạn."}
@@ -272,7 +281,7 @@ export default function ResaleOrderPage() {
                 )}
 
                 {(isCancelled || isExpired) && (
-                    <Alert variant="error" className="mb-5">
+                    <Alert variant="error" className="mt-4">
                         {isExpired
                             ? "Đơn hàng đã hết thời gian thanh toán. Vé đã được trả lại cho người bán."
                             : "Đơn hàng đã được hủy. Vé đã được trả lại cho người bán."}
@@ -280,213 +289,164 @@ export default function ResaleOrderPage() {
                 )}
 
                 {error && (
-                    <Alert variant="error" className="mb-5">
+                    <Alert variant="error" className="mt-4">
                         {error}
                     </Alert>
                 )}
 
-                {/* Đồng hồ giữ dùng component dùng chung */}
-                {isPending && order.expiresAt && (
-                    <CountdownTimer expiresAt={order.expiresAt}>
-                        {(countdown) => (
-                            <div
-                                className={`mb-5 flex items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold ${
-                                    countdown.remainingSeconds < 120
-                                        ? "border-rose-200 bg-rose-50 text-rose-700"
-                                        : "border-amber-200 bg-amber-50 text-amber-700"
-                                }`}
-                            >
-                                <Clock className="h-4 w-4 shrink-0" />
-                                Vé đang được giữ cho bạn. Vui lòng thanh toán trong{" "}
-                                {countdown.minutes}:{countdown.seconds}
-                                {" "}— hết thời gian vé sẽ được trả lại người bán.
-                            </div>
-                        )}
-                    </CountdownTimer>
-                )}
+                <div className="mt-8 grid gap-x-12 gap-y-10 lg:grid-cols-5">
+                    <div className="space-y-10 lg:col-span-3">
+                        <OrderBuyerInfoCard
+                            profile={profile}
+                            buyerForm={buyerForm}
+                            profileError={profileError}
+                        />
 
-                {/* Vé vừa mua: mã vé + QR mới */}
-                {isPaid && paidTicket && (
-                    <div className="mb-6 overflow-hidden rounded-xl border border-emerald-200 bg-white shadow-sm">
-                        <div className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/70 px-4 py-2.5 text-xs font-semibold text-emerald-800">
-                            <Ticket className="h-4 w-4" />
-                            Vé của bạn đã mua — mã vé và QR mới
-                        </div>
-
-                        <div className="flex flex-col items-center gap-4 p-5 sm:flex-row">
-                            {paidTicket.qrToken && (
-                                <div className="shrink-0 rounded-xl border border-gray-200 bg-white p-2">
-                                    <img
-                                        src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
-                                            paidTicket.qrToken
-                                        )}`}
-                                        alt={`QR vé ${paidTicket.ticketCode || ""}`}
-                                        className="h-32 w-32 rounded object-contain"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="min-w-0 flex-1 text-center sm:text-left">
-                                <p className="text-xs font-medium text-gray-500">
-                                    Mã vé
-                                </p>
-                                <p className="mt-0.5 font-mono text-base font-semibold text-gray-900">
-                                    {paidTicket.ticketCode || "—"}
-                                </p>
-
-                                <p className="mt-3 text-xs leading-relaxed text-gray-500">
-                                    Mã QR này là mã mới dành riêng cho bạn, mã cũ
-                                    của người bán đã bị vô hiệu hoá.
-                                </p>
-
-                                <Link
-                                    to="/my-tickets"
-                                    className="mt-4 inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
-                                >
-                                    <Ticket className="h-3.5 w-3.5" />
-                                    Xem trong Vé của tôi
-                                </Link>
-                            </div>
-                        </div>
-                    </div>
-                )}
-
-                <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-                    {/* Cột trái: chi tiết vé + phương thức thanh toán */}
-                    <div className="space-y-6">
-                        <section className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-                            {event.thumbnailUrl && (
-                                <div className="h-44 w-full overflow-hidden bg-gray-100">
-                                    <img
-                                        src={event.thumbnailUrl}
-                                        alt={event.name || "Sự kiện"}
-                                        className="h-full w-full object-cover"
-                                        loading="lazy"
-                                    />
-                                </div>
-                            )}
-
-                            <div className="space-y-3 p-6">
-                                <h2 className="text-lg font-semibold text-gray-900">
-                                    {event.name || "Sự kiện"}
+                        <section>
+                            <div className="flex items-center justify-between">
+                                <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                                    Chi tiết vé
                                 </h2>
-
-                                <div className="flex flex-wrap gap-2">
-                                    <span className="inline-flex items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">
-                                        {ticketType.name || "Vé điện tử"}
-                                    </span>
-                                    {ticket.seat && (
-                                        <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
-                                            Ghế {ticket.seat.rowLabel}
-                                            {ticket.seat.seatNumber}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {event.startAt && (
-                                    <p className="flex items-center gap-1.5 text-xs text-gray-500">
-                                        <Clock className="h-3.5 w-3.5 text-gray-400" />
-                                        {new Date(
-                                            event.startAt
-                                        ).toLocaleString("vi-VN")}
+                                <span className="text-sm text-slate-500">1 vé</span>
+                            </div>
+                            <div className="mt-3 border-y border-slate-200 py-5">
+                                <div className="flex flex-wrap items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <h3 className="text-base font-semibold text-slate-900">
+                                            {event.name || "Sự kiện"}
+                                        </h3>
+                                        <p className="mt-1 text-sm text-slate-600">
+                                            {ticketType.name || "Vé điện tử"} · Vé bán lại
+                                        </p>
+                                        {sessionStart && (
+                                            <p className="mt-1 text-xs text-slate-500">
+                                                Suất diễn: {formatDateTime(sessionStart)}
+                                            </p>
+                                        )}
+                                        {seat && (
+                                            <p className="mt-1 text-xs text-slate-500">
+                                                Ghế {seat.rowLabel}
+                                                {seat.seatNumber}
+                                                {seat.zone?.name ? ` · ${seat.zone.name}` : ""}
+                                            </p>
+                                        )}
+                                        {event.location && (
+                                            <p className="mt-1 text-xs text-slate-500">{event.location}</p>
+                                        )}
+                                    </div>
+                                    <p className="text-base font-semibold text-slate-900">
+                                        {money(order.totalAmount)}
                                     </p>
-                                )}
+                                </div>
                             </div>
                         </section>
 
-                        {/* Phương thức thanh toán */}
-                        {!isPaid && (
-                            <section className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                                <h2 className="mb-4 border-b border-gray-100 pb-3 text-base font-semibold text-gray-900">
-                                    Phương thức thanh toán
-                                </h2>
+                        {isPaid && paidTicket && (
+                            <section className="overflow-hidden rounded-xl border border-emerald-200 bg-white">
+                                <div className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50/70 px-4 py-2.5 text-xs font-semibold text-emerald-800">
+                                    Vé của bạn đã mua — mã vé và QR mới
+                                </div>
 
-                                <div className="rounded-xl border border-blue-500 bg-blue-50/60 p-4">
-                                    <div className="flex items-start gap-3">
-                                        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-600 text-white">
-                                            <Landmark className="h-4.5 w-4.5" />
-                                        </span>
-
-                                        <div className="min-w-0 flex-1">
-                                            <p className="block text-sm font-semibold text-gray-900">
-                                                Cổng thanh toán ngân hàng (SePay)
-                                            </p>
-                                            <p className="mt-0.5 block text-xs text-gray-500">
-                                                Chuyển khoản qua ngân hàng / ví MoMo,
-                                                VNPay, PayOS
-                                            </p>
+                                <div className="flex flex-col items-center gap-4 p-5 sm:flex-row">
+                                    {paidTicket.qrToken && (
+                                        <div className="shrink-0 rounded-xl border border-slate-200 bg-white p-2">
+                                            <img
+                                                src={`https://api.qrserver.com/v1/create-qr-code/?size=140x140&data=${encodeURIComponent(
+                                                    paidTicket.qrToken
+                                                )}`}
+                                                alt={`QR vé ${paidTicket.ticketCode || ""}`}
+                                                className="h-32 w-32 rounded object-contain"
+                                            />
                                         </div>
+                                    )}
 
-                                        <span className="mt-1 h-4 w-4 shrink-0 rounded-full border-2 border-blue-600 bg-blue-600" />
+                                    <div className="min-w-0 flex-1 text-center sm:text-left">
+                                        <p className="text-xs font-medium text-slate-500">Mã vé</p>
+                                        <p className="mt-0.5 font-mono text-base font-semibold text-slate-900">
+                                            {paidTicket.ticketCode || "—"}
+                                        </p>
+
+                                        <p className="mt-3 text-xs leading-relaxed text-slate-500">
+                                            Mã QR này là mã mới dành riêng cho bạn, mã cũ
+                                            của người bán đã bị vô hiệu hoá.
+                                        </p>
+
+                                        <Link
+                                            to="/my-tickets"
+                                            className="mt-4 inline-flex items-center gap-2 rounded-md bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                                        >
+                                            Xem trong Vé của tôi
+                                        </Link>
                                     </div>
                                 </div>
                             </section>
                         )}
                     </div>
 
-                    {/* Cột phải: tóm tắt & thanh toán */}
-                    <aside className="lg:sticky lg:top-24 lg:self-start">
-                        <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                            <h2 className="border-b border-gray-100 pb-3 text-base font-semibold text-gray-900">
-                                Tóm tắt đơn hàng
-                            </h2>
-
-                            <dl className="space-y-3 text-sm">
-                                <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-gray-500">Mã đơn</dt>
-                                    <dd className="font-mono text-xs font-semibold text-gray-900">
-                                        {order.orderCode}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-gray-500">Giá vé</dt>
-                                    <dd className="font-semibold text-gray-900">
-                                        {formatResalePrice(order.totalAmount)}
-                                    </dd>
-                                </div>
-
-                                <div className="flex items-center justify-between gap-2 border-t border-gray-100 pt-3 text-base font-semibold text-gray-900">
-                                    <dt>Tổng thanh toán</dt>
-                                    <dd className="text-blue-600">
-                                        {money(order.totalAmount)}
-                                    </dd>
-                                </div>
-                            </dl>
-
+                    <aside className="lg:col-span-2">
+                        <OrderSummaryCard order={order} totalTickets={1}>
                             {isPending && (
-                                <div className="space-y-3 pt-2">
+                                <>
+                                    <div>
+                                        <p className="text-sm font-semibold uppercase tracking-wide text-slate-500">
+                                            Phương thức thanh toán
+                                        </p>
+                                        <div className="mt-2 divide-y divide-slate-200 border-y border-slate-200">
+                                            <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
+                                                <span className="flex items-center gap-2.5">
+                                                    <input
+                                                        type="radio"
+                                                        name="payMethod"
+                                                        checked
+                                                        readOnly
+                                                        className="h-4 w-4 text-blue-600 focus:ring-blue-500"
+                                                    />
+                                                    Chuyển khoản ngân hàng (SePay)
+                                                </span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <label className="flex cursor-pointer select-none items-start gap-2.5 text-xs text-slate-600">
+                                        <input
+                                            type="checkbox"
+                                            checked={agreedTerms}
+                                            onChange={(e) => setAgreedTerms(e.target.checked)}
+                                            className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                        />
+                                        <span>
+                                            Tôi đồng ý với{" "}
+                                            <span className="font-semibold text-slate-800">Điều khoản sử dụng</span> và{" "}
+                                            <span className="font-semibold text-slate-800">Chính sách mua vé</span> của
+                                            VTicket.
+                                        </span>
+                                    </label>
                                     <button
                                         type="button"
                                         onClick={handlePayWithGateway}
-                                        disabled={paying}
-                                        className="w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                        disabled={!canPay}
+                                        className="w-full rounded-md bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                     >
-                                        {paying
-                                            ? "Đang chuyển đến cổng thanh toán..."
-                                            : "Thanh toán qua cổng ngân hàng"}
+                                        {paying ? "Đang chuyển đến cổng thanh toán..." : "Thanh toán qua SePay"}
                                     </button>
-
                                     <button
                                         type="button"
                                         onClick={() => setConfirmCancel(true)}
-                                        className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-xs font-semibold text-gray-700 transition hover:border-rose-300 hover:text-rose-600"
+                                        className="w-full rounded-md border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:border-rose-300 hover:text-rose-600"
                                     >
                                         Hủy đơn và trả vé cho người bán
                                     </button>
-                                </div>
+                                </>
                             )}
 
                             {isPaid && (
                                 <Link
                                     to="/my-tickets"
-                                    className="block w-full rounded-xl bg-emerald-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-emerald-700"
+                                    className="block w-full rounded-md bg-blue-600 px-4 py-3 text-center text-sm font-semibold text-white transition hover:bg-blue-700"
                                 >
-                                    <CheckCircle2 className="mr-1.5 inline h-4 w-4" />
                                     Xem vé của tôi
                                 </Link>
                             )}
-                        </div>
+                        </OrderSummaryCard>
                     </aside>
                 </div>
             </main>

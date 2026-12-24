@@ -124,7 +124,7 @@ const EVENT_STATUS_COLORS = {
     ENDED: "#10b981",
 };
 
-function DonutChart({ data, colors, height = 240 }) {
+function EventPieChart({ data, colors, height = 240 }) {
     return (
         <div style={{ height }}>
             <ResponsiveContainer width="100%" height="100%">
@@ -133,7 +133,6 @@ function DonutChart({ data, colors, height = 240 }) {
                         data={data}
                         dataKey="count"
                         nameKey="label"
-                        innerRadius="52%"
                         outerRadius="78%"
                         paddingAngle={2}
                         isAnimationActive={false}
@@ -156,7 +155,7 @@ function DonutChart({ data, colors, height = 240 }) {
 }
 
 export function EventStatusChart({ data }) {
-    return <DonutChart data={data} colors={EVENT_STATUS_COLORS} />;
+    return <EventPieChart data={data} colors={EVENT_STATUS_COLORS} />;
 }
 
 /** Biểu đồ đường so sánh doanh thu kỳ này với kỳ trước. */

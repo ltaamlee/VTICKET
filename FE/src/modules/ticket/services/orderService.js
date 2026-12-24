@@ -17,8 +17,11 @@ export function cancelOrder(id) {
     return apiRequest(`/orders/${encodeURIComponent(id)}/cancel`, { method: "POST" });
 }
 
-export function listOrders(page = 1, pageSize = 10) {
-    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+export function listOrders(page = 1, pageSize) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        params.set("pageSize", String(pageSize));
+    }
     return apiRequest(`/orders?${params.toString()}`);
 }
 
@@ -28,12 +31,4 @@ export function createCheckout(id) {
 
 export function payOrderWithWallet(id) {
     return apiRequest(`/orders/${encodeURIComponent(id)}/pay-with-wallet`, { method: "POST" });
-}
-
-export function createPayosCheckout(id) {
-    return apiRequest(`/orders/${encodeURIComponent(id)}/payos/checkout`, { method: "POST" });
-}
-
-export function syncPayosOrder(id) {
-    return apiRequest(`/orders/${encodeURIComponent(id)}/payos/sync`, { method: "POST" });
 }

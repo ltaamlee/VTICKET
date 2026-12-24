@@ -31,7 +31,6 @@ export default function ChangePasswordModal({
         <FormPanel
             icon={Lock}
             title="Đổi mật khẩu"
-            subtitle="Nhập mật khẩu hiện tại và mật khẩu mới cho tài khoản của bạn."
             onClose={onClose}
             onSubmit={handleChangePassword}
             loading={pwdLoading}

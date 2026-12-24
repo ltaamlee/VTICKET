@@ -1,25 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
 import {
-    CircleAlert,
     LoaderCircle,
     Search,
     Ticket,
     X,
-    Layers,
-    ShoppingBag,
-    CheckCircle2,
-    DoorOpen,
 } from "lucide-react";
 
 import IconButton from "../../../components/common/button/IconButton";
+import { Alert } from "../../../components/common/Arlet";
 import Pagination from "../../../components/common/Pagination";
 import { TableStateRow } from "../../../components/common/table/TableState";
-import StatCard from "../../../components/common/stats/StatCard";
-import StatsGrid from "../../../components/common/stats/StatsGrid";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { getEvents } from "../services/eventService";
 import { getEventTickets, getEventTicketStats, getTicketDetail } from "../services/ticketService";
-
-const TICKET_PAGE_SIZE = 20;
 
 const ticketStatuses = [
     { value: "", label: "Tất cả trạng thái" },
@@ -56,7 +49,8 @@ function getTicketOwner(ticket) {
     return ticket?.user?.profile?.fullName || ticket?.user?.email || "Khách hàng";
 }
 
-function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
+function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLoadingChange } = {}) {
+    const TICKET_PAGE_SIZE = useDefaultPageSize();
     const isEmbedded = Boolean(sharedEventId);
     const [events, setEvents] = useState([]);
     const [eventId, setEventId] = useState(sharedEventId);
@@ -74,7 +68,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
     const [selectedTicketId, setSelectedTicketId] = useState("");
     const [selectedTicket, setSelectedTicket] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
-    const [refreshKey] = useState(0);
+    const [refreshKey, setRefreshKey] = useState(0);
 
     useEffect(() => {
         if (isEmbedded) return undefined;
@@ -143,7 +137,17 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
             totalPages: ticketResponse.data?.pagination?.totalPages || 1,
             stats: statsResponse.data,
         };
-    }, [eventId, page, keyword, status]);
+    }, [eventId, page, keyword, status, TICKET_PAGE_SIZE]);
+
+    useEffect(() => {
+        if (!onLoadingChange) return;
+        onLoadingChange(loading);
+    }, [loading, onLoadingChange]);
+
+    useEffect(() => {
+        if (!onStatsChange) return;
+        onStatsChange(stats);
+    }, [stats, onStatsChange]);
 
     useEffect(() => {
         let cancelled = false;
@@ -255,67 +259,17 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
             )}
 
             {error && !eventId && (
-                <div
-                    role="alert"
-                    className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700"
-                >
-                    <CircleAlert className="h-4 w-4 shrink-0" />
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
 
             {actionError && (
-                <div
-                    role="alert"
-                    className="flex items-start justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-                >
-                    <span className="flex items-center gap-2">
-                        <CircleAlert className="h-4 w-4 shrink-0" />
-                        {actionError}
-                    </span>
-                    <button type="button" aria-label="Đóng thông báo" onClick={() => setActionError("")}>
-                        <X className="h-4 w-4" />
-                    </button>
-                </div>
+                <Alert variant="error" onClose={() => setActionError("")}>
+                    {actionError}
+                </Alert>
             )}
 
             {eventId && (
                 <>
-                    <StatsGrid columns={4}>
-                        <StatCard
-                            label="Tổng sức chứa"
-                            value={stats?.total ?? 0}
-                            detail={`Đã bán ${(stats?.sold ?? 0).toLocaleString("vi-VN")}`}
-                            icon={Layers}
-                            iconBg="bg-blue-600"
-                            loading={loading}
-                        />
-                        <StatCard
-                            label="Còn có thể bán"
-                            value={stats?.available ?? 0}
-                            detail={`Giữ chỗ ${(stats?.reserved ?? 0).toLocaleString("vi-VN")}`}
-                            icon={DoorOpen}
-                            iconBg="bg-sky-500"
-                            loading={loading}
-                        />
-                        <StatCard
-                            label="Đã bán"
-                            value={stats?.sold ?? 0}
-                            detail={`Trên tổng ${(stats?.total ?? 0).toLocaleString("vi-VN")} vé`}
-                            icon={ShoppingBag}
-                            iconBg="bg-emerald-600"
-                            loading={loading}
-                        />
-                        <StatCard
-                            label="Đã check-in"
-                            value={stats?.checkedIn ?? 0}
-                            detail={`Trên ${(stats?.sold ?? 0).toLocaleString("vi-VN")} vé đã bán`}
-                            icon={CheckCircle2}
-                            iconBg="bg-indigo-600"
-                            loading={loading}
-                        />
-                    </StatsGrid>
-
                     <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
                             {!isEmbedded && (
@@ -368,12 +322,8 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                         </div>
 
                         {error && (
-                            <div
-                                role="alert"
-                                className="m-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-                            >
-                                <CircleAlert className="h-4 w-4 shrink-0" />
-                                {error}
+                            <div className="p-4">
+                                <Alert variant="error">{error}</Alert>
                             </div>
                         )}
 
@@ -396,7 +346,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                             Chỗ ngồi
                                         </th>
                                         <th className="w-[10%] px-3 py-3 text-right font-semibold sm:px-4">
-                                            Thao tác
+                                            Chi tiết
                                         </th>
                                     </tr>
                                 </thead>
@@ -446,7 +396,7 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                                                 <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
                                                     {ticket.seat
                                                         ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
-                                                        : "Không chọn ghế"}
+                                                        : "_"}
                                                 </td>
                                                 <td className="px-3 py-4 text-right sm:px-4">
                                                     <div className="flex justify-end">
@@ -504,13 +454,15 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                         className="ticket-detail-panel fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl"
                     >
                         <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-                            <div>
-                                <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                                    Chi tiết vé
-                                </p>
-                                <h2 className="mt-1 font-semibold text-slate-900">
-                                    {selectedTicket?.ticketCode || "Đang tải..."}
-                                </h2>
+                            <div className="flex min-w-0 items-center gap-3">
+                                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                                    <Ticket className="h-5 w-5" aria-hidden="true" />
+                                </span>
+                                <div className="min-w-0">
+                                    <h2 className="truncate font-semibold text-slate-900">
+                                        Chi tiết vé
+                                    </h2>
+                                </div>
                             </div>
                             <button
                                 type="button"
@@ -529,53 +481,115 @@ function TicketManagementPage({ eventId: sharedEventId = "" } = {}) {
                             ) : selectedTicket ? (
                                 <>
                                     <div className="rounded-xl bg-slate-50 p-4">
-                                        <p className="text-xs text-slate-500">Sự kiện</p>
-                                        <p className="mt-1 font-semibold text-slate-900">
-                                            {selectedTicket.event?.name}
+                                        <p className="font-semibold text-slate-900">
+                                            {selectedTicket.event?.name || "—"}
                                         </p>
-                                        <p className="mt-1 text-sm text-slate-600">
-                                            {selectedTicket.event?.location}
-                                        </p>
-                                        {selectedTicket.event?.startAt && (
+                                        {selectedTicket.event?.location && (
                                             <p className="mt-1 text-sm text-slate-600">
-                                                {new Date(selectedTicket.event.startAt).toLocaleString(
-                                                    "vi-VN",
+                                                {selectedTicket.event.location}
+                                            </p>
+                                        )}
+                                        {(selectedTicket.ticketType?.session?.startAt || selectedTicket.event?.startAt) && (
+                                            <p className="mt-1 text-sm text-slate-600">
+                                                {new Date(
+                                                    selectedTicket.ticketType?.session?.startAt || selectedTicket.event.startAt,
+                                                ).toLocaleString("vi-VN")}
+                                                {(selectedTicket.ticketType?.session?.endAt || selectedTicket.event?.endAt) && (
+                                                    <> – {new Date(
+                                                        selectedTicket.ticketType?.session?.endAt || selectedTicket.event.endAt,
+                                                    ).toLocaleString("vi-VN")}</>
                                                 )}
                                             </p>
                                         )}
                                     </div>
-                                    <dl className="space-y-4">
-                                        <div>
-                                            <dt className="text-xs text-slate-500">Khách hàng</dt>
-                                            <dd className="mt-1 text-sm font-medium text-slate-800">
-                                                {getTicketOwner(selectedTicket)}
+
+                                    <dl className="space-y-0 rounded-xl border border-slate-100 px-4">
+                                        <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                            <dt className="shrink-0 text-xs text-slate-500">Mã vé</dt>
+                                            <dd className="break-all text-right font-mono text-xs font-medium text-slate-800">
+                                                {selectedTicket.ticketCode || "—"}
                                             </dd>
-                                            {selectedTicket.user?.profile?.phone && (
-                                                <dd className="mt-1 text-sm text-slate-600">
-                                                    {selectedTicket.user.profile.phone}
-                                                </dd>
-                                            )}
                                         </div>
-                                        <div>
-                                            <dt className="text-xs text-slate-500">Loại vé</dt>
-                                            <dd className="mt-1 text-sm font-medium text-slate-800">
-                                                {selectedTicket.ticketType?.name} ·{" "}
+                                        <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                            <dt className="shrink-0 text-xs text-slate-500">Trạng thái</dt>
+                                            <dd>
+                                                <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${statusStyles[selectedTicket.status] || "bg-slate-100 text-slate-600"}`}>
+                                                    {statusLabels[selectedTicket.status] || "Không xác định"}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                            <dt className="shrink-0 text-xs text-slate-500">Khách hàng</dt>
+                                            <dd className="min-w-0 text-right">
+                                                <span className="block truncate text-sm font-medium text-slate-800">{getTicketOwner(selectedTicket)}</span>
+                                                {selectedTicket.user?.email && (
+                                                    <span className="mt-0.5 block truncate text-xs text-slate-500">{selectedTicket.user.email}</span>
+                                                )}
+                                                {selectedTicket.user?.profile?.phone && (
+                                                    <span className="mt-0.5 block text-xs text-slate-500">{selectedTicket.user.profile.phone}</span>
+                                                )}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                            <dt className="shrink-0 text-xs text-slate-500">Loại vé</dt>
+                                            <dd className="text-right text-sm font-medium text-slate-800">
+                                                {selectedTicket.ticketType?.name || "—"}
+                                            </dd>
+                                        </div>
+                                        <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                            <dt className="shrink-0 text-xs text-slate-500">Giá vé</dt>
+                                            <dd className="text-right text-sm font-medium text-slate-800">
                                                 {currency.format(selectedTicket.ticketType?.price || 0)}
                                             </dd>
                                         </div>
-                                        <div>
-                                            <dt className="text-xs text-slate-500">Trạng thái</dt>
-                                            <dd className="mt-1 text-sm font-medium text-slate-800">
-                                                {statusLabels[selectedTicket.status] || "Không xác định"}
-                                            </dd>
-                                        </div>
+                                        {selectedTicket.seat && (
+                                            <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                                <dt className="shrink-0 text-xs text-slate-500">Chỗ ngồi</dt>
+                                                <dd className="text-right text-sm font-medium text-slate-800">
+                                                    {[
+                                                        selectedTicket.seat.zone?.name,
+                                                        selectedTicket.seat.rowLabel ? `Hàng ${selectedTicket.seat.rowLabel}` : "",
+                                                        selectedTicket.seat.seatNumber ? `Ghế ${selectedTicket.seat.seatNumber}` : "",
+                                                    ].filter(Boolean).join(" · ") || "—"}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        {selectedTicket.orderItem?.order?.orderCode && (
+                                            <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                                <dt className="shrink-0 text-xs text-slate-500">Mã đơn hàng</dt>
+                                                <dd className="break-all text-right font-mono text-xs font-medium text-slate-800">
+                                                    {selectedTicket.orderItem.order.orderCode}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        {selectedTicket.resale && (
+                                            <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                                <dt className="shrink-0 text-xs text-slate-500">Bán lại</dt>
+                                                <dd className="text-right text-sm font-medium text-slate-800">
+                                                    {{
+                                                        AVAILABLE: "Đang bán lại",
+                                                        RESERVED: "Đang giữ vé bán lại",
+                                                        SOLD: "Đã bán lại",
+                                                        CANCELLED: "Tin bán lại đã hủy",
+                                                        EXPIRED: "Tin bán lại hết hạn",
+                                                    }[selectedTicket.resale.status] || selectedTicket.resale.status}
+                                                    {selectedTicket.resale.price != null && <> · {currency.format(selectedTicket.resale.price)}</>}
+                                                </dd>
+                                            </div>
+                                        )}
+                                        {selectedTicket.issuedAt && (
+                                            <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
+                                                <dt className="shrink-0 text-xs text-slate-500">Phát hành lúc</dt>
+                                                <dd className="text-right text-sm font-medium text-slate-800">
+                                                    {new Date(selectedTicket.issuedAt).toLocaleString("vi-VN")}
+                                                </dd>
+                                            </div>
+                                        )}
                                         {selectedTicket.checkInAt && (
-                                            <div>
-                                                <dt className="text-xs text-slate-500">Thời gian check-in</dt>
-                                                <dd className="mt-1 text-sm text-slate-800">
-                                                    {new Date(selectedTicket.checkInAt).toLocaleString(
-                                                        "vi-VN",
-                                                    )}
+                                            <div className="flex items-baseline justify-between gap-4 py-2.5">
+                                                <dt className="shrink-0 text-xs text-slate-500">Check-in lúc</dt>
+                                                <dd className="text-right text-sm font-medium text-slate-800">
+                                                    {new Date(selectedTicket.checkInAt).toLocaleString("vi-VN")}
                                                 </dd>
                                             </div>
                                         )}

@@ -9,7 +9,7 @@ export function getForumStats() {
 
 export function getForumPosts({
     page = 1,
-    pageSize = 10,
+    pageSize,
     keyword = "",
     status = "",
     eventId = "",
@@ -42,7 +42,7 @@ export function updateForumPostStatus(postId, status) {
 
 export function getForumComments({
     page = 1,
-    pageSize = 15,
+    pageSize,
     keyword = "",
     status = "",
     postId = "",

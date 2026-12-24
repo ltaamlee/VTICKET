@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 
 const statItems = [
     {
@@ -43,7 +44,7 @@ const statItems = [
 
 export default function EventStats({ stats = {}, loading = false }) {
     return (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <StatsGrid columns={5}>
             {statItems.map((item) => (
                 <StatCard
                     key={item.key}
@@ -55,6 +56,6 @@ export default function EventStats({ stats = {}, loading = false }) {
                     loading={loading}
                 />
             ))}
-        </div>
+        </StatsGrid>
     );
 }

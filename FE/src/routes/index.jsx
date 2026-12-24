@@ -35,6 +35,7 @@ const WithdrawManagementPage = load(() => import("../modules/admin/pages/Withdra
 const SupportManagementPage = load(() => import("../modules/admin/pages/SupportManagementPage"));
 const AdminResalePage = load(() => import("../modules/admin/pages/ResaleManagementPage"));
 const AdminOrderPage = load(() => import("../modules/admin/pages/OrderManagementPage"));
+const AdminRevenuePage = load(() => import("../modules/admin/pages/RevenueManagementPage"));
 
 // Ví
 const WalletPage = load(() => import("../modules/wallet/pages/WalletPage"));
@@ -62,6 +63,7 @@ const OrganizerTicketPage = load(() => import("../modules/organizer/pages/Ticket
 const OrganizerResalePage = load(() => import("../modules/organizer/pages/ResaleManagementPage"));
 const OrganizerOrderPage = load(() => import("../modules/organizer/pages/OrderManagementPage"));
 const SeatMapEditorPage = load(() => import("../modules/organizer/pages/SeatMapEditorPage"));
+const OrganizerRevenuePage = load(() => import("../modules/organizer/pages/RevenuePage"));
 
 function PageLoader() {
   return (
@@ -128,13 +130,15 @@ function AppRoutes() {
               <Route path="users" element={<UserPage />} />
               <Route path="categories" element={<CategoryPage />} />
               <Route path="system" element={<SystemPage />} />
-              {/* Đã gộp vào Quản lý người dùng (tab Xét duyệt Ban Tổ Chức) */}
+
               <Route path="organizer-requests" element={<Navigate to="/admin/users?tab=requests" replace />} />
               <Route path="events" element={<AdminEventPage />} />
               <Route path="orders" element={<AdminOrderPage />} />
+              <Route path="revenue" element={<AdminRevenuePage />} />
               <Route path="resales" element={<AdminResalePage />} />
               <Route path="forum" element={<ForumManagement />} />
-              <Route path="wallet" element={<WalletPage />} />
+
+              <Route path="wallet" element={<Navigate to="/admin/withdrawals" replace />} />
               <Route path="withdrawals" element={<WithdrawManagementPage />} />
               <Route path="wallet-transactions" element={<Navigate to="/admin/withdrawals" replace />} />
               <Route path="support" element={<SupportManagementPage />} />
@@ -148,11 +152,11 @@ function AppRoutes() {
               <Route path="dashboard" element={<OrganizerDashboardPage />} />
               <Route path="events" element={<OrganizerEventPage />} />
               <Route path="orders" element={<OrganizerOrderPage />} />
+              <Route path="revenue" element={<OrganizerRevenuePage />} />
               <Route path="tickets" element={<OrganizerTicketPage />} />
               <Route path="resales" element={<OrganizerResalePage />} />
               <Route path="check-in" element={<Navigate to="/organizer/tickets?tab=check-in" replace />} />
               <Route path="wallet" element={<WalletPage />} />
-              {/* Đã gộp vào Ví & rút tiền. */}
               <Route path="bank-accounts" element={<Navigate to="/organizer/wallet" replace />} />
               <Route path="profile" element={<ProfilePage embedded />} />
             </Route>

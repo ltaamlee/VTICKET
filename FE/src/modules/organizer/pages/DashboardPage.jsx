@@ -3,7 +3,6 @@ import {
     Activity,
     Armchair,
     CalendarDays,
-    CircleAlert,
     Ticket,
     TrendingUp,
 } from "lucide-react";
@@ -18,6 +17,8 @@ import {
 } from "recharts";
 
 import StatCard from "../../../components/common/stats/StatCard";
+import { Alert } from "../../../components/common/Arlet";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
 import { getDashboardData } from "../services/dashboardService";
 
@@ -88,16 +89,9 @@ function OrganizerDashboardPage() {
 
     if (error && !dashboard) {
         return (
-            <div
-                role="alert"
-                className="flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700"
-            >
-                <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                <div>
-                    <p className="font-semibold">Không tải được dữ liệu</p>
-                    <p className="mt-1">{error}</p>
-                </div>
-            </div>
+            <Alert variant="error" title="Không tải được dữ liệu">
+                {error}
+            </Alert>
         );
     }
 
@@ -117,7 +111,7 @@ function OrganizerDashboardPage() {
                 <DateRangeFilter value={dateRange} onChange={setDateRange} />
             </div>
 
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatsGrid columns={4} gap="gap-4">
                 <StatCard
                     label="Tổng sự kiện"
                     value={stats.totalEvents ?? 0}
@@ -155,7 +149,7 @@ function OrganizerDashboardPage() {
                     iconBg="bg-amber-600"
                     loading={loading}
                 />
-            </section>
+            </StatsGrid>
 
             <section className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
                 <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -55,6 +55,8 @@ const NOTIFICATION_CATALOG = {
     RESALE_SOLD: { target: "USER" },
     RESALE_PAYMENT_SUCCESS: { target: "USER" },
     RESALE_CANCELLED: { target: "USER" },
+    RESALE_HIDDEN: { target: "USER" },
+    RESALE_RESTORED: { target: "USER" },
 
     // ----- Ban tổ chức -----
     ORGANIZER_REQUEST_SUBMITTED: { target: "ADMIN" },

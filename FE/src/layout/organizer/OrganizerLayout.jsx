@@ -7,6 +7,26 @@ import { Home, LogOut, ChevronDown } from "lucide-react";
 
 function OrganizerLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    // Desktop: sidebar mở rộng / thu gọn (lưu lựa chọn của người dùng).
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        try {
+            return localStorage.getItem("vticket:organizer-sidebar-collapsed") === "1";
+        } catch {
+            return false;
+        }
+    });
+
+    const toggleSidebarCollapse = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem("vticket:organizer-sidebar-collapsed", next ? "1" : "0");
+            } catch {
+                // Bỏ qua khi trình duyệt chặn localStorage.
+            }
+            return next;
+        });
+    };
     const [showOrganizerMenu, setShowOrganizerMenu] = useState(false);
 
     const organizerMenuRef = useRef(null);
@@ -51,9 +71,11 @@ function OrganizerLayout() {
                 sidebarOpen={sidebarOpen}
                 setSidebarOpen={setSidebarOpen}
                 onLogout={handleLogout}
+                collapsed={sidebarCollapsed}
+                onToggleCollapse={toggleSidebarCollapse}
             />
 
-            <div className="min-h-screen sm:ml-64">
+            <div className={`min-h-screen transition-[margin] duration-300 ${sidebarCollapsed ? "sm:ml-20" : "sm:ml-64"}`}>
                 {/* Header */}
                 <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6 lg:px-8">
                     <div className="flex items-center gap-3">

@@ -8,7 +8,6 @@ const REQUIRED_INDEXES = [
     ["ticketEmailDeliveries", "orderId"],
     ["bookingReservations", "reference"],
     ["orders", "orderCode"],
-    ["payosIntents", "orderCode"],
 ];
 
 function isNamespaceNotFound(error) {

@@ -8,8 +8,8 @@ const { createAssertId } = require("../../utils/objectId");
 const assertId = createAssertId(BadRequestException);
 const { buildDateRangeFilter } = require("../../utils/dateRange");
 const { RESALE_STATUSES } = require("../../shared/constants");
-
 const { toNumber } = require("../../utils/number");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 function buildWhere(organizerId, query) {
     const where = {
@@ -173,13 +173,11 @@ class OrganizerResaleService {
                 where,
                 _count: { _all: true },
             }),
-            prisma.resaleOrder.aggregate({
+            prisma.resaleOrder.count({
                 where: {
                     status: "PAID",
                     resale: where,
                 },
-                _sum: { totalAmount: true },
-                _count: { _all: true },
             }),
         ]);
 
@@ -194,17 +192,14 @@ class OrganizerResaleService {
             sold: counts.SOLD || 0,
             cancelled: counts.CANCELLED || 0,
             expired: counts.EXPIRED || 0,
-            successfulTransactions: soldOrders._count._all || 0,
-            successfulRevenue: soldOrders._sum.totalAmount || 0,
+            // Giao dịch bán lại là thứ cấp giữa Seller/Buyer, không phải doanh thu của Organizer.
+            successfulTransactions: soldOrders || 0,
         };
     }
 
     async getResales(organizerId, query) {
         const currentPage = Math.max(1, Math.floor(Number(query.page) || 1));
-        const pageSize = Math.min(
-            100,
-            Math.max(1, Math.floor(Number(query.pageSize) || 10))
-        );
+        const pageSize = await resolvePageSize(query.pageSize);
         const where = buildWhere(organizerId, query);
         const orderBy = getOrderBy(query.sortBy, query.sortOrder);
 

@@ -3,7 +3,6 @@ import {
     AlertCircle,
     Archive,
     CheckCircle2,
-    CircleDollarSign,
     Clock3,
     LayoutList,
     RotateCcw,
@@ -11,6 +10,7 @@ import {
 } from "lucide-react";
 
 import { Badge } from "../../../components/common/badge/Badge";
+import { Alert } from "../../../components/common/Arlet";
 import { DetailField, DetailSection } from "../../../components/common/detail/DetailSection";
 import Button from "../../../components/common/button/Button";
 import DetailPanel from "../../../components/common/form/DetailPanel";
@@ -18,6 +18,7 @@ import Pagination from "../../../components/common/Pagination";
 import SearchInput from "../../../components/common/toolbar/SearchInput";
 import SelectFilter from "../../../components/common/toolbar/SelectFilter";
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import Toolbar from "../../../components/common/toolbar/Toolbar";
 import ResaleTable, {
     ResaleStatusFilter,
@@ -31,8 +32,7 @@ import {
 } from "../services/organizerResaleService";
 import { getResaleStatus } from "../../resale/constants/resaleConstants";
 import { ORDER_STATUS_META } from "../../../constants/orderStatus";
-
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const DEFAULT_FILTERS = {
     keyword: "",
@@ -100,6 +100,7 @@ function ResaleDetailModal({ id, onClose }) {
 
     return (
         <DetailPanel
+            icon={Ticket}
             title="Chi tiết tin bán lại"
             size="xl"
             onClose={onClose}
@@ -206,6 +207,7 @@ function ResaleDetailModal({ id, onClose }) {
 }
 
 export default function OrganizerResaleManagementPage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [filters, setFilters] = useState(DEFAULT_FILTERS);
     const [page, setPage] = useState(1);
     const [listings, setListings] = useState([]);
@@ -221,7 +223,7 @@ export default function OrganizerResaleManagementPage() {
     const [error, setError] = useState("");
     const [detailId, setDetailId] = useState(null);
 
-    const query = useMemo(() => ({ page, pageSize: PAGE_SIZE, ...filters }), [page, filters]);
+    const query = useMemo(() => ({ page, pageSize: PAGE_SIZE, ...filters }), [page, PAGE_SIZE, filters]);
 
     const loadMeta = useCallback(async () => {
         try {
@@ -287,9 +289,9 @@ export default function OrganizerResaleManagementPage() {
         { label: "Đang bán", value: overview?.available || 0, icon: Ticket, iconBg: "bg-emerald-600" },
         { label: "Đã bán", value: overview?.sold || 0, icon: CheckCircle2, iconBg: "bg-blue-600" },
         {
-            label: "Doanh thu",
-            value: formatResaleMoney(overview?.successfulRevenue || 0),
-            icon: CircleDollarSign,
+            label: "Giao dịch thành công",
+            value: overview?.successfulTransactions || 0,
+            icon: CheckCircle2,
             iconBg: "bg-indigo-600",
         },
     ];
@@ -310,13 +312,10 @@ export default function OrganizerResaleManagementPage() {
             </div>
 
             {error && (
-                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    {error}
-                </div>
+                <Alert variant="error">{error}</Alert>
             )}
 
-            <section aria-label="Chỉ số resale" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatsGrid columns={4} aria-label="Chỉ số resale">
                 {kpis.map((kpi) => (
                     <StatCard
                         key={kpi.label}
@@ -328,27 +327,34 @@ export default function OrganizerResaleManagementPage() {
                         loading={loading && !overview}
                     />
                 ))}
-            </section>
+            </StatsGrid>
 
             <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                <Toolbar onReset={resetFilters}>
-                    <div className="min-w-[240px] flex-1">
+                <Toolbar
+                    onReset={resetFilters}
+                    activeAdvancedCount={[filters.status, filters.eventId].filter(Boolean).length}
+                    advanced={
+                        <>
+                            <ResaleStatusFilter
+                                value={filters.status}
+                                onChange={(value) => setFilter("status", value)}
+                            />
+                            <SelectFilter
+                                value={filters.eventId}
+                                onChange={(value) => setFilter("eventId", value)}
+                                placeholder="Tất cả sự kiện"
+                                options={events.map((event) => ({ value: event.id, label: event.name }))}
+                            />
+                        </>
+                    }
+                >
+                    <div className="min-w-0 flex-1">
                         <SearchInput
                             value={filters.keyword}
                             onChange={(value) => setFilter("keyword", value)}
                             placeholder="Tìm sự kiện, mã vé, người bán..."
                         />
                     </div>
-                    <ResaleStatusFilter
-                        value={filters.status}
-                        onChange={(value) => setFilter("status", value)}
-                    />
-                    <SelectFilter
-                        value={filters.eventId}
-                        onChange={(value) => setFilter("eventId", value)}
-                        placeholder="Tất cả sự kiện"
-                        options={events.map((event) => ({ value: event.id, label: event.name }))}
-                    />
                 </Toolbar>
 
                 <ResaleTable

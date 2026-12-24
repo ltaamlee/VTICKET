@@ -37,7 +37,6 @@ function UserDetailModal({ user, onClose }) {
             <FormPanel
                 icon={User}
                 title="Chi tiết tài khoản"
-                subtitle={user.email}
                 onClose={onClose}
                 onSubmit={onClose}
                 footer={

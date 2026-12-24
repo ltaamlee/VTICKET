@@ -84,7 +84,7 @@ function checkoutFields(order, options = {}) {
 
 /**
  * Đánh dấu đơn đã thanh toán + phát hành vé + ghi Payment + xếp hàng email.
- * Dùng chung cho mọi cổng (SePay, PayOS, ví) bên trong một transaction.
+ * Dùng chung cho mọi cổng (SePay, ví) bên trong một transaction.
  * Trả về order đã cập nhật.
  */
 async function fulfillPaidOrder(tx, { order, method, transactionCode, now = new Date() }) {

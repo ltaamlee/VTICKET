@@ -1,4 +1,4 @@
-import { Info, Ticket, Map } from "lucide-react";
+import { Info, Ticket, Map as MapIcon } from "lucide-react";
 
 /**
  * EventInfoTabs - Thanh điều hướng các tab nội dung trong trang chi tiết sự kiện
@@ -9,7 +9,7 @@ export default function EventInfoTabs({ activeTab, onTabChange, hasSeatMap = fal
         {
             id: "tickets",
             label: hasSeatMap ? "Bảng giá & Sơ đồ" : "Bảng giá & Vé",
-            icon: hasSeatMap ? Map : Ticket,
+            icon: hasSeatMap ? MapIcon : Ticket,
         },
     ];
 

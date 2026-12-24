@@ -39,7 +39,27 @@ export default function EventToolbar({
     }));
 
     return (
-        <Toolbar onReset={onReset}>
+        <Toolbar
+            onReset={onReset}
+            activeAdvancedCount={[categoryId, organizerId].filter(Boolean).length}
+            advanced={
+                <>
+                    <SelectFilter
+                        value={categoryId}
+                        onChange={onCategoryChange}
+                        options={categoryOptions}
+                        placeholder="Tất cả danh mục"
+                    />
+
+                    <SelectFilter
+                        value={organizerId}
+                        onChange={onOrganizerChange}
+                        options={organizerOptions}
+                        placeholder="Tất cả ban tổ chức"
+                    />
+                </>
+            }
+        >
             <SearchInput
                 value={keyword}
                 onChange={onKeywordChange}
@@ -51,20 +71,6 @@ export default function EventToolbar({
                 onChange={onStatusChange}
                 options={STATUS_OPTIONS}
                 placeholder="Tất cả trạng thái"
-            />
-
-            <SelectFilter
-                value={categoryId}
-                onChange={onCategoryChange}
-                options={categoryOptions}
-                placeholder="Tất cả danh mục"
-            />
-
-            <SelectFilter
-                value={organizerId}
-                onChange={onOrganizerChange}
-                options={organizerOptions}
-                placeholder="Tất cả ban tổ chức"
             />
         </Toolbar>
     );

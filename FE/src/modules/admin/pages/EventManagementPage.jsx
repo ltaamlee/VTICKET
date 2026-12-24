@@ -335,7 +335,6 @@ function AdminEventPage() {
                 <FormPanel
                     icon={XCircle}
                     title="Từ chối sự kiện"
-                    subtitle={selectedEvent.name}
                     onClose={closeModal}
                     onSubmit={handleAction}
                     loading={processing}

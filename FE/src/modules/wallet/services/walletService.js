@@ -29,22 +29,7 @@ export function createTopup(payload) {
     });
 }
 
-// Nạp ví qua PayOS (trả về link thanh toán)
-export function createTopupPayos(payload) {
-    return apiRequest("/wallet/topups/payos", {
-        method: "POST",
-        body: JSON.stringify(payload),
-    });
-}
-
-// Đối soát lượt nạp PayOS (khi quay về từ cổng)
-export function syncTopupPayos(reference) {
-    return apiRequest(`/wallet/topups/${encodeURIComponent(reference)}/payos/sync`, {
-        method: "POST",
-    });
-}
-
-// Đối soát lượt nạp với cổng thanh toán (khi quay về mà IPN chưa tới)
+// Đối soát lượt nạp với cổng thanh toán
 export function syncTopup(reference) {
     return apiRequest(`/wallet/topups/${encodeURIComponent(reference)}/sync`, {
         method: "POST",
@@ -66,6 +51,11 @@ export function cancelWithdrawal(id) {
     return apiRequest(`/wallet/withdrawals/${encodeURIComponent(id)}/cancel`, {
         method: "POST",
     });
+}
+
+// Chi tiết yêu cầu rút tiền của tôi
+export function getMyWithdrawalDetail(id) {
+    return apiRequest(`/wallet/withdrawals/${encodeURIComponent(id)}`, { method: "GET" });
 }
 
 // ===== Tài khoản ngân hàng nhận tiền =====
@@ -139,4 +129,14 @@ export function reconcileWithdrawal(id) {
     return apiRequest(`/admin/withdrawals/${encodeURIComponent(id)}/reconcile`, {
         method: "POST",
     });
+}
+
+// Lịch sử nạp tiền vào ví toàn hệ thống (admin tra cứu).
+export function listAdminTopups(params = {}) {
+    return apiRequest(`/admin/topups${toQuery(params)}`, { method: "GET" });
+}
+
+// Sổ cái giao dịch ví toàn hệ thống (nạp, rút, hoàn tiền, điều chỉnh, doanh thu, phí sàn...).
+export function listWalletTransactions(params = {}) {
+    return apiRequest(`/admin/wallet/transactions${toQuery(params)}`, { method: "GET" });
 }

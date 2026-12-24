@@ -4,15 +4,18 @@ import { TableStateRow } from "../../../../components/common/table/TableState";
 import CategoryDetailModal from "../modals/CategoryDetailModal";
 import CategoryFormPanel from "../modals/CategoryFormPanel";
 import CategoryDeleteModal from "../modals/CategoryDeleteModal";
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
 
 function CategoryTable({
     categories = [],
     loading = false,
     currentPage = 1,
-    pageSize = 10,
+    pageSize,
     onRefresh,
     onAlert,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     const [selectedCategory, setSelectedCategory] = useState(null);
     const [modalType, setModalType] = useState(null);
 
@@ -104,7 +107,7 @@ function CategoryTable({
                                 <tr key={category?.id ?? category?._id ?? index} className="hover:bg-gray-50">
                                     <td className="px-3 py-4 sm:px-4">
                                         {(Math.max(1, Number(currentPage) || 1) - 1) *
-                                            Math.max(1, Number(pageSize) || 10) +
+                                            size +
                                             index +
                                             1}
                                     </td>

@@ -26,7 +26,6 @@ function CategoryDetailModal({ category, onClose }) {
             <FormPanel
                 icon={Tag}
                 title="Chi tiết danh mục"
-                subtitle={category.name || category.slug || undefined}
                 onClose={onClose}
                 onSubmit={onClose}
                 footer={

@@ -1,47 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+﻿import { useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
-import { Camera, CameraOff, CircleAlert, LoaderCircle, QrCode, Search, User } from "lucide-react";
+import { Camera, CameraOff, QrCode, User } from "lucide-react";
 
-import Pagination from "../../../components/common/Pagination";
-import { TableStateRow } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
-import IconButton from "../../../components/common/button/IconButton";
+import Pagination from "../../../components/common/Pagination";
 import { getEvents } from "../services/eventService";
 import {
     checkInByQr,
-    checkInTicket,
     getEventSessions,
-    getEventTickets,
     getEventTicketStats,
     getTicketDetail,
 } from "../services/ticketService";
 
-import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
-import { TICKET_STATUS_META } from "../../../constants/orderStatus";
-
-const CHECKIN_FILTERS = [
-    { value: "", label: "Tất cả vé" },
-    { value: "ISSUED", label: "Chưa check-in" },
-    { value: "CHECKED_IN", label: "Đã check-in" },
-];
-
-function getTicketOwner(ticket) {
-    return ticket?.user?.profile?.fullName || ticket?.user?.email || "Khách hàng";
-}
+import { useTablePagination } from "../../../hooks/useTablePagination";
 
 function formatDateTime(value) {
     if (!value) return "—";
     return new Date(value).toLocaleString("vi-VN");
 }
 
-function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSessions } = {}) {
+function CheckInManagementPage({
+    eventId: sharedEventId = "",
+    sessions: sharedSessions,
+    sessionId: sharedSessionId,
+    onSessionChange,
+    onStatsChange,
+} = {}) {
     const isEmbedded = Boolean(sharedEventId);
-    const PAGE_SIZE = useDefaultPageSize();
     const [events, setEvents] = useState([]);
     const [eventId, setEventId] = useState(sharedEventId);
     const [eventsLoading, setEventsLoading] = useState(!isEmbedded);
     const [sessions, setSessions] = useState(sharedSessions || []);
-    const [sessionId, setSessionId] = useState("");
+    const [localSessionId, setLocalSessionId] = useState("");
+    const isSessionControlled = sharedSessionId !== undefined;
+    const sessionId = isSessionControlled ? sharedSessionId : localSessionId;
+    const setSessionId = isSessionControlled
+        ? (value) => onSessionChange?.(value)
+        : setLocalSessionId;
     const [sessionsLoading, setSessionsLoading] = useState(false);
 
     const [, setQrToken] = useState("");
@@ -55,17 +50,13 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
     const scanningRef = useRef(false);
     const lastScanRef = useRef({ token: "", at: 0 });
 
-    const [page, setPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
-    const [tickets, setTickets] = useState([]);
     const [stats, setStats] = useState(null);
-    const [keywordInput, setKeywordInput] = useState("");
-    const [keyword, setKeyword] = useState("");
-    const [status, setStatus] = useState("ISSUED");
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [processingTicketId, setProcessingTicketId] = useState("");
     const [refreshKey, setRefreshKey] = useState(0);
+
+    // Đổi suất diễn (kể cả từ bộ lọc ở header): bỏ kết quả quét cũ.
+    useEffect(() => {
+        setScanResult(null);
+    }, [sessionId]);
 
     useEffect(() => {
         if (isEmbedded) return undefined;
@@ -115,10 +106,11 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
     useEffect(() => {
         if (!isEmbedded) return;
         setSessions(sharedSessions || []);
-        setSessionId(sharedSessions?.[0]?.id || "");
-        setPage(1);
+        if (!isSessionControlled) {
+            setLocalSessionId(sharedSessions?.[0]?.id || "");
+        }
         setScanResult(null);
-    }, [isEmbedded, sharedSessions]);
+    }, [isEmbedded, isSessionControlled, sharedSessions]);
 
     useEffect(() => {
         if (isEmbedded) return undefined;
@@ -151,53 +143,27 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
         };
     }, [eventId]);
 
-    const loadTickets = useCallback(async () => {
-        if (!eventId) return null;
-        const [ticketResponse, statsResponse] = await Promise.all([
-            getEventTickets(eventId, {
-                page,
-                pageSize: PAGE_SIZE,
-                keyword,
-                status,
-                sessionId: sessions.length ? sessionId : "",
-            }),
-            getEventTicketStats(eventId),
-        ]);
-        return {
-            tickets: ticketResponse.data?.tickets || [],
-            totalPages: ticketResponse.data?.pagination?.totalPages || 1,
-            stats: statsResponse.data,
-        };
-    }, [eventId, page, keyword, status, sessionId, sessions.length, PAGE_SIZE]);
-
     useEffect(() => {
-        if (!eventId || sessionsLoading) return;
+        if (!eventId) return;
         let cancelled = false;
-        setLoading(true);
-        loadTickets()
-            .then((result) => {
-                if (!cancelled && result) {
-                    setTickets(result.tickets);
-                    setTotalPages(result.totalPages);
-                    setStats(result.stats);
-                    setError("");
-                }
+        getEventTicketStats(eventId)
+            .then((response) => {
+                if (!cancelled) setStats(response.data || null);
             })
-            .catch((requestError) => {
-                if (!cancelled) {
-                    setError(requestError.message || "Không thể tải danh sách vé check-in.");
-                }
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
+            .catch(() => {
+                if (!cancelled) setStats(null);
             });
-
         return () => {
             cancelled = true;
         };
-    }, [eventId, sessionsLoading, loadTickets, refreshKey]);
+    }, [eventId, refreshKey]);
 
     const activeSessionId = sessions.length ? sessionId || null : null;
+
+    useEffect(() => {
+        if (!onStatsChange) return;
+        onStatsChange(stats);
+    }, [stats, onStatsChange]);
 
     // Sau khi check-in thành công, tải chi tiết vé (người mua, loại vé, chỗ ngồi)
     // để hiển thị đầy đủ thông tin vé vừa quét.
@@ -356,41 +322,11 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
         };
     }, [cameraActive, submitQrToken]);
 
-    const handleRowCheckIn = async (ticket) => {
-        setProcessingTicketId(ticket.id);
-        setScanResult(null);
-        try {
-            const targetSessionId = ticket.ticketType?.sessionId ?? activeSessionId;
-            const response = await checkInTicket(ticket.id, targetSessionId);
-            const detail = await loadTicketDetail(ticket.id);
-            setScanResult({
-                ok: true,
-                message: `Check-in thành công vé ${response.data?.ticketCode || ticket.ticketCode}`,
-                ticket: { ...response.data, ...detail },
-            });
-            setRefreshKey((current) => current + 1);
-        } catch (requestError) {
-            setScanResult({
-                ok: false,
-                message: requestError.message || "Không thể check-in vé.",
-            });
-        } finally {
-            setProcessingTicketId("");
-        }
-    };
-
-    const handleSearch = (event) => {
-        event.preventDefault();
-        const nextKeyword = keywordInput.trim();
-        if (nextKeyword === keyword && page === 1) return;
-        setPage(1);
-        setKeyword(nextKeyword);
-    };
-
     const totalCount = stats?.total ?? 0;
     const checkedInCount = stats?.checkedIn ?? 0;
     const issuedCount = stats?.issued ?? 0;
     const checkInRate = totalCount ? Math.round((checkedInCount / totalCount) * 100) : 0;
+    const ticketTypeTable = useTablePagination(stats?.byTicketType || []);
 
     return (
         <div className="space-y-6">
@@ -410,7 +346,6 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                                 value={eventId}
                                 onChange={(event) => {
                                     setEventId(event.target.value);
-                                    setPage(1);
                                     setScanResult(null);
                                 }}
                                 disabled={eventsLoading || !events.length}
@@ -433,10 +368,10 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                 </div>
             )}
 
-            {/* Suất diễn: chọn ngay trong tab check-in */}
-            {eventId && sessions.length > 0 && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {/* Suất diễn: chỉ hiện khi trang dùng độc lập (trong workspace đã có bộ lọc ở header) */}
+            {!isEmbedded && eventId && sessions.length > 0 && (
+                <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 shadow-sm sm:flex-row sm:items-center">
+                    <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-gray-500">
                         Suất diễn
                     </span>
                     <div className="flex flex-wrap gap-1.5">
@@ -448,13 +383,12 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                                     type="button"
                                     onClick={() => {
                                         setSessionId(session.id);
-                                        setPage(1);
                                         setScanResult(null);
                                     }}
                                     className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                                         active
-                                            ? "bg-indigo-600 text-white"
-                                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                            ? "bg-indigo-600 text-white shadow-sm"
+                                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
                                     }`}
                                 >
                                     {formatDateTime(session.startAt)}
@@ -467,118 +401,6 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
 
             {eventId && (
                 <>
-                    <section className="grid gap-3 lg:grid-cols-3">
-                        {/* Tổng quan: vòng tròn tỷ lệ check-in */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
-                            <h2 className="text-base font-semibold text-slate-900">Tổng quan</h2>
-
-                            <div className="mt-4 flex flex-col items-center gap-6 sm:flex-row">
-                                <div className="flex flex-col items-center gap-2">
-                                    <div
-                                        className="flex h-36 w-36 items-center justify-center rounded-full"
-                                        style={{
-                                            background: `conic-gradient(#10b981 ${checkInRate * 3.6}deg, #e2e8f0 0deg)`,
-                                        }}
-                                    >
-                                        <div className="flex h-[116px] w-[116px] flex-col items-center justify-center rounded-full bg-white">
-                                            <span className="text-2xl font-bold text-emerald-600">
-                                                {checkInRate}%
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <p className="text-xs text-slate-500">Tỷ lệ check-in</p>
-                                </div>
-
-                                <div className="flex w-full flex-1 flex-col gap-3">
-                                    <div className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-                                        <span className="flex items-center gap-2 text-sm text-slate-600">
-                                            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-                                            Đã check-in
-                                        </span>
-                                        <span className="text-lg font-semibold text-slate-900">
-                                            {checkedInCount.toLocaleString("vi-VN")} vé
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3">
-                                        <span className="flex items-center gap-2 text-sm text-slate-600">
-                                            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
-                                            Chưa check-in
-                                        </span>
-                                        <span className="text-lg font-semibold text-slate-900">
-                                            {issuedCount.toLocaleString("vi-VN")} vé
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Chi tiết theo loại vé */}
-                        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-3">
-                            <h2 className="text-base font-semibold text-slate-900">Chi tiết theo loại vé</h2>
-
-                            <div className="mt-3 overflow-x-auto">
-                                <table className="w-full min-w-[640px] text-left text-sm">
-                                    <thead>
-                                        <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
-                                            <th className="px-3 py-2.5 font-semibold">Loại vé</th>
-                                            <th className="px-3 py-2.5 text-right font-semibold">Giá bán</th>
-                                            <th className="px-3 py-2.5 text-right font-semibold">Đã bán</th>
-                                            <th className="px-3 py-2.5 text-right font-semibold">
-                                                Đã check-in
-                                            </th>
-                                            <th className="w-[30%] px-3 py-2.5 font-semibold">
-                                                Tỉ lệ check-in
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className="divide-y divide-slate-100">
-                                        {(stats?.byTicketType || []).length ? (
-                                            stats.byTicketType.map((type) => (
-                                                <tr key={type.id} className="text-slate-700">
-                                                    <td className="px-3 py-3 font-medium text-slate-900">
-                                                        {type.name}
-                                                    </td>
-                                                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                                                        {Number(type.price || 0).toLocaleString("vi-VN")}đ
-                                                    </td>
-                                                    <td className="px-3 py-3 text-right tabular-nums">
-                                                        {type.sold.toLocaleString("vi-VN")}
-                                                    </td>
-                                                    <td className="px-3 py-3 text-right tabular-nums">
-                                                        {type.checkedIn.toLocaleString("vi-VN")} /{" "}
-                                                        {type.sold.toLocaleString("vi-VN")}
-                                                    </td>
-                                                    <td className="px-3 py-3">
-                                                        <div className="flex items-center gap-2">
-                                                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-                                                                <div
-                                                                    className="h-full rounded-full bg-emerald-500"
-                                                                    style={{ width: `${type.checkInRate}%` }}
-                                                                />
-                                                            </div>
-                                                            <span className="w-10 shrink-0 text-right text-xs font-semibold text-slate-600">
-                                                                {type.checkInRate}%
-                                                            </span>
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))
-                                        ) : (
-                                            <tr>
-                                                <td
-                                                    colSpan={5}
-                                                    className="px-3 py-8 text-center text-slate-400"
-                                                >
-                                                    {loading ? "Đang tải..." : "Chưa có dữ liệu vé"}
-                                                </td>
-                                            </tr>
-                                        )}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </section>
-
                     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                             <div>
@@ -614,12 +436,8 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                         </div>
 
                         {cameraError && (
-                            <div
-                                role="alert"
-                                className="mt-4 flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700"
-                            >
-                                <CircleAlert className="h-4 w-4 shrink-0" />
-                                {cameraError}
+                            <div className="mt-4">
+                                <Alert variant="error">{cameraError}</Alert>
                             </div>
                         )}
 
@@ -711,7 +529,7 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                                                 <dd className="text-slate-800">
                                                     {scanResult.ticket?.seat
                                                         ? `${scanResult.ticket.seat.zone?.name || ""} ${scanResult.ticket.seat.rowLabel || ""}${scanResult.ticket.seat.seatNumber || ""}`.trim()
-                                                        : "Không chọn ghế"}
+                                                        : "_"}
                                                 </dd>
                                             </div>
                                             <div className="col-span-2">
@@ -733,175 +551,125 @@ function CheckInManagementPage({ eventId: sharedEventId = "", sessions: sharedSe
                         </div>
                     </section>
 
-                    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
-                            <h2 className="font-semibold text-slate-900">Danh sách vé check-in</h2>
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                                <form onSubmit={handleSearch} className="flex gap-2">
-                                    <div className="relative flex-1 sm:w-64">
-                                        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                                        <input
-                                            value={keywordInput}
-                                            onChange={(event) => setKeywordInput(event.target.value)}
-                                            placeholder="Tìm mã vé..."
-                                            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-                                        />
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"
-                                    >
-                                        Tìm
-                                    </button>
-                                </form>
+                    <section className="grid gap-3 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)]">
+                        {/* Tổng quan: vòng tròn tỷ lệ check-in */}
+                        <div className="flex flex-col items-center gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <h2 className="self-start text-base font-semibold text-slate-900">Tổng quan</h2>
 
-                                <select
-                                    value={status}
-                                    onChange={(event) => {
-                                        setStatus(event.target.value);
-                                        setPage(1);
-                                    }}
-                                    aria-label="Lọc trạng thái check-in"
-                                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-indigo-500"
-                                >
-                                    {CHECKIN_FILTERS.map((filter) => (
-                                        <option key={filter.value || "all"} value={filter.value}>
-                                            {filter.label}
-                                        </option>
-                                    ))}
-                                </select>
+                            <div
+                                className="flex h-36 w-36 items-center justify-center rounded-full"
+                                style={{
+                                    background: `conic-gradient(#10b981 ${checkInRate * 3.6}deg, #e2e8f0 0deg)`,
+                                }}
+                            >
+                                <div className="flex h-[116px] w-[116px] flex-col items-center justify-center rounded-full bg-white">
+                                    <span className="text-2xl font-bold text-emerald-600">
+                                        {checkInRate}%
+                                    </span>
+                                    <span className="text-xs text-slate-500">check-in</span>
+                                </div>
+                            </div>
+
+                            <div className="flex w-full flex-col gap-2">
+                                <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5">
+                                    <span className="flex items-center gap-2 text-sm text-slate-600">
+                                        <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                                        Đã check-in
+                                    </span>
+                                    <span className="text-sm font-semibold text-slate-900">
+                                        {checkedInCount.toLocaleString("vi-VN")} vé
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5">
+                                    <span className="flex items-center gap-2 text-sm text-slate-600">
+                                        <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                                        Chưa check-in
+                                    </span>
+                                    <span className="text-sm font-semibold text-slate-900">
+                                        {issuedCount.toLocaleString("vi-VN")} vé
+                                    </span>
+                                </div>
                             </div>
                         </div>
 
-                        {error && (
-                            <div
-                                role="alert"
-                                className="m-4 flex items-center gap-2 rounded-lg bg-rose-50 p-3 text-sm text-rose-700"
-                            >
-                                <CircleAlert className="h-4 w-4 shrink-0" />
-                                {error}
-                            </div>
-                        )}
+                        {/* Chi tiết theo loại vé */}
+                        <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                            <h2 className="text-base font-semibold text-slate-900">Chi tiết theo loại vé</h2>
 
-                        <div className="table-shell">
-                            <table className="data-table w-full min-w-[820px] table-fixed text-left text-sm">
-                                <thead className="text-xs">
-                                    <tr>
-                                        <th className="w-[6%] px-3 py-3 font-semibold sm:px-4">STT</th>
-                                        <th className="w-[16%] px-3 py-3 font-semibold sm:px-4">Mã vé</th>
-                                        <th className="w-[20%] px-3 py-3 font-semibold sm:px-4">
-                                            Khách hàng
-                                        </th>
-                                        <th className="hidden w-[12%] px-3 py-3 font-semibold md:table-cell md:px-4">
-                                            Loại vé
-                                        </th>
-                                        <th className="hidden w-[14%] px-3 py-3 font-semibold lg:table-cell lg:px-4">
-                                            Chỗ ngồi
-                                        </th>
-                                        <th className="w-[12%] px-3 py-3 font-semibold sm:px-4">
-                                            Trạng thái
-                                        </th>
-                                        <th className="hidden w-[12%] px-3 py-3 font-semibold xl:table-cell xl:px-4">
-                                            Thời gian check-in
-                                        </th>
-                                        <th className="w-[8%] px-3 py-3 text-right font-semibold sm:px-4">
-                                            Thao tác
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-slate-100">
-                                    {loading ? (
-                                        <tr>
-                                            <td colSpan={8} className="px-5 py-12 text-center text-slate-500">
-                                                <LoaderCircle className="mx-auto h-5 w-5 animate-spin" />
-                                                <span className="mt-2 block">Đang tải danh sách...</span>
-                                            </td>
+                            <div className="mt-3 overflow-x-auto">
+                                <table className="data-table w-full min-w-[640px] text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-500">
+                                            <th className="w-12 px-3 py-2.5 font-semibold">STT</th>
+                                            <th className="px-3 py-2.5 font-semibold">Loại vé</th>
+                                            <th className="px-3 py-2.5 text-right font-semibold">Giá bán</th>
+                                            <th className="px-3 py-2.5 text-right font-semibold">Đã bán</th>
+                                            <th className="px-3 py-2.5 text-right font-semibold">
+                                                Đã check-in
+                                            </th>
+                                            <th className="w-[30%] px-3 py-2.5 font-semibold">
+                                                Tỉ lệ check-in
+                                            </th>
                                         </tr>
-                                    ) : tickets.length ? (
-                                        tickets.map((ticket, index) => (
-                                            <tr key={ticket.id} className="hover:bg-slate-50">
-                                                <td className="px-3 py-4 text-slate-500 sm:px-4">
-                                                    {(page - 1) * PAGE_SIZE + index + 1}
-                                                </td>
-                                                <td
-                                                    className="truncate px-3 py-4 font-mono font-semibold text-slate-900 sm:px-4"
-                                                    title={ticket.ticketCode}
-                                                >
-                                                    {ticket.ticketCode}
-                                                </td>
-                                                <td
-                                                    className="truncate px-3 py-4 text-slate-700 sm:px-4"
-                                                    title={getTicketOwner(ticket)}
-                                                >
-                                                    {getTicketOwner(ticket)}
-                                                </td>
-                                                <td
-                                                    className="hidden truncate px-3 py-4 text-slate-700 md:table-cell md:px-4"
-                                                    title={ticket.ticketType?.name || ""}
-                                                >
-                                                    {ticket.ticketType?.name || "—"}
-                                                </td>
-                                                <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
-                                                    {ticket.seat
-                                                        ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
-                                                        : "Không chọn ghế"}
-                                                </td>
-                                                <td className="px-3 py-4 sm:px-4">
-                                                    <span
-                                                        className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${
-                                                            ticket.status === "CHECKED_IN"
-                                                                ? "bg-indigo-50 text-indigo-700"
-                                                                : ticket.status === "ISSUED"
-                                                                  ? "bg-emerald-50 text-emerald-700"
-                                                                  : "bg-slate-100 text-slate-600"
-                                                        }`}
-                                                    >
-                                                        {TICKET_STATUS_META[ticket.status]?.label || "Không xác định"}
-                                                    </span>
-                                                </td>
-                                                <td className="hidden truncate px-3 py-4 text-slate-600 xl:table-cell xl:px-4">
-                                                    {formatDateTime(ticket.checkInAt)}
-                                                </td>
-                                                <td className="px-3 py-4 text-right sm:px-4">
-                                                    <div className="flex justify-end">
-                                                        {ticket.status === "ISSUED" ? (
-                                                            processingTicketId === ticket.id ? (
-                                                                <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-                                                                    <LoaderCircle className="h-4 w-4 animate-spin" />
-                                                                </span>
-                                                            ) : (
-                                                                <IconButton
-                                                                    icon="approve"
-                                                                    variant="approve"
-                                                                    title="Check-in vé"
-                                                                    onClick={() => handleRowCheckIn(ticket)}
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100">
+                                        {ticketTypeTable.items.length ? (
+                                            ticketTypeTable.items.map((type, index) => (
+                                                <tr key={type.id} className="text-slate-700">
+                                                    <td className="px-3 py-3 text-slate-500">
+                                                        {ticketTypeTable.offset + index + 1}
+                                                    </td>
+                                                    <td className="px-3 py-3 font-medium text-slate-900">
+                                                        {type.name}
+                                                    </td>
+                                                    <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
+                                                        {Number(type.price || 0).toLocaleString("vi-VN")}đ
+                                                    </td>
+                                                    <td className="px-3 py-3 text-right tabular-nums">
+                                                        {type.sold.toLocaleString("vi-VN")}
+                                                    </td>
+                                                    <td className="px-3 py-3 text-right tabular-nums">
+                                                        {type.checkedIn.toLocaleString("vi-VN")} /{" "}
+                                                        {type.sold.toLocaleString("vi-VN")}
+                                                    </td>
+                                                    <td className="px-3 py-3">
+                                                        <div className="flex items-center gap-2">
+                                                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                                                                <div
+                                                                    className="h-full rounded-full bg-emerald-500"
+                                                                    style={{ width: `${type.checkInRate}%` }}
                                                                 />
-                                                            )
-                                                        ) : (
-                                                            <span className="text-xs text-slate-400">—</span>
-                                                        )}
-                                                    </div>
+                                                            </div>
+                                                            <span className="w-10 shrink-0 text-right text-xs font-semibold text-slate-600">
+                                                                {type.checkInRate}%
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            ))
+                                        ) : (
+                                            <tr>
+                                                <td
+                                                    colSpan={6}
+                                                    className="px-3 py-8 text-center text-slate-400"
+                                                >
+                                                    {stats ? "Chưa có dữ liệu vé" : "Đang tải..."}
                                                 </td>
                                             </tr>
-                                        ))
-                                    ) : (
-                                        <TableStateRow
-                                            colSpan={8}
-                                            state="empty"
-                                            title="Không có vé phù hợp"
-                                            description="Thử thay đổi từ khóa hoặc bộ lọc."
-                                        />
-                                    )}
-                                </tbody>
-                            </table>
+                                        )}
+                                    </tbody>
+                                </table>
+                            </div>
+                            {ticketTypeTable.totalPages > 1 && (
+                                <Pagination
+                                    page={ticketTypeTable.page}
+                                    totalPages={ticketTypeTable.totalPages}
+                                    onPageChange={ticketTypeTable.setPage}
+                                />
+                            )}
                         </div>
-
-                        <Pagination
-                            page={page}
-                            totalPages={totalPages}
-                            onPageChange={(nextPage) => setPage(nextPage)}
-                        />
                     </section>
+
                 </>
             )}
         </div>

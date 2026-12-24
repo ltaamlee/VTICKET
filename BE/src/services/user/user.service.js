@@ -231,13 +231,6 @@ class UserService {
             throw new NotFoundException('Không tìm thấy người dùng');
         }
 
-        if (Object.keys(userData).length > 0) {
-            await prisma.user.update({
-                where: { id: userId },
-                data: userData,
-            });
-        }
-
         // Upsert UserProfile với avatar mới
         await prisma.userProfile.upsert({
             where: { userId },

@@ -1,5 +1,6 @@
 import { useEffect } from "react";
-import { X, ExternalLink } from "lucide-react";
+import { createPortal } from "react-dom";
+import { X, ExternalLink, Image as ImageIcon } from "lucide-react";
 
 import { MODAL_OVERLAY_CLASS } from "./Modal";
 
@@ -30,48 +31,50 @@ export default function ImagePreviewModal({ isOpen, src, title, onClose }) {
 
     if (!show || !imageUrl) return null;
 
-    return (
+    return createPortal(
         <div
-            className={`${MODAL_OVERLAY_CLASS} animate-in fade-in`}
+            className={`${MODAL_OVERLAY_CLASS} image-preview-overlay z-[100] animate-in fade-in`}
             onClick={onClose}
         >
+            {/* Thanh điều khiển nổi ở trên, không chiếm chỗ của ảnh */}
             <div
-                className="relative flex flex-col items-center w-full max-w-4xl max-h-[90vh]"
+                className="absolute inset-x-0 top-0 z-10 flex items-center justify-center px-4 py-3 text-white"
                 onClick={(e) => e.stopPropagation()}
             >
-                {/* Top Control Bar */}
-                <div className="relative flex items-center justify-center w-full mb-3 px-2 text-white">
-                    <span className="text-sm font-semibold text-gray-200 truncate max-w-[70%] text-center">
-                        {imageTitle}
-                    </span>
-                    <div className="absolute right-2 flex items-center gap-2">
-                        <a
-                            href={imageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition backdrop-blur-sm"
-                        >
-                            <ExternalLink className="h-3.5 w-3.5" />
-                            <span>Mở tab mới</span>
-                        </a>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className="rounded-full bg-white/20 p-1.5 text-white hover:bg-white/30 transition backdrop-blur-sm"
-                            title="Đóng (Esc)"
-                        >
-                            <X className="h-5 w-5" />
-                        </button>
-                    </div>
+                <span className="flex max-w-[60%] items-center gap-2 truncate text-center text-sm font-semibold text-gray-200">
+                    <ImageIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{imageTitle}</span>
+                </span>
+                <div className="absolute right-4 flex items-center gap-2">
+                    <a
+                        href={imageUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-sm transition hover:bg-white/20"
+                    >
+                        <ExternalLink className="h-3.5 w-3.5" />
+                        <span>Mở tab mới</span>
+                    </a>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="rounded-full bg-white/20 p-1.5 text-white backdrop-blur-sm transition hover:bg-white/30"
+                        title="Đóng (Esc)"
+                        aria-label="Đóng"
+                    >
+                        <X className="h-5 w-5" />
+                    </button>
                 </div>
-
-                {/* Image Display */}
-                <img
-                    src={imageUrl}
-                    alt={imageTitle}
-                    className="max-h-[80vh] max-w-full rounded-2xl object-contain shadow-2xl border border-white/10 bg-black/30"
-                />
             </div>
-        </div>
+
+            {/* Center */}
+            <img
+                src={imageUrl}
+                alt={imageTitle}
+                onClick={(e) => e.stopPropagation()}
+                className="max-h-[88vh] max-w-full rounded-2xl border border-white/10 bg-black/30 object-contain shadow-2xl"
+            />
+        </div>,
+        document.body
     );
 }

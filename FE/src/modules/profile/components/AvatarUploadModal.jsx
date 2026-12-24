@@ -23,7 +23,6 @@ export default function AvatarUploadModal({
         <FormPanel
             icon={Camera}
             title="Cập nhật ảnh đại diện"
-            subtitle="Tải ảnh từ thiết bị của bạn lên Cloudinary."
             onClose={onClose}
             loading={uploadingAvatar}
             error={avatarError}

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { XCircle } from "lucide-react";
+import { Eye, XCircle } from "lucide-react";
 
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Pagination from "../../../components/common/Pagination";
 import { TableState } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
 import { WithdrawStatusBadge } from "./WalletStatCard";
+import MyWithdrawDetailPanel from "./MyWithdrawDetailPanel";
 import { listMyWithdrawals, cancelWithdrawal } from "../services/walletService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
@@ -15,9 +16,6 @@ import {
     WITHDRAW_ACTIVE_STATUSES,
 } from "../constants/walletConstants";
 
-/**
- * Lịch sử yêu cầu rút tiền của người dùng + huỷ yêu cầu đang chờ duyệt.
- */
 export default function WithdrawHistory({ refreshKey = 0 }) {
     const pageSize = useDefaultPageSize();
     const [requests, setRequests] = useState([]);
@@ -26,6 +24,7 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
     const [loading, setLoading] = useState(true);
     const [notice, setNotice] = useState(null);
     const [cancelTarget, setCancelTarget] = useState(null);
+    const [detailId, setDetailId] = useState(null);
     const [processing, setProcessing] = useState(false);
 
     const load = useCallback(async () => {
@@ -52,6 +51,7 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
             await cancelWithdrawal(cancelTarget.id);
             setNotice({ variant: "success", message: "Đã huỷ yêu cầu và hoàn tiền về ví" });
             setCancelTarget(null);
+            setDetailId(null);
             await load();
             window.dispatchEvent(new CustomEvent("wallet:refresh"));
         } catch (err) {
@@ -59,6 +59,11 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
         } finally {
             setProcessing(false);
         }
+    };
+
+    const handleDetailChanged = () => {
+        load();
+        window.dispatchEvent(new CustomEvent("wallet:refresh"));
     };
 
     return (
@@ -94,10 +99,11 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
             ) : (
                 <ul className="divide-y divide-gray-100">
                     {requests.map((request) => {
+                        const canCancel = WITHDRAW_ACTIVE_STATUSES.includes(request.status);
                         return (
                             <li
                                 key={request.id}
-                                className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                                className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
                             >
                                 <div className="min-w-0">
                                     <div className="flex flex-wrap items-center gap-2">
@@ -128,16 +134,26 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                                     </p>
                                 </div>
 
-                                {WITHDRAW_ACTIVE_STATUSES.includes(request.status) && (
+                                <div className="flex shrink-0 items-center gap-2">
                                     <button
                                         type="button"
-                                        onClick={() => setCancelTarget(request)}
-                                        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                        onClick={() => setDetailId(request.id)}
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-gray-50"
                                     >
-                                        <XCircle className="h-3.5 w-3.5" />
-                                        Huỷ
+                                        <Eye className="h-3.5 w-3.5" />
+                                        Chi tiết
                                     </button>
-                                )}
+                                    {canCancel && (
+                                        <button
+                                            type="button"
+                                            onClick={() => setCancelTarget(request)}
+                                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                        >
+                                            <XCircle className="h-3.5 w-3.5" />
+                                            Huỷ
+                                        </button>
+                                    )}
+                                </div>
                             </li>
                         );
                     })}
@@ -151,6 +167,15 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                     onPageChange={setPage}
                 />
             )}
+
+            {detailId && (
+                <MyWithdrawDetailPanel
+                    requestId={detailId}
+                    onClose={() => setDetailId(null)}
+                    onChanged={handleDetailChanged}
+                />
+            )}
+
             <ConfirmModal
                 isOpen={Boolean(cancelTarget)}
                 onClose={() => setCancelTarget(null)}

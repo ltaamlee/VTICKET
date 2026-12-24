@@ -1,5 +1,6 @@
 const prisma = require("../../config/prisma");
 const { parseDateRange, toVnDateString } = require("../../utils/dateRange");
+const { summarizeTicketSales, loadTicketSales } = require("../revenue/revenue.service");
 
 const DAY_MS = 86400000;
 const {
@@ -67,16 +68,8 @@ class AdminDashboardService {
             prevRevenuePayments,
             resalePaid,
             prevPaymentsByDay,
-            topupAgg,
-            topupCount,
-            walletPaymentAgg,
-            walletPaymentCount,
-            withdrawProcessing,
-            withdrawFailed,
-            topupFailed,
             paymentFailed,
             paymentReview,
-            withdrawAttention,
             emailAttention,
         ] = await Promise.all([
             // ----- Người dùng -----
@@ -87,8 +80,7 @@ class AdminDashboardService {
             prisma.event.count(),
             prisma.event.count({ where: { status: { in: ["APPROVED", "ENDED"] } } }),
             prisma.event.count({ where: { status: "PENDING" } }),
-            // Dùng raw aggregate vì DB có thể còn giá trị COMPLETED từ schema cũ
-            // (Prisma client hiện tại chỉ nhận ENDED -> groupBy sẽ throw).
+
             prisma.$runCommandRaw({
                 aggregate: "events",
                 pipeline: [
@@ -100,7 +92,7 @@ class AdminDashboardService {
                 where: inRange("createdAt"),
                 select: { createdAt: true },
             }),
-            // ----- Đơn hàng -----
+            // ----- Đơn hàng
             prisma.order.count({ where: inRange("createdAt") }),
             prisma.order.count({ where: { status: "PAID", ...inRange("createdAt") } }),
             prisma.order.count({ where: { status: "PENDING_PAYMENT", ...inRange("createdAt") } }),
@@ -111,7 +103,7 @@ class AdminDashboardService {
                 where: inRange("createdAt"),
                 _count: { _all: true },
             }),
-            // ----- Doanh thu (chỉ giao dịch thành công) -----
+            //Doanh thu
             prisma.payment.findMany({
                 where: {
                     status: "SUCCESS",
@@ -144,58 +136,43 @@ class AdminDashboardService {
                 },
                 select: { amount: true, paidAt: true },
             }),
-            prisma.resaleOrder.findMany({
-                where: { status: "PAID", ...inPrev("paidAt") },
-                select: { totalAmount: true, paidAt: true },
-            }),
-            // ----- Ví & thanh toán -----
-            prisma.walletTopup.aggregate({
-                where: { status: "PAID", ...inRange("paidAt") },
-                _sum: { amount: true },
-            }),
-            prisma.walletTopup.count({ where: { status: "PAID", ...inRange("paidAt") } }),
-            prisma.walletTransaction.aggregate({
-                where: { type: "WALLET_PAYMENT", status: "COMPLETED", ...inRange("createdAt") },
-                _sum: { amount: true },
-            }),
-            prisma.walletTransaction.count({
-                where: { type: "WALLET_PAYMENT", status: "COMPLETED", ...inRange("createdAt") },
-            }),
-            prisma.withdrawRequest.count({ where: { status: { in: WITHDRAW_ACTIVE } } }),
-            prisma.withdrawRequest.count({ where: { status: { in: WITHDRAW_FAILED } } }),
-            prisma.walletTopup.count({ where: { status: { in: TOPUP_FAILED } } }),
+            // ----- Đối soát thanh toán (chỉ đếm trạng thái, không phải số dư ví) -----
             prisma.payment.count({ where: { status: "FAILED" } }),
             prisma.payment.count({ where: { status: "REVIEW_REQUIRED" } }),
-            prisma.withdrawRequest.count({
-                where: { status: "PROCESSING", payoutReference: null },
-            }),
             prisma.ticketEmailDelivery.count({
                 where: { status: { in: ["FAILED", "REVIEW_REQUIRED"] } },
             }),
         ]);
 
-        // ===== Doanh thu =====
-        // Giao dịch resale đã tạo một Payment giả lập trong finalizeResalePurchase,
-        // nên chỉ giữ làm chỉ số giám sát riêng, không cộng lại vào tổng doanh thu.
-        // Prisma findMany có thể trả object lạ (client cũ / adapter trả { data: [] }).
-        // Chuẩn hoá về mảng để các phép reduce/map không bao giờ crash dashboard.
+        // Doanh thu 
         const asArray = (value) => (Array.isArray(value) ? value : []);
         const payments = asArray(revenuePayments);
         const resaleRows = asArray(resalePaid);
         const prevPaymentRows = asArray(prevPaymentsByDay);
 
-        const ticketRevenue = payments.reduce((sum, p) => sum + (p.amount || 0), 0);
+        const sales = summarizeTicketSales(
+            await loadTicketSales({
+                startDate: range.startDate,
+                endDate: range.endDate,
+                defaultDays: 7,
+            }).then((data) => data.orderItems)
+        );
+
+        const ticketRevenue = sales.net;
         const resaleRevenue = resaleRows.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
         const totalRevenue = ticketRevenue;
         const prevRevenue = prevRevenuePayments?._sum?.amount || 0;
 
-        // Doanh thu theo ngày (chỉ payment SUCCESS của đơn chưa hoàn tiền).
-        const revenueByDay = bucketByDay(
-            payments.map((p) => ({ paidAt: p.paidAt, amount: p.amount })),
-            "paidAt",
-            "amount",
-            range.days
-        );
+        // Doanh thu theo ngày
+        const revenueByDay = range.days.map((date) => ({ date, value: 0, count: 0 }));
+        const revenueDayMap = new Map(revenueByDay.map((entry) => [entry.date, entry]));
+        for (const [orderId, paidAt] of sales.orderPaidAt) {
+            if (sales.orderStatus.get(orderId) === "REFUNDED") continue;
+            const entry = revenueDayMap.get(toVnDateString(paidAt));
+            if (!entry) continue;
+            entry.value += sales.orderSubtotal.get(orderId) || 0;
+            entry.count += 1;
+        }
 
         // Doanh thu theo phương thức thanh toán.
         const revenueByMethod = new Map();
@@ -204,7 +181,7 @@ class AdminDashboardService {
             revenueByMethod.set(key, (revenueByMethod.get(key) || 0) + (p.amount || 0));
         }
 
-        // ===== Sự kiện tạo theo ngày =====
+        //Sự kiện tạo theo ngày
         const eventsByDay = bucketByDay(
             asArray(eventsCreated),
             "createdAt",
@@ -287,29 +264,11 @@ class AdminDashboardService {
                 eventsByDay,
             },
 
-            // Tài chính: ví điện tử & thanh toán
-            finance: {
-                topup: {
-                    count: topupCount,
-                    amount: topupAgg?._sum?.amount || 0,
-                    failedCount: topupFailed,
-                },
-                ticketPayment: {
-                    count: walletPaymentCount,
-                    amount: Math.abs(walletPaymentAgg?._sum?.amount || 0),
-                },
-                withdraw: {
-                    processing: withdrawProcessing,
-                    failed: withdrawFailed,
-                    needsAttention: withdrawAttention,
-                },
-                reconciliation: {
-                    sepayReview: paymentReview,
-                    paymentFailed,
-                    topupFailed,
-                    withdrawNeedsAttention: withdrawAttention,
-                    emailFailed: emailAttention,
-                },
+            // Thanh toán cần đối soát (chỉ số liệu thanh toán, không phải số dư ví)
+            paymentReconciliation: {
+                sepayReview: paymentReview,
+                paymentFailed,
+                emailFailed: emailAttention,
             },
         };
     };
@@ -345,12 +304,17 @@ class AdminDashboardService {
                 prisma.walletTopup.findMany({
                     take,
                     orderBy: { createdAt: "desc" },
-                    where: { status: "PAID" },
+                    // Nạp ví của khách hàng là tiền riêng của họ, không phải dòng tiền
+                    // của hệ thống -> hoạt động tài chính chỉ lấy Ban tổ chức / Admin.
+                    where: { status: "PAID", user: { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } } },
                     select: { id: true, reference: true, amount: true, paidAt: true },
                 }),
                 prisma.withdrawRequest.findMany({
                     take,
                     orderBy: { createdAt: "desc" },
+                    // Yêu cầu rút của khách hàng do payout tự động xử lý, không phải
+                    // tiền hệ thống cần Admin theo dõi.
+                    where: { user: { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } } },
                     select: {
                         id: true,
                         requestCode: true,

@@ -300,6 +300,9 @@ class OrganizerTicketService extends BaseService {
                         name: true,
                         price: true,
                         sessionId: true,
+                        session: {
+                            select: { id: true, startAt: true, endAt: true },
+                        },
                     },
                 },
                 seat: {
@@ -309,6 +312,31 @@ class OrganizerTicketService extends BaseService {
                         zone: {
                             select: { id: true, name: true, code: true },
                         },
+                    },
+                },
+                orderItem: {
+                    select: {
+                        id: true,
+                        quantity: true,
+                        unitPrice: true,
+                        order: {
+                            select: {
+                                id: true,
+                                orderCode: true,
+                                status: true,
+                                totalAmount: true,
+                                createdAt: true,
+                            },
+                        },
+                    },
+                },
+                resale: {
+                    select: {
+                        id: true,
+                        price: true,
+                        status: true,
+                        createdAt: true,
+                        updatedAt: true,
                     },
                 },
             },

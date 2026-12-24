@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ReceiptText, Ticket as TicketIcon, Armchair, Repeat2 } from "lucide-react";
 
 import Button from "../button/Button";
 import IconButton from "../button/IconButton";
@@ -10,14 +11,13 @@ import SearchInput from "../toolbar/SearchInput";
 import SelectFilter from "../toolbar/SelectFilter";
 import Toolbar from "../toolbar/Toolbar";
 import { TableStateRow } from "../table/TableState";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     ORDER_STATUS_META,
     PAYMENT_STATUS_META,
-    TICKET_STATUS_META,
     PAYMENT_METHOD_LABELS,
+    getTicketDisplayStatus,
 } from "../../../constants/orderStatus";
-
-const PAGE_SIZE = 10;
 
 export const ORDER_STATUS_OPTIONS = [
     { value: "PENDING_PAYMENT", label: "Chờ thanh toán" },
@@ -65,78 +65,130 @@ function EmptyRow({ children }) {
     return <p className="px-1 py-5 text-sm text-gray-500">{children}</p>;
 }
 
-const cellClass = "px-3 py-2.5 text-left align-middle text-sm text-gray-900";
-const headClass = "px-3 py-2 text-left text-[11px] font-medium uppercase tracking-wide text-gray-500";
-
 function OrderDetailView({ order, loading }) {
     if (loading || !order) {
         return <p className="py-10 text-center text-sm text-gray-500">Đang tải chi tiết đơn hàng...</p>;
     }
 
+    const tickets = order.tickets || [];
+    const lockedTickets = tickets.filter((ticket) => ticket.status === "RESERVED");
+    const resaleLockedTickets = lockedTickets.filter((ticket) =>
+        ["AVAILABLE", "RESERVED"].includes(ticket.resale?.status)
+    );
+    // Gom vé theo hạng + sự kiện để không lặp tên sự kiện ở từng dòng.
+    const ticketGroups = [];
+    tickets.forEach((ticket) => {
+        const key = `${ticket.event || ""}::${ticket.ticketType || ""}`;
+        let group = ticketGroups.find((entry) => entry.key === key);
+        if (!group) {
+            group = { key, event: ticket.event, ticketType: ticket.ticketType, tickets: [] };
+            ticketGroups.push(group);
+        }
+        group.tickets.push(ticket);
+    });
+
     return (
-        <div className="space-y-1">
-            <DetailSection variant="plain" title="Thông tin đơn hàng">
-                <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+        <div className="space-y-4">
+            <DetailSection variant="card" title="Thông tin đơn hàng">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                     <DetailField label="Mã đơn" mono>{order.orderCode}</DetailField>
                     <DetailField label="Tổng tiền">{currency.format(order.totalAmount)}</DetailField>
-                    <DetailField label="Trạng thái đơn hàng">{renderStatus(order.orderStatus, ORDER_STATUS_META)}</DetailField>
+                    <DetailField label="Trạng thái đơn hàng">
+                        {renderStatus(order.orderStatus, ORDER_STATUS_META)}
+                    </DetailField>
                     <DetailField label="Trạng thái thanh toán">
                         {order.paymentStatus ? renderStatus(order.paymentStatus, PAYMENT_STATUS_META) : "Chưa có giao dịch"}
                     </DetailField>
                     <DetailField label="Ngày đặt">{formatOrderDate(order.createdAt)}</DetailField>
-                    <DetailField label="Hạn thanh toán">{formatOrderDate(order.expiresAt)}</DetailField>
+                    <DetailField label="Số vé">{tickets.length || order.ticketCount || "—"}</DetailField>
                 </dl>
             </DetailSection>
 
-            <DetailSection variant="plain" title="Người mua">
-                <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
+            <DetailSection variant="card" title="Người mua">
+                <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                     <DetailField label="Họ tên">{order.buyer?.fullName || order.buyer?.username || "—"}</DetailField>
                     <DetailField label="Số điện thoại">{order.buyer?.phone || "—"}</DetailField>
-                    <DetailField label="Email" className="sm:col-span-2">{order.buyer?.email || "—"}</DetailField>
+                    <DetailField label="Email" className="col-span-2">{order.buyer?.email || "—"}</DetailField>
                 </dl>
             </DetailSection>
 
-            <DetailSection variant="plain" title="Vé & hạng vé trong đơn">
-                {order.tickets?.length ? (
-                    <div className="table-shell">
-                        <table className="w-full min-w-[720px] text-sm">
-                            <thead>
-                                <tr className="border-b border-gray-200 bg-gray-50">
-                                    <th className={headClass}>Hạng vé</th>
-                                    <th className={headClass}>Sự kiện</th>
-                                    <th className={headClass}>Mã vé</th>
-                                    <th className={headClass}>Ghế</th>
-                                    <th className={`${headClass} text-center`}>SL</th>
-                                    <th className={`${headClass} text-right`}>Trạng thái</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                                {order.tickets.map((ticket) => {
-                                    const item = order.items?.find(
-                                        (entry) => entry.ticketType === ticket.ticketType
-                                    );
-                                    return (
-                                        <tr key={ticket.id}>
-                                            <td className={`${cellClass} font-medium`}>
-                                                {ticket.ticketType || item?.ticketType || "—"}
-                                                <span className="mt-0.5 block text-xs font-normal text-gray-500">
-                                                    {item ? `${currency.format(item.unitPrice)} / vé` : ""}
-                                                </span>
-                                            </td>
-                                            <td className={cellClass}>{item?.event || ticket.event || "—"}</td>
-                                            <td className={`${cellClass} font-mono text-xs break-all`}>{ticket.ticketCode}</td>
-                                            <td className={cellClass}>
-                                                {ticket.seat ? `${ticket.seat.rowLabel}${ticket.seat.seatNumber}` : "—"}
-                                            </td>
-                                            <td className={`${cellClass} text-center`}>{item?.quantity ?? "—"}</td>
-                                            <td className={`${cellClass} text-right`}>
-                                                {renderStatus(ticket.status, TICKET_STATUS_META)}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+            <DetailSection variant="card" title="Vé trong đơn">
+                {tickets.length ? (
+                    <div className="space-y-4">
+                        {ticketGroups.map((group) => {
+                            const item = order.items?.find(
+                                (entry) => entry.ticketType === group.ticketType && entry.event === group.event
+                            ) || order.items?.find((entry) => entry.ticketType === group.ticketType);
+                            return (
+                                <div key={group.key}>
+                                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                                        <p className="min-w-0">
+                                            <span className="font-semibold text-gray-900">{group.ticketType || "Vé điện tử"}</span>
+                                            {group.event && (
+                                                <span className="ml-2 text-xs text-gray-500">{group.event}</span>
+                                            )}
+                                        </p>
+                                        <p className="shrink-0 text-xs text-gray-500">
+                                            ×{group.tickets.length}
+                                            {item?.unitPrice != null ? ` · ${currency.format(item.unitPrice)} / vé` : ""}
+                                        </p>
+                                    </div>
+                                    <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-100">
+                                        {group.tickets.map((ticket) => {
+                                            const display = getTicketDisplayStatus(ticket, { orderStatus: order.orderStatus });
+                                            return (
+                                                <li key={ticket.id} className="flex items-center gap-3 px-3 py-2.5">
+                                                    <TicketIcon className="h-4 w-4 shrink-0 text-gray-300" />
+                                                    <div className="min-w-0 flex-1">
+                                                        <p className="truncate font-mono text-xs text-gray-700" title={ticket.ticketCode}>
+                                                            {ticket.ticketCode}
+                                                        </p>
+                                                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-gray-400">
+                                                            {ticket.seat && (
+                                                                <span className="inline-flex items-center gap-1">
+                                                                    <Armchair className="h-3 w-3" />
+                                                                    {ticket.seat.zone?.name ? `${ticket.seat.zone.name} · ` : ""}
+                                                                    {ticket.seat.rowLabel ? `Hàng ${ticket.seat.rowLabel} · ` : ""}
+                                                                    Ghế {ticket.seat.seatNumber}
+                                                                </span>
+                                                            )}
+                                                            {ticket.resale?.status && (
+                                                                <span className="inline-flex items-center gap-1">
+                                                                    <Repeat2 className="h-3 w-3" />
+                                                                    {ticket.resale.status === "AVAILABLE"
+                                                                        ? "Tin bán lại đang mở"
+                                                                        : ticket.resale.status === "RESERVED"
+                                                                          ? "Đang có người giữ chờ thanh toán bán lại"
+                                                                          : ticket.resale.status === "SOLD"
+                                                                            ? "Đã bán lại"
+                                                                            : "Tin bán lại đã đóng"}
+                                                                </span>
+                                                            )}
+                                                            {!ticket.seat && !ticket.resale?.status && <span>Vé không có ghế cố định</span>}
+                                                        </p>
+                                                    </div>
+                                                    <span title={display.description} className="shrink-0">
+                                                        <Badge tone={display.tone} variant="soft" size="sm" rounded="md">
+                                                            {display.label}
+                                                        </Badge>
+                                                    </span>
+                                                </li>
+                                            );
+                                        })}
+                                    </ul>
+                                </div>
+                            );
+                        })}
+
+                        {resaleLockedTickets.length > 0 && (
+                            <p className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
+                                <span className="font-semibold">Vì sao vé đang “Đang giữ”?</span>{" "}
+                                {resaleLockedTickets.length} vé đang bị khóa trên sàn bán lại: người bán đã đăng bán
+                                chưa hủy tin, hoặc người mua đã đặt giữ chờ thanh toán. Vé chỉ mở lại QR (ISSUED)
+                                khi hủy tin bán lại hoặc giao dịch bán lại hoàn tất — trạng thái này không có nghĩa
+                                là vé chưa từng phát hành.
+                            </p>
+                        )}
                     </div>
                 ) : order.items?.length ? (
                     <div className="divide-y divide-gray-100">
@@ -156,7 +208,7 @@ function OrderDetailView({ order, loading }) {
                 ) : <EmptyRow>Không có vé nào trong đơn.</EmptyRow>}
             </DetailSection>
 
-            <DetailSection variant="plain" title="Thanh toán">
+            <DetailSection variant="card" title="Thanh toán">
                 {order.payments?.length ? (
                     <div className="divide-y divide-gray-100">
                         {order.payments.map((payment) => (
@@ -179,7 +231,7 @@ function OrderDetailView({ order, loading }) {
                                         {formatOrderDate(payment.paidAt || payment.createdAt)}
                                     </p>
                                 </div>
-                                <div className="flex items-center justify-end sm:justify-end">
+                                <div className="flex items-center justify-start sm:justify-end">
                                     {renderStatus(payment.status, PAYMENT_STATUS_META)}
                                 </div>
                             </div>
@@ -190,6 +242,7 @@ function OrderDetailView({ order, loading }) {
         </div>
     );
 }
+
 
 /**
  * Giao diện quản lý đơn hàng dùng chung cho Admin và Organizer.
@@ -203,6 +256,7 @@ export default function OrderManagementView({
     loadEvents,
     extraFilters,
 }) {
+    const PAGE_SIZE = useDefaultPageSize();
     const [filters, setFilters] = useState(INITIAL_FILTERS);
     const [page, setPage] = useState(1);
     const [events, setEvents] = useState([]);
@@ -236,7 +290,7 @@ export default function OrderManagementView({
             })
             .finally(() => { if (!cancelled) setLoading(false); });
         return () => { cancelled = true; };
-    }, [filters, page, listOrders]);
+    }, [filters, page, listOrders, PAGE_SIZE]);
 
     useEffect(() => {
         if (!detailId) { setDetail(null); return undefined; }
@@ -254,6 +308,9 @@ export default function OrderManagementView({
         setPage(1);
     }, []);
     const resetFilters = useCallback(() => { setFilters(INITIAL_FILTERS); setPage(1); }, []);
+    const advancedFilterCount = ["paymentStatus", "eventId", "fromDate", "toDate"].filter(
+        (key) => filters[key]
+    ).length;
 
     return (
         <div className="space-y-5">
@@ -263,16 +320,23 @@ export default function OrderManagementView({
             </div>
 
             <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                <Toolbar onReset={resetFilters}>
-                    <div className="min-w-[240px] flex-1">
+                <Toolbar
+                    onReset={resetFilters}
+                    activeAdvancedCount={advancedFilterCount}
+                    advanced={
+                        <>
+                            <SelectFilter value={filters.paymentStatus} onChange={(value) => setFilter("paymentStatus", value)} options={PAYMENT_STATUS_OPTIONS} placeholder="Tất cả thanh toán" />
+                            <SelectFilter value={filters.eventId} onChange={(value) => setFilter("eventId", value)} options={events.map((event) => ({ value: event.id, label: event.name }))} placeholder="Tất cả sự kiện" />
+                            {extraFilters}
+                            <input type="date" value={filters.fromDate} onChange={(event) => setFilter("fromDate", event.target.value)} className="w-full min-w-0 rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Từ ngày" />
+                            <input type="date" value={filters.toDate} onChange={(event) => setFilter("toDate", event.target.value)} className="w-full min-w-0 rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Đến ngày" />
+                        </>
+                    }
+                >
+                    <div className="min-w-0 flex-1">
                         <SearchInput value={filters.keyword} onChange={(value) => setFilter("keyword", value)} placeholder="Mã đơn, người mua, sự kiện..." />
                     </div>
                     <SelectFilter value={filters.orderStatus} onChange={(value) => setFilter("orderStatus", value)} options={ORDER_STATUS_OPTIONS} placeholder="Tất cả trạng thái đơn" />
-                    <SelectFilter value={filters.paymentStatus} onChange={(value) => setFilter("paymentStatus", value)} options={PAYMENT_STATUS_OPTIONS} placeholder="Tất cả thanh toán" />
-                    <SelectFilter value={filters.eventId} onChange={(value) => setFilter("eventId", value)} options={events.map((event) => ({ value: event.id, label: event.name }))} placeholder="Tất cả sự kiện" />
-                    {extraFilters}
-                    <input type="date" value={filters.fromDate} onChange={(event) => setFilter("fromDate", event.target.value)} className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Từ ngày" />
-                    <input type="date" value={filters.toDate} onChange={(event) => setFilter("toDate", event.target.value)} className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm sm:w-auto" aria-label="Đến ngày" />
                 </Toolbar>
 
                 <div className="table-shell">
@@ -337,8 +401,8 @@ export default function OrderManagementView({
 
             {detailId && (
                 <DetailPanel
+                    icon={ReceiptText}
                     title="Chi tiết đơn hàng"
-                    subtitle={detail?.orderCode || ""}
                     size="xl"
                     onClose={() => setDetailId(null)}
                     footer={<Button type="button" variant="secondary" onClick={() => setDetailId(null)}>Đóng</Button>}

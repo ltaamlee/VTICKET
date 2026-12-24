@@ -50,7 +50,6 @@ function UserEditModal({ user, onClose, onSuccess }) {
         <FormPanel
             icon={UserCog}
             title="Chỉnh sửa tài khoản"
-            subtitle={`Cập nhật vai trò và trạng thái cho ${user.email}`}
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={loading}

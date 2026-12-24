@@ -5,18 +5,21 @@ import EventDetailModal from "../../organizer/events/modals/EventDetailModal";
 import { useAlert } from "../../../contexts/AlertContext";
 import { StatusBadge } from "../../../components/common/badge/Badge";
 import { EVENT_STATUS_META } from "../../../constants/eventStatus";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function EventTable({
     events = [],
     loading = false,
     currentPage = 1,
-    pageSize = 10,
+    pageSize,
     onApprove,
     onReject,
     onSuspend,
     onRestore,
     onCancel,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [modalType, setModalType] = useState(null);
     const { showAlert } = useAlert();
@@ -92,7 +95,7 @@ function EventTable({
                                 return (
                                     <tr key={event.id || event._id || index} className="hover:bg-gray-50">
                                         <td className="px-3 py-4 sm:px-4">
-                                            {(currentPage - 1) * pageSize + index + 1}
+                                            {(currentPage - 1) * size + index + 1}
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">

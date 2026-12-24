@@ -92,7 +92,7 @@ async function prepareEmail(prisma, orderId) {
     const payment = order.payments?.find((item) => item.status === "SUCCESS") || order.payments?.[0] || null;
 const METHOD_LABEL = {
     MOMO: "Ví MoMo", VNPAY: "VNPAY", ZALOPAY: "ZaloPay", CASH: "Tiền mặt",
-    SEPAY: "Chuyển khoản ngân hàng (SePay)", PAYOS: "Cổng PayOS", WALLET: "Ví điện tử VTicket",
+    SEPAY: "Chuyển khoản ngân hàng (SePay)", WALLET: "Ví điện tử VTicket",
 };
     const paidAt = payment?.paidAt || order.updatedAt;
 

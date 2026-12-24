@@ -70,6 +70,9 @@ async function creditWallet(tx, {
     description = null,
     referenceType = null,
     referenceId = null,
+    eventId = null,
+    eventName = null,
+    orderCode = null,
     idempotencyKey = null,
 }) {
     const value = roundVnd(amount);
@@ -107,6 +110,9 @@ async function creditWallet(tx, {
             description,
             referenceType,
             referenceId,
+            eventId,
+            eventName,
+            orderCode,
             idempotencyKey,
         },
     });
@@ -125,7 +131,13 @@ async function debitWallet(tx, {
     description = null,
     referenceType = null,
     referenceId = null,
+    eventId = null,
+    eventName = null,
+    orderCode = null,
     idempotencyKey = null,
+    // Cho phép số dư âm: dùng khi ĐẢO giao dịch (hoàn tiền đơn hàng) mà ví đã bị rút.
+    // Khoản âm này là công nợ, sẽ được bù bằng doanh thu tiếp theo.
+    allowNegative = false,
 }) {
     const value = roundVnd(amount);
     if (!Number.isSafeInteger(value) || value <= 0) {
@@ -143,13 +155,20 @@ async function debitWallet(tx, {
         ? await ensurePlatformWallet(tx)
         : await ensureWallet(userId, tx);
 
-    const changed = await tx.wallet.updateMany({
-        where: { id: wallet.id, balance: { gte: value } },
-        data: { balance: { decrement: value } },
-    });
+    if (allowNegative) {
+        await tx.wallet.update({
+            where: { id: wallet.id },
+            data: { balance: { decrement: value } },
+        });
+    } else {
+        const changed = await tx.wallet.updateMany({
+            where: { id: wallet.id, balance: { gte: value } },
+            data: { balance: { decrement: value } },
+        });
 
-    if (!changed.count) {
-        throw new ConflictException("Số dư ví không đủ để thực hiện giao dịch");
+        if (!changed.count) {
+            throw new ConflictException("Số dư ví không đủ để thực hiện giao dịch");
+        }
     }
 
     const fresh = await tx.wallet.findUnique({ where: { id: wallet.id } });
@@ -164,6 +183,9 @@ async function debitWallet(tx, {
             description,
             referenceType,
             referenceId,
+            eventId,
+            eventName,
+            orderCode,
             idempotencyKey,
         },
     });
@@ -198,7 +220,10 @@ const { TOPUP_PROVIDER_LABELS } = require("../../shared/constants");
  * Tạo lượt nạp tiền vào ví (chờ thanh toán qua cổng).
  * Trả về thông tin lượt nạp để controller dựng form thanh toán hoặc link cổng tương ứng.
  */
-async function createTopup(userId, amount, { provider = "SEPAY" } = {}) {
+async function createTopup(userId, amount, { provider = "SEPAY", role } = {}) {
+    if (role && role !== "USER") {
+        throw new ForbiddenException("Chỉ khách hàng mới có thể nạp tiền vào ví");
+    }
     const value = roundVnd(amount);
     if (!Number.isSafeInteger(value) || value < MIN_TOPUP_AMOUNT) {
         throw new BadRequestException(
@@ -303,9 +328,95 @@ async function expireTopup(reference, status = "EXPIRED") {
 // ==================== ĐỌC VÍ ====================
 
 /**
+ * Bổ sung tên sự kiện / mã đơn cho bút toán doanh thu (EVENT_REVENUE).
+ * Bản ghi cũ chỉ có referenceId là ObjectId của Order nên phải tra ngược
+ * Order -> OrderItem -> TicketType -> Event để hiển thị tên sự kiện rõ ràng.
+ */
+async function attachEventInfoToTransactions(transactions) {
+    const revenueTxs = (transactions || []).filter((tx) => tx.type === "EVENT_REVENUE");
+    if (!revenueTxs.length) return transactions;
+
+    const orderIds = revenueTxs
+        .filter((tx) => tx.referenceType === "ORDER" && tx.referenceId && (!tx.eventName || !tx.orderCode))
+        .map((tx) => tx.referenceId);
+    const eventIds = revenueTxs
+        .filter((tx) => tx.eventId && !tx.eventName)
+        .map((tx) => tx.eventId);
+
+    const [orders, events] = await Promise.all([
+        orderIds.length
+            ? prisma.order.findMany({
+                where: { id: { in: orderIds } },
+                select: {
+                    id: true,
+                    orderCode: true,
+                    orderItems: {
+                        take: 1,
+                        select: {
+                            ticketType: {
+                                select: { event: { select: { id: true, name: true } } },
+                            },
+                        },
+                    },
+                },
+            })
+            : [],
+        eventIds.length
+            ? prisma.event.findMany({
+                where: { id: { in: eventIds } },
+                select: { id: true, name: true },
+            })
+            : [],
+    ]);
+
+    const orderMap = new Map(orders.map((order) => [order.id, order]));
+    const eventMap = new Map(events.map((event) => [event.id, event]));
+
+    return transactions.map((tx) => {
+        if (tx.type !== "EVENT_REVENUE") return tx;
+        const order = tx.referenceType === "ORDER" && tx.referenceId
+            ? orderMap.get(tx.referenceId)
+            : null;
+        const orderEvent = order?.orderItems?.[0]?.ticketType?.event || null;
+        const eventId = tx.eventId || orderEvent?.id || null;        const eventName =
+            tx.eventName ||
+            orderEvent?.name ||
+            (eventId ? eventMap.get(eventId)?.name : null) ||
+            null;
+        const orderCode = tx.orderCode || order?.orderCode || null;
+
+        if (!eventId && !eventName && !orderCode) return tx;
+        return {
+            ...tx,
+            ...(eventId ? { eventId } : {}),
+            ...(eventName ? { eventName } : {}),
+            ...(orderCode ? { orderCode } : {}),
+        };
+    });
+}
+
+/**
  * @param {boolean} [platform] - true: xem ví hệ thống (dùng cho Admin)
  */
-async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize, platform = false, type } = {}) {
+// Chỉ các loại giao dịch thực tế phát sinh cho từng vai trò.
+// ORGANIZER chỉ nhận EVENT_REVENUE (doanh thu bán vé ban đầu) và rút tiền;
+// giao dịch bán lại (RESALE_SALE) thuộc Seller/Buyer, không bao giờ hiện ở ví Organizer.
+const ORGANIZER_ALLOWED_TX_TYPES = ["EVENT_REVENUE", "WITHDRAW", "WITHDRAW_REFUND"];
+
+/**
+ * Lọc loại giao dịch theo vai trò: chặn cả ở API để FE không thể query
+ * các loại giao dịch không thuộc ví của vai trò đó.
+ */
+function normalizeWalletTxType(type, roleName) {
+    if (typeof type !== "string" || !type.trim() || type.trim() === "all") return null;
+    const requested = type.trim();
+    if (roleName === "ORGANIZER" && !ORGANIZER_ALLOWED_TX_TYPES.includes(requested)) {
+        return "FORBIDDEN";
+    }
+    return requested;
+}
+
+async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize, platform = false, type, role } = {}) {
     const wallet = platform ? await ensurePlatformWallet() : await ensureWallet(userId);
     const currentPage = Math.max(1, Number(page) || 1);
     const pageSize = await resolvePageSize(requestedPageSize);
@@ -315,17 +426,24 @@ async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize
     const paymentSetting = await adminSystem.getSetting("payment");
     const paymentOptions = {
         sepay: paymentSetting?.providers?.SEPAY?.enabled === true,
-        payos: paymentSetting?.providers?.PAYOS?.enabled === true,
     };
 
+    const normalizedType = normalizeWalletTxType(type, role);
+    if (normalizedType === "FORBIDDEN") {
+        throw new ForbiddenException("Ban tổ chức không có quyền xem loại giao dịch này");
+    }
+    const roleTxFilter = role === "ORGANIZER"
+        ? { type: { in: ORGANIZER_ALLOWED_TX_TYPES } }
+        : {};
     const where = {
         walletId: wallet.id,
+        ...roleTxFilter,
         OR: [
             { amount: { not: 0 } },
             { type: "WITHDRAW", status: "PENDING" },
         ],
     };
-    if (typeof type === "string" && type.trim() && type !== "all") where.type = type.trim();
+    if (normalizedType) where.type = normalizedType;
     const [rawTransactions, total] = await Promise.all([
         prisma.walletTransaction.findMany({
             where,
@@ -359,6 +477,8 @@ async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize
         };
     });
 
+    const enrichedTransactions = await attachEventInfoToTransactions(transactions);
+
     return {
         wallet: {
             id: wallet.id,
@@ -370,7 +490,90 @@ async function getWalletOverview(userId, { page = 1, pageSize: requestedPageSize
             platform: wallet.ownerType === "PLATFORM",
         },
         paymentOptions,
-        transactions,
+        transactions: enrichedTransactions,
+        pagination: {
+            currentPage,
+            pageSize,
+            totalItems: total,
+            totalPages: Math.ceil(total / pageSize),
+        },
+    };
+}
+
+// ==================== ADMIN TRA CỨU ====================
+
+/**
+ * Admin tra cứu lịch sử giao dịch ví toàn hệ thống (chỉ đọc).
+ * Lọc theo ví/loại giao dịch/trạng thái/thời gian; không sửa số dư.
+ */
+async function listWalletTransactions({
+    walletId,
+    userId,
+    type,
+    status,
+    fromDate,
+    toDate,
+    page = 1,
+    pageSize: requestedPageSize,
+} = {}) {
+    const currentPage = Math.max(1, Number(page) || 1);
+    const pageSize = await resolvePageSize(requestedPageSize);
+
+    const where = {};
+    // Admin chỉ giám sát tiền của hệ thống: ví PLATFORM (phí sàn) và ví Ban tổ chức.
+    // Ví cá nhân của khách hàng (USER) là tiền riêng của họ - nạp/rút/hoàn tiền -
+    // không liên quan tới doanh thu hay tiền của hệ thống nên bị loại khỏi đây.
+    if (walletId && String(walletId).trim()) where.walletId = String(walletId).trim();
+    if (userId && String(userId).trim()) where.wallet = { userId: String(userId).trim() };
+    else where.wallet = { OR: [{ ownerType: "PLATFORM" }, { user: { role: { roleName: "ORGANIZER" } } }] };
+    if (type && type !== "all") where.type = type;
+    if (status && status !== "all") where.status = status;
+    if (fromDate || toDate) {
+        where.createdAt = {};
+        if (fromDate) where.createdAt.gte = new Date(fromDate);
+        if (toDate) where.createdAt.lte = new Date(`${String(toDate).slice(0, 10)}T23:59:59.999`);
+    }
+
+    const [transactions, total, totalsByType] = await Promise.all([
+        prisma.walletTransaction.findMany({
+            where,
+            orderBy: { createdAt: "desc" },
+            skip: (currentPage - 1) * pageSize,
+            take: pageSize,
+            include: {
+                wallet: {
+                    select: {
+                        id: true,
+                        ownerType: true,
+                        balance: true,
+                        user: {
+                            select: {
+                                id: true,
+                                email: true,
+                                profile: { select: { fullName: true } },
+                                role: { select: { roleName: true } },
+                            },
+                        },
+                    },
+                },
+            },
+        }),
+        prisma.walletTransaction.count({ where }),
+        prisma.walletTransaction.groupBy({
+            by: ["type"],
+            where,
+            _sum: { amount: true },
+            _count: { _all: true },
+        }),
+    ]);
+
+    return {
+        transactions: await attachEventInfoToTransactions(transactions),
+        totalsByType: totalsByType.map((group) => ({
+            type: group.type,
+            count: group._count?._all || 0,
+            amount: group._sum?.amount || 0,
+        })),
         pagination: {
             currentPage,
             pageSize,
@@ -395,6 +598,9 @@ async function listAllTopups({ status, keyword, page = 1, pageSize: requestedPag
     const pageSize = await resolvePageSize(requestedPageSize);
 
     const where = {};
+    // Lượt nạp ví của khách hàng (USER) là tiền riêng của họ, không phải doanh thu
+    // hay tiền của hệ thống -> chỉ giám sát lượt nạp của Ban tổ chức / Admin.
+    where.user = { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } };
     if (status && status !== "all") where.status = status;
     if (keyword && typeof keyword === "string" && keyword.trim()) {
         const term = keyword.trim();
@@ -474,6 +680,7 @@ module.exports = {
     syncTopup,
     expireTopup,
     getWalletOverview,
+    listWalletTransactions,
     listWithdrawRequests,
     listAllTopups,
     getAdminWalletSummary,

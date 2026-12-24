@@ -20,7 +20,6 @@ export const FORM_PANEL_ERROR_CLASS =
 
 function FormPanel({
     title,
-    subtitle,
     icon: Icon,
     onClose,
     onSubmit,
@@ -54,7 +53,7 @@ function FormPanel({
             <div
                 role="dialog"
                 aria-modal="true"
-                className={`flex max-h-[90vh] w-full ${
+                className={`flex max-h-[100dvh] w-full ${
                     SIZE_CLASSES[size] || SIZE_CLASSES.md
                 } flex-col overflow-hidden rounded-2xl bg-white shadow-xl ${panelClassName}`}
             >
@@ -72,11 +71,6 @@ function FormPanel({
                             <h3 className="truncate text-lg font-semibold text-gray-900">
                                 {title}
                             </h3>
-                            {subtitle && (
-                                <p className="mt-0.5 text-xs text-gray-500">
-                                    {subtitle}
-                                </p>
-                            )}
                         </div>
                     </div>
 
@@ -97,11 +91,12 @@ function FormPanel({
                 {/* Body */}
                 <form
                     onSubmit={handleSubmit}
-                    className="flex min-h-0 flex-1 flex-col"
+                    className="flex min-h-0 flex-1 flex-col overflow-hidden"
                 >
                     <div
                         ref={bodyRef}
-                        className={`min-h-0 flex-1 overflow-y-auto ${bodyClassName}`}
+                        tabIndex={-1}
+                        className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${bodyClassName}`}
                     >
                         {error && (
                             <Alert variant="error">{error}</Alert>

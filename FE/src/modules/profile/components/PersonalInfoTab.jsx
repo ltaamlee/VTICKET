@@ -7,6 +7,8 @@ import {
     RotateCcw,
 } from "lucide-react";
 
+import AvatarUploader from "./AvatarUploader";
+
 const inputClass =
     "w-full rounded-lg border border-gray-300 px-4 py-2.5 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-50";
 
@@ -24,6 +26,7 @@ export default function PersonalInfoTab({
     saving,
     handleSubmit,
     handleResetForm,
+    onAvatarUpdated,
 }) {
     if (loading) {
         return (
@@ -52,6 +55,13 @@ export default function PersonalInfoTab({
                     Cập nhật thông tin dùng để nhận diện và liên hệ với bạn.
                 </p>
             </div>
+
+            {/* Avatar */}
+            <AvatarUploader
+                profile={profile}
+                loading={saving}
+                onAvatarUpdated={onAvatarUpdated}
+            />
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="p-6">

@@ -139,7 +139,6 @@ export default function WithdrawRequestModal({
         <>
             <FormPanel
                 title="Rút tiền về ngân hàng"
-                subtitle="Tiền được chi trả tự động về tài khoản đã xác minh của bạn"
                 icon={Banknote}
                 onClose={onClose}
                 onSubmit={handleSubmit}

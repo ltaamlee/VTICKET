@@ -54,7 +54,6 @@ const DEFAULT_SETTINGS = {
             SEPAY: { enabled: true, displayName: "SePay", logo: null },
             MOMO: { enabled: false, displayName: "MoMo", logo: "/images/payment/momo.png" },
             VNPAY: { enabled: false, displayName: "VNPay", logo: "/images/payment/vnpay.png" },
-            PAYOS: { enabled: false, displayName: "PayOS", logo: "/images/payment/payos.png" },
         },
     },
 

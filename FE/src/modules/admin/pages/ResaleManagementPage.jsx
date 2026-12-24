@@ -19,6 +19,7 @@ import Button from "../../../components/common/button/Button";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import IconButton from "../../../components/common/button/IconButton";
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import Toolbar from "../../../components/common/toolbar/Toolbar";
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import Pagination from "../../../components/common/Pagination";
@@ -41,8 +42,7 @@ import {
     getResaleStatus,
 } from "../../resale/constants/resaleConstants";
 import { ORDER_STATUS_META } from "../../../constants/orderStatus";
-
-const PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const DEFAULT_SETTINGS = {
     enabled: true,
@@ -138,6 +138,7 @@ function ResaleDetailDrawer({ id, onClose }) {
 
     return (
         <DetailPanel
+            icon={Ticket}
             title="Chi tiết tin bán lại"
             size="xl"
             onClose={onClose}
@@ -248,6 +249,7 @@ function ResaleDetailDrawer({ id, onClose }) {
 }
 
 export default function AdminResalePage() {
+    const PAGE_SIZE = useDefaultPageSize();
     const [filters, setFilters] = useState({
         keyword: "",
         status: "",
@@ -288,7 +290,7 @@ export default function AdminResalePage() {
             pageSize: PAGE_SIZE,
             ...filters,
         }),
-        [page, filters],
+        [page, filters, PAGE_SIZE],
     );
 
     const loadListings = useCallback(async () => {
@@ -418,11 +420,15 @@ export default function AdminResalePage() {
             const payload = { reason: reason.trim() };
 
             if (action === "hide") {
-                await hideAdminResaleListing(listing.id, payload);
-                setSuccess("Đã ẩn tin đăng và trả vé về người bán.");
+                const res = await hideAdminResaleListing(listing.id, payload);
+                setSuccess(
+                    `Đã ẩn tin đăng (${res?.data?.status || "CANCELLED"}), trả vé về người bán và gửi thông báo.`,
+                );
             } else {
-                await restoreAdminResaleListing(listing.id, payload);
-                setSuccess("Đã khôi phục tin đăng lên sàn.");
+                const res = await restoreAdminResaleListing(listing.id, payload);
+                setSuccess(
+                    `Đã khôi phục tin đăng (${res?.data?.status || "AVAILABLE"}) lên sàn.`,
+                );
             }
 
             setActiveAction(null);
@@ -453,9 +459,6 @@ export default function AdminResalePage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Quản lý sàn vé bán lại</h1>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Giám sát tin đăng, giao dịch và cấu hình sàn resale.
-                    </p>
                 </div>
                 <div className="flex items-center gap-2">
                     <Button
@@ -485,7 +488,7 @@ export default function AdminResalePage() {
                 </div>
             )}
 
-            <section aria-label="Chỉ số resale" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatsGrid columns={5} aria-label="Chỉ số resale">
                 {kpis.map((kpi) => (
                     <StatCard
                         key={kpi.label}
@@ -497,7 +500,7 @@ export default function AdminResalePage() {
                         loading={loading && !overview}
                     />
                 ))}
-            </section>
+            </StatsGrid>
             {configTab ? (
                 <form onSubmit={handleSaveSettings} className="space-y-4">
                     <DetailSection>
@@ -587,24 +590,31 @@ export default function AdminResalePage() {
                 </form>
             ) : (
                 <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-                    <Toolbar onReset={resetFilters}>
-                        <div className="min-w-[240px] flex-1">
+                    <Toolbar
+                        onReset={resetFilters}
+                        activeAdvancedCount={[filters.status, filters.eventId].filter(Boolean).length}
+                        advanced={
+                            <>
+                                <ResaleStatusFilter
+                                    value={filters.status}
+                                    onChange={(value) => setFilter("status", value)}
+                                />
+                                <SelectFilter
+                                    value={filters.eventId}
+                                    onChange={(value) => setFilter("eventId", value)}
+                                    placeholder="Tất cả sự kiện"
+                                    options={events.map((event) => ({ value: event.id, label: event.name }))}
+                                />
+                            </>
+                        }
+                    >
+                        <div className="min-w-0 flex-1">
                             <SearchInput
                                 value={filters.keyword}
                                 onChange={(value) => setFilter("keyword", value)}
                                 placeholder="Tìm sự kiện, mã vé, người bán..."
                             />
                         </div>
-                        <ResaleStatusFilter
-                            value={filters.status}
-                            onChange={(value) => setFilter("status", value)}
-                        />
-                        <SelectFilter
-                            value={filters.eventId}
-                            onChange={(value) => setFilter("eventId", value)}
-                            placeholder="Tất cả sự kiện"
-                            options={events.map((event) => ({ value: event.id, label: event.name }))}
-                        />
                     </Toolbar>
 
                     <ResaleTable
@@ -659,8 +669,8 @@ export default function AdminResalePage() {
                 }
                 description={
                     activeAction?.action === "hide"
-                        ? "Tin sẽ chuyển sang trạng thái đã hủy và vé được trả về cho người bán."
-                        : "Tin sẽ quay lại sàn và vé được giữ lại để bán."
+                        ? "Tin sẽ chuyển sang trạng thái bị ẩn, vé được trả về cho người bán và người bán sẽ nhận thông báo kèm lý do."
+                        : "Tin sẽ quay lại trạng thái đang bán và vé được giữ lại để bán."
                 }
                 variant={activeAction?.action === "hide" ? "danger" : "info"}
                 confirmText={activeAction?.action === "hide" ? "Ẩn tin" : "Khôi phục"}

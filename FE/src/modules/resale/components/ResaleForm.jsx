@@ -89,7 +89,6 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
         <FormPanel
             icon={Repeat2}
             title="Đăng bán lại vé"
-            subtitle="Chọn mức giá bán cho vé này của bạn"
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={loading}

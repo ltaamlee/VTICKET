@@ -12,7 +12,6 @@ export default function Modal({
     isOpen,
     onClose,
     title,
-    subtitle,
     children,
     footer,
     size = "md",
@@ -52,9 +51,6 @@ export default function Modal({
                         <h3 className="text-xl font-bold text-slate-900">
                             {title}
                         </h3>
-                        {subtitle && (
-                            <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-                        )}
                     </div>
                     <button
                         type="button"

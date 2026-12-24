@@ -21,7 +21,6 @@ const initialForm = {
     environment: "SANDBOX",
     providers: {
         SEPAY: { enabled: true, displayName: "SePay" },
-        PAYOS: { enabled: false, displayName: "PayOS" },
     },
 };
 
@@ -30,11 +29,6 @@ const providers = [
         key: "SEPAY",
         name: "SePay",
         logo: null,
-    },
-    {
-        key: "PAYOS",
-        name: "PayOS",
-        logo: "/images/payment/payos.png",
     },
 ];
 

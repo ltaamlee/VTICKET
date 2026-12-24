@@ -32,7 +32,7 @@ export function uploadForumImage(file) {
 
 export function getPosts({
     page = 1,
-    pageSize = 10,
+    pageSize,
     keyword = "",
     eventId = "",
     mine = false,

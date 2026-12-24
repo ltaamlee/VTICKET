@@ -4,11 +4,13 @@ import { apiRequest } from "../../../services/api";
  * Danh sách thông báo của người dùng.
  * @param {Object} params - { page, pageSize, status }
  */
-export function getNotifications({ page = 1, pageSize = 20, status } = {}) {
+export function getNotifications({ page = 1, pageSize, status } = {}) {
     const query = new URLSearchParams({
         page: String(page),
-        pageSize: String(pageSize),
     });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        query.set("pageSize", String(pageSize));
+    }
 
     if (status) query.append("status", status);
 

@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
-import { Wallet, Clock, Banknote } from "lucide-react";
+import { Wallet, ListOrdered, ArrowLeftRight } from "lucide-react";
 
 import Pagination from "../../../components/common/Pagination";
+import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
+import Tabs from "../../../components/common/Tabs";
 import { TableState } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
-import StatCard from "../../../components/common/stats/StatCard";
 import IconButton from "../../../components/common/button/IconButton";
 import { WithdrawStatusBadge } from "../../wallet/components/WalletStatCard";
 import WithdrawDetailPanel from "../../wallet/components/WithdrawDetailPanel";
+import WalletLedgerPanel from "../../wallet/components/WalletLedgerPanel";
 import { usePendingCounts } from "../../../contexts/PendingCountsContext";
 import {
     getAdminWalletSummary,
@@ -50,6 +53,7 @@ export default function WithdrawManagementPage() {
     const [detailTarget, setDetailTarget] = useState(null);
     const [organizerId, setOrganizerId] = useState("");
     const [organizers, setOrganizers] = useState([]);
+    const [tab, setTab] = useState("withdrawals");
 
     const { refreshPendingCounts } = usePendingCounts();
 
@@ -225,9 +229,9 @@ export default function WithdrawManagementPage() {
     return (
         <div className="space-y-6">
             <div>
-                <h1 className="text-2xl font-bold text-gray-900">Ví & Rút tiền</h1>
+                <h1 className="text-2xl font-bold text-gray-900">Ví &amp; Giao dịch</h1>
                 <p className="mt-1 text-sm text-gray-500">
-                    Duyệt yêu cầu rút tiền của Ban tổ chức/Admin và đối soát các giao dịch chi trả.
+                    Theo dõi ví người dùng và Ban tổ chức, duyệt yêu cầu rút tiền, tra cứu giao dịch nạp/rút/hoàn tiền.
                 </p>
             </div>
 
@@ -237,32 +241,43 @@ export default function WithdrawManagementPage() {
                 </Alert>
             )}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <StatsGrid columns={3}>
                 <StatCard
-                    label="Số dư ví hệ thống (Admin)"
+                    label="Số dư ví hệ thống"
                     value={summary?.platformWallet?.balance ?? 0}
-                    formatValue={(v) => formatVnd(v)}
                     icon={Wallet}
-                    iconBg="bg-rose-500"
-                    loading={!summary}
+                    iconBg="bg-emerald-600"
+                    formatValue={formatVnd}
                 />
                 <StatCard
                     label="Yêu cầu đang xử lý"
                     value={summary?.withdraw?.pendingCount ?? 0}
-                    icon={Clock}
-                    iconBg="bg-amber-500"
-                    loading={!summary}
+                    icon={ListOrdered}
+                    iconBg="bg-blue-600"
                 />
                 <StatCard
                     label="Tiền đang giữ chờ chi trả"
                     value={summary?.withdraw?.heldAmount ?? 0}
-                    formatValue={(v) => formatVnd(v)}
-                    icon={Banknote}
-                    iconBg="bg-emerald-600"
-                    loading={!summary}
+                    icon={ArrowLeftRight}
+                    iconBg="bg-amber-500"
+                    formatValue={formatVnd}
                 />
-            </div>
+            </StatsGrid>
 
+            {/* Tab: yêu cầu rút tiền | nạp ví | sổ cái giao dịch */}
+            <Tabs
+                tabs={[
+                    { id: "withdrawals", label: "Yêu cầu rút tiền", icon: ListOrdered },
+                    { id: "transactions", label: "Giao dịch ví", icon: ArrowLeftRight },
+                ]}
+                activeTab={tab}
+                onChange={setTab}
+            />
+
+            {tab === "transactions" && <WalletLedgerPanel kind={tab} />}
+
+            {tab === "withdrawals" && (
+            <>
             {/* Bộ lọc */}
             <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-wrap gap-1.5">
@@ -365,7 +380,7 @@ export default function WithdrawManagementPage() {
                                         <tr key={request.id} className="hover:bg-gray-50/60">
                                             <td className="px-3 py-4 text-gray-500 sm:px-4">
                                                 {((pagination?.currentPage || 1) - 1) *
-                                                    (pagination?.pageSize || 10) +
+                                                    (pagination?.pageSize || pageSize) +
                                                     index +
                                                     1}
                                             </td>
@@ -452,6 +467,8 @@ export default function WithdrawManagementPage() {
                     onClose={() => setDetailTarget(null)}
                     onChanged={refresh}
                 />
+            )}
+            </>
             )}
         </div>
     );

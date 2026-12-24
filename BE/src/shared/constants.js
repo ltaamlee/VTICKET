@@ -47,7 +47,7 @@ const SEAT_STATUSES = ["AVAILABLE", "RESERVED", "BOOKED", "BLOCKED"];
 
 const ORDER_HOLD_MS = 15 * 60 * 1000;
 const RESALE_PLATFORM_FEE_RATE = 2;
-const TOPUP_PROVIDER_LABELS = { SEPAY: "SePay", PAYOS: "PayOS" };
+const TOPUP_PROVIDER_LABELS = { SEPAY: "SePay" };
 
 module.exports = {
     ORDER_HOLD_MS,

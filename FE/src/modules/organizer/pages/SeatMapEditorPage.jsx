@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 
 import { useAlert } from "../../../contexts/AlertContext";
+import { Alert } from "../../../components/common/Arlet";
 import Button from "../../../components/common/button/Button";
 import useSeatMaps from "../seatmaps/editor/hooks/useSeatMaps";
 import SeatMapEditor from "../seatmaps/editor/SeatMapEditor";
@@ -90,9 +91,9 @@ function SeatMapEditorPage() {
                     Đang tải sơ đồ ghế...
                 </div>
             ) : seatMapId && !seatMapExists ? (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800">
+                <Alert variant="warning">
                     Không tìm thấy sơ đồ ghế cần chỉnh sửa.
-                </div>
+                </Alert>
             ) : !editorOpen ? (
                 <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-gray-200 bg-white text-sm text-gray-500">
                     Đang chuẩn bị trình thiết kế...

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useForumNotice } from "../../forum/hooks/useForumNotice";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     getForumComments,
     getForumPostDetail,
@@ -9,15 +10,12 @@ import {
     updateForumPostStatus,
 } from "../services/forumService";
 
-// Diễn đàn không phân trang ở FE: luôn lấy trang đầu với số dòng tối đa API cho phép.
-const FORUM_LIST_LIMIT = 100;
-
 export function useAdminForumModeration() {
-    const pageSize = FORUM_LIST_LIMIT;
+    const pageSize = useDefaultPageSize();
     const { notify } = useForumNotice();
 
     const [activeTab, setActiveTab] = useState("posts");
-    const page = 1;
+    const [page, setPage] = useState(1);
     const [keyword, setKeyword] = useState("");
     const [status, setStatus] = useState("");
     const [eventId, setEventId] = useState("");
@@ -28,7 +26,7 @@ export function useAdminForumModeration() {
 
     const [posts, setPosts] = useState([]);
     const [comments, setComments] = useState([]);
-    const [, setPagination] = useState({
+    const [pagination, setPagination] = useState({
         currentPage: 1,
         totalPages: 1,
         totalItems: 0,
@@ -165,18 +163,22 @@ export function useAdminForumModeration() {
         setKeyword("");
         setStatus("");
         setPostIdFilter(null);
+        setPage(1);
     }, []);
 
     const handleKeywordSubmit = useCallback((nextKeyword) => {
         setKeyword(nextKeyword);
+        setPage(1);
     }, []);
 
     const handleStatusChange = useCallback((nextStatus) => {
         setStatus(nextStatus);
+        setPage(1);
     }, []);
 
     const handleEventIdChange = useCallback((nextEventId) => {
         setEventId(nextEventId);
+        setPage(1);
     }, []);
 
     const handleClearPostFilter = useCallback(() => {
@@ -188,6 +190,7 @@ export function useAdminForumModeration() {
         setStatus("");
         setEventId("");
         setPostIdFilter(null);
+        setPage(1);
     }, []);
 
     const filterCommentsByPost = useCallback((post) => {
@@ -196,6 +199,7 @@ export function useAdminForumModeration() {
         setStatus("");
         setPostIdFilter({ id: post.id, title: post.title });
         setActiveTab("comments");
+        setPage(1);
     }, []);
 
     const loadPostDetail = useCallback(async (postId, { silent = false } = {}) => {
@@ -289,6 +293,8 @@ export function useAdminForumModeration() {
         filterCommentsByPost,
         stats,
         statsLoading,
+        pagination,
+        setPage,
         posts,
         comments,
         loading,

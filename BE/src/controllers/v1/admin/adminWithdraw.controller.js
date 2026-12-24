@@ -51,6 +51,21 @@ class AdminWithdrawController {
         return sendResponse(res, 200, "Lấy danh sách lượt nạp tiền thành công", result);
     });
 
+    // GET /admin/wallet/transactions - tra cứu sổ cái ví toàn hệ thống
+    listWalletTransactions = asyncHandler(async (req, res) => {
+        const result = await this.walletService.listWalletTransactions({
+            walletId: req.query.walletId,
+            userId: req.query.userId,
+            type: req.query.type,
+            status: req.query.status,
+            fromDate: req.query.fromDate,
+            toDate: req.query.toDate,
+            page: req.query.page,
+            pageSize: req.query.pageSize,
+        });
+        return sendResponse(res, 200, "Lấy lịch sử giao dịch ví thành công", result);
+    });
+
     // POST /admin/withdrawals/:id/approve - duyệt yêu cầu rút tiền của Organizer
     approveWithdrawRequest = asyncHandler(async (req, res) => {
         const result = await this.withdrawals.approveWithdraw(req.params.id, req.user.id);
@@ -84,6 +99,7 @@ Object.assign(instance, {
     reject: instance.rejectWithdrawRequest,
     reconcile: instance.reconcileWithdrawRequest,
     listTopups: instance.listTopupRequests,
+    transactions: instance.listWalletTransactions,
 });
 
 module.exports = instance;

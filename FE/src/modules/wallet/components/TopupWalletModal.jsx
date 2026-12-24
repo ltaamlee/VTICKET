@@ -2,7 +2,7 @@ import { useState } from "react";
 import { X, Wallet, ArrowRight } from "lucide-react";
 
 import { Alert } from "../../../components/common/Arlet";
-import { createTopup, createTopupPayos } from "../services/walletService";
+import { createTopup } from "../services/walletService";
 import { formatVnd } from "../constants/walletConstants";
 
 const MIN_AMOUNT = 10000;
@@ -29,14 +29,13 @@ export default function TopupWalletModal({
     onClose,
     onSuccess,
     sepayEnabled = true,
-    payosEnabled = false,
 }) {
     const [amount, setAmount] = useState("");
-    const [method, setMethod] = useState(sepayEnabled ? "SEPAY" : payosEnabled ? "PAYOS" : "");
+    const [method, setMethod] = useState(sepayEnabled ? "SEPAY" : "");
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
 
-    const noGatewayAvailable = !sepayEnabled && !payosEnabled;
+    const noGatewayAvailable = !sepayEnabled;
     const numericAmount = Number(String(amount).replace(/[^\d]/g, "")) || 0;
 
     const handleSubmit = async (event) => {
@@ -55,15 +54,6 @@ export default function TopupWalletModal({
 
         try {
             setSubmitting(true);
-
-            if (method === "PAYOS") {
-                const res = await createTopupPayos({ amount: numericAmount });
-                const data = res.data || {};
-                if (!data.checkoutUrl) throw new Error("Không nhận được link thanh toán PayOS");
-                onSuccess?.(`Đang chuyển tới PayOS cho lượt nạp ${data.topup?.reference || ""}`.trim());
-                window.location.href = data.checkoutUrl;
-                return;
-            }
 
             const res = await createTopup({ amount: numericAmount });
             const { checkout, topup } = res.data || {};
@@ -166,18 +156,6 @@ export default function TopupWalletModal({
                                             className="h-4 w-4 accent-emerald-600"
                                         />
                                         Chuyển khoản ngân hàng (SePay)
-                                    </label>
-                                )}
-                                {payosEnabled && (
-                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
-                                        <input
-                                            type="radio"
-                                            name="topupMethod"
-                                            checked={method === "PAYOS"}
-                                            onChange={() => setMethod("PAYOS")}
-                                            className="h-4 w-4 accent-emerald-600"
-                                        />
-                                        Cổng PayOS (QR / thẻ)
                                     </label>
                                 )}
                             </div>

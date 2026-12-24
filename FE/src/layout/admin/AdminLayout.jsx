@@ -8,6 +8,24 @@ import { Home, LogOut, ChevronDown } from "lucide-react";
 
 function AdminLayout() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
+    const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+        try {
+            return localStorage.getItem("vticket:admin-sidebar-collapsed") === "1";
+        } catch {
+            return false;
+        }
+    });
+
+    const toggleSidebarCollapse = () => {
+        setSidebarCollapsed((prev) => {
+            const next = !prev;
+            try {
+                localStorage.setItem("vticket:admin-sidebar-collapsed", next ? "1" : "0");
+            } catch {
+            }
+            return next;
+        });
+    };
     const [showAdminMenu, setShowAdminMenu] = useState(false);
     const adminMenuRef = useRef(null);
     const navigate = useNavigate();
@@ -45,10 +63,12 @@ function AdminLayout() {
                 sidebarOpen={sidebarOpen}
                 setSidebarOpen={setSidebarOpen}
                 onLogout={handleLogout}
+                collapsed={sidebarCollapsed}
+                onToggleCollapse={toggleSidebarCollapse}
             />
 
             {/* Nội dung chính */}
-            <div className="min-h-screen sm:ml-64">
+            <div className={`min-h-screen transition-[margin] duration-300 ${sidebarCollapsed ? "sm:ml-20" : "sm:ml-64"}`}>
                 {/* Header */}
                 <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6 lg:px-8">
                     <div className="flex items-center gap-3">

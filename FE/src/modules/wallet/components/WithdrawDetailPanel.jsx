@@ -218,9 +218,6 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
         <>
             <DetailPanel
                 title="Yêu cầu rút tiền"
-                subtitle={
-                    request?.requestCode ? <span className="font-mono">{request.requestCode}</span> : null
-                }
                 icon={Banknote}
                 size="xl"
                 onClose={onClose}

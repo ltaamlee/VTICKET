@@ -20,6 +20,8 @@ app.use(
   cors({
     origin: allowedOrigins,
     credentials: true,
+    // Cho phép FE đọc tên file khi tải báo cáo (Excel/CSV).
+    exposedHeaders: ['Content-Disposition'],
   })
 );
 app.use(express.json());

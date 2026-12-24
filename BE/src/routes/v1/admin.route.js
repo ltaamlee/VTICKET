@@ -17,6 +17,8 @@ const adminWithdrawController = require("../../controllers/v1/admin/adminWithdra
 const adminSupportController = require("../../controllers/v1/admin/adminSupport.controller");
 const adminResaleController = require("../../controllers/v1/admin/adminResale.controller");
 const adminOrderController = require("../../controllers/v1/admin/adminOrder.controller");
+const revenueController = require("../../controllers/v1/revenue/revenue.controller");
+const reportController = require("../../controllers/v1/report/report.controller");
 
 router.use(authenticate);
 router.use(authorize("ADMIN"));
@@ -38,6 +40,11 @@ router.get("/pending-counts", adminDashboardController.getPendingCounts);
 // Quản lý đơn hàng
 router.get("/orders", adminOrderController.getOrders);
 router.get("/orders/:id", adminOrderController.getOrderDetail);
+
+// Doanh thu (chỉ đọc: doanh số vé, phí nền tảng, hoàn trả, đối soát, kỳ đối soát)
+router.get("/revenue", revenueController.getAdminReport);
+// Xuất báo cáo doanh thu ra file Excel/CSV (?format=xlsx|csv)
+router.get("/revenue/export", reportController.exportAdminReport);
 
 // Users
 router.get("/users", adminUserController.getUsers)
@@ -97,6 +104,7 @@ router.post("/withdrawals/:id/approve", adminWithdrawController.approve);
 router.post("/withdrawals/:id/reject", adminWithdrawController.reject);
 router.post("/withdrawals/:id/reconcile", adminWithdrawController.reconcile);
 router.get("/topups", adminWithdrawController.listTopups);
+router.get("/wallet/transactions", adminWithdrawController.transactions);
 
 // Hỗ trợ khách hàng qua email
 router.get("/support/stats", adminSupportController.stats);

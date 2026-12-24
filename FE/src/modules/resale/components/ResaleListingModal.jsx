@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Ticket } from "lucide-react";
 
 import Modal from "../../../components/common/Modal";
 import ResalePurchaseConfirmModal from "./ResalePurchaseConfirmModal";
@@ -67,12 +68,12 @@ export default function ResaleListingModal({ listing, onClose }) {
 
     return (
         <>
-        <Modal
-            isOpen
-            onClose={onClose}
-            title={event.name || "Chi tiết vé bán lại"}
-            subtitle="Thông tin tin đăng bán lại"
-            size="lg"
+            <Modal
+                isOpen
+                onClose={onClose}
+                title={event.name || "Chi tiết vé bán lại"}
+                icon={Ticket}
+                size="lg"
             footer={
                 <div className="flex items-center justify-between gap-3">
                     <div>

@@ -131,7 +131,6 @@ enum PaymentMethod {
   ZALOPAY
   CASH
   SEPAY
-  PAYOS
   WALLET
 }
 
@@ -585,29 +584,6 @@ model SeatAllocation {
 
   @@index([orderId])
   @@map("seatAllocations")
-}
-
-model PayosIntent {
-  id            String   @id @default(auto()) @map("_id") @db.ObjectId
-  // Mã đơn (số nguyên) gửi cho payOS; payOS trả lại trong webhook/return.
-  orderCode     Int      @unique
-  // Đích thanh toán: ORDER (đơn vé) hoặc TOPUP (nạp ví)
-  targetType    String   @default("ORDER")
-  targetId      String   @db.ObjectId
-  orderId       String?  @db.ObjectId
-  userId        String   @db.ObjectId
-  amount        Float
-  paymentLinkId String?
-  checkoutUrl   String?
-  qrCode        String?
-  status        String   @default("PENDING") // PENDING | PAID | CANCELLED | EXPIRED
-  paidAt        DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  @@index([orderId])
-  @@index([userId, createdAt])
-  @@map("payosIntents")
 }
 
 model SePayNotification {

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from "reac
 import Header from "../../../layout/Header";
 import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
-import { cancelOrder, createCheckout, createPayosCheckout, getOrder, payOrderWithWallet, syncPayosOrder } from "../services/orderService";
+import { cancelOrder, createCheckout, getOrder, payOrderWithWallet } from "../services/orderService";
 import { getMyWallet } from "../../wallet/services/walletService";
 import { formatVnd } from "../../wallet/constants/walletConstants";
 import { getProfile, updateProfile } from "../../profile/services/profileService";
@@ -70,11 +70,7 @@ export default function OrderPage() {
         let timeout;
         async function refresh() {
             try {
-                // Quay về từ PayOS: đối soát chủ động với payOS trước khi tải đơn.
-                if (searchParams.get("provider") === "payos" && searchParams.get("payment") === "success") {
-                    await syncPayosOrder(id).catch(() => {});
-                }
-                const response = await getOrder(id, { sync: searchParams.get("payment") === "success" && searchParams.get("provider") !== "payos" });
+                const response = await getOrder(id, { sync: searchParams.get("payment") === "success" });
                 if (!cancelled) {
                     setNow(Date.now());
                     if (response.data.serverTime) setOffset(new Date(response.data.serverTime).getTime() - Date.now());
@@ -200,24 +196,6 @@ export default function OrderPage() {
         }
     }
 
-    async function payWithPayos() {
-        setPaying(true);
-        setError("");
-        try {
-            const response = await createPayosCheckout(id);
-            const { checkoutUrl } = response.data || {};
-            const target = new URL(checkoutUrl);
-            if (target.protocol !== "https:") {
-                throw new Error("Địa chỉ cổng thanh toán không hợp lệ");
-            }
-            allowLeaveRef.current = true;
-            window.location.href = target.href;
-        } catch (err) {
-            setError(err.message || "Không thể chuyển đến PayOS");
-            setPaying(false);
-        }
-    }
-
     const totalTickets = order?.items?.reduce((sum, item) => sum + (item.quantity || 0), 0) || 0;
     const canPay = order?.status === "PENDING_PAYMENT";
     const walletInsufficient =
@@ -312,20 +290,6 @@ export default function OrderPage() {
                                                         </span>
                                                     </label>
                                                 )}
-                                                {(order.paymentOptions?.payos ?? true) && (
-                                                    <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
-                                                        <span className="flex items-center gap-2.5">
-                                                            <input
-                                                                type="radio"
-                                                                name="payMethod"
-                                                                checked={payMethod === "PAYOS"}
-                                                                onChange={() => setPayMethod("PAYOS")}
-                                                                className="h-4 w-4 text-blue-600 focus:ring-blue-500"
-                                                            />
-                                                            Cổng PayOS (QR / thẻ)
-                                                        </span>
-                                                    </label>
-                                                )}
                                                 <label className="flex cursor-pointer items-center justify-between gap-2 py-3 text-sm text-slate-700">
                                                     <span className="flex items-center gap-2.5">
                                                         <input
@@ -362,7 +326,7 @@ export default function OrderPage() {
                                         </label>
                                         <button
                                             type="button"
-                                            onClick={payMethod === "WALLET" ? payWithWallet : payMethod === "PAYOS" ? payWithPayos : pay}
+                                            onClick={payMethod === "WALLET" ? payWithWallet : pay}
                                             disabled={payDisabled}
                                             className="w-full rounded-md bg-blue-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
                                         >
@@ -370,9 +334,7 @@ export default function OrderPage() {
                                                 ? "Đang xử lý..."
                                                 : payMethod === "WALLET"
                                                     ? "Thanh toán bằng ví"
-                                                    : payMethod === "PAYOS"
-                                                        ? "Thanh toán qua PayOS"
-                                                        : "Thanh toán qua SePay"}
+                                                    : "Thanh toán qua SePay"}
                                         </button>
                                     </>
                                 )}

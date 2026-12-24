@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-function Tabs({ tabs, defaultTab, activeTab: controlledTab, onChange }) {
+function Tabs({ tabs, defaultTab, activeTab: controlledTab, onChange, className = "" }) {
     const [uncontrolledTab, setUncontrolledTab] = useState(
         defaultTab || tabs[0]?.id
     );
@@ -14,7 +14,7 @@ function Tabs({ tabs, defaultTab, activeTab: controlledTab, onChange }) {
     };
 
     return (
-        <div className="w-full overflow-x-auto border-b border-gray-200">
+        <div className={`w-full overflow-x-auto border-b border-gray-200 ${className}`}>
             <div className="flex min-w-max items-center gap-1">
                 {tabs.map((tab) => {
                     const Icon = tab.icon;

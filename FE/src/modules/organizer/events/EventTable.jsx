@@ -9,18 +9,21 @@ import EventDetailModal from "./modals/EventDetailModal";
 import EventFormModal from "./modals/EventFormModal";
 import EventDeleteModal from "./modals/EventDeleteModal";
 import { getEventDetail } from "../services/eventService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function EventTable({
     events = [],
     categories = [],
     loading = false,
     currentPage = 1,
-    pageSize = 10,
+    pageSize,
     onRefresh,
     onAlert,
     onManageSeatMaps,
     seatMapRefreshKey = 0,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [modalType, setModalType] = useState(null);
 
@@ -131,7 +134,7 @@ function EventTable({
                                 return (
                                     <tr key={event.id} className="hover:bg-gray-50">
                                         <td className="px-3 py-4 sm:px-4">
-                                            {(currentPage - 1) * pageSize + index + 1}
+                                            {(currentPage - 1) * size + index + 1}
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">

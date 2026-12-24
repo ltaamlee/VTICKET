@@ -16,6 +16,8 @@ const organizerDashboardController = require("../../controllers/v1/organizer/org
 const organizerEventSessionController = require("../../controllers/v1/organizer/organizerEventSession.controller");
 const organizerResaleController = require("../../controllers/v1/organizer/organizerResale.controller");
 const organizerOrderController = require("../../controllers/v1/organizer/organizerOrder.controller");
+const revenueController = require("../../controllers/v1/revenue/revenue.controller");
+const reportController = require("../../controllers/v1/report/report.controller");
 
 // ==========================================
 // 1. NHÓM ĐĂNG KÝ LÀM BAN TỔ CHỨC (Cần đăng nhập)
@@ -30,7 +32,11 @@ router.use(authenticate);
 router.use(authorize("ORGANIZER"));
 router.get("/categories", organizerCategoryController.getCategories);
 router.get("/dashboard", organizerDashboardController.getDashboardData);
-router.get("/dashboard/revenue", organizerDashboardController.getRevenueReport);
+// Doanh thu - điểm vào chính (giữ alias /dashboard/revenue cho link cũ).
+router.get("/revenue", revenueController.getOrganizerReport);
+router.get("/dashboard/revenue", revenueController.getOrganizerReport);
+// Xuất báo cáo doanh thu ra file Excel/CSV (?format=xlsx|csv)
+router.get("/revenue/export", reportController.exportOrganizerReport);
 
 // Orders (chỉ các đơn có vé thuộc sự kiện của organizer hiện tại)
 router.get("/orders", organizerOrderController.getOrders);

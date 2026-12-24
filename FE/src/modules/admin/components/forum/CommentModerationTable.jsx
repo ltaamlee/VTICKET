@@ -2,19 +2,25 @@ import { CornerDownRight, MessageSquare } from "lucide-react";
 import { formatFullDateTime } from "../../../forum/utils/forumHelpers";
 import { TableStateRow } from "../../../../components/common/table/TableState";
 import { ModerationActions, ModerationStatusBadge } from "./ModerationControls";
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
 
 export default function CommentModerationTable({
     comments = [],
     loading = false,
+    currentPage = 1,
+    pageSize,
     onViewPost,
     onModerateComment,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     return (
         <>
             <div className="table-shell overflow-x-auto rounded-xl border border-gray-200 bg-white">
                 <table className="admin-table w-full table-fixed text-left text-sm text-gray-900">
                     <thead className="text-xs">
                         <tr>
+                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
                             <th className="px-3 py-4 sm:px-4">Nội dung bình luận</th>
                             <th className="hidden w-40 px-3 py-4 md:table-cell md:px-4">Thuộc bài viết</th>
                             <th className="hidden w-40 px-3 py-4 lg:table-cell lg:px-4">Tác giả</th>
@@ -27,20 +33,23 @@ export default function CommentModerationTable({
                     <tbody className="divide-y divide-gray-100">
                         {loading ? (
                             <TableStateRow
-                                colSpan={6}
+                                colSpan={7}
                                 state="loading"
                                 title="Đang tải danh sách bình luận..."
                             />
                         ) : comments.length === 0 ? (
                             <TableStateRow
-                                colSpan={6}
+                                colSpan={7}
                                 state="empty"
                                 title="Không có bình luận nào"
                                 description="Thử thay đổi bộ lọc trạng thái hoặc từ khóa tìm kiếm."
                             />
                         ) : (
-                            comments.map((comment) => (
+                            comments.map((comment, index) => (
                                 <tr key={comment.id} className="hover:bg-gray-50/70">
+                                    <td className="px-3 py-4 text-gray-500 sm:px-4">
+                                        {(currentPage - 1) * size + index + 1}
+                                    </td>
                                     <td className="px-3 py-4 sm:px-4">
                                         {comment.parentPreview && (
                                             <div className="mb-1.5 flex items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">

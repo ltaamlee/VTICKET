@@ -1,6 +1,7 @@
 import { FileText, MessageSquare } from "lucide-react";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Alert } from "../../../components/common/Arlet";
+import Pagination from "../../../components/common/Pagination";
 import Tabs from "../../../components/common/Tabs";
 import CommentModerationTable from "../components/forum/CommentModerationTable";
 import { getModerationConfirmConfig } from "../components/forum/forumModerationConfig";
@@ -9,13 +10,28 @@ import ForumStatsCards from "../components/forum/ForumStatsCards";
 import PostModerationDetailModal from "../components/forum/PostModerationDetailModal";
 import PostModerationTable from "../components/forum/PostModerationTable";
 import { useAdminForumModeration } from "../hooks/useAdminForumModeration";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const moderationTabs = [
     { id: "posts", label: "Quản lý bài viết", icon: FileText },
     { id: "comments", label: "Quản lý bình luận", icon: MessageSquare },
 ];
 
+function ForumListPagination({ pagination, onPageChange }) {
+    if (!pagination || (pagination.totalPages || 1) <= 1) return null;
+    return (
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <Pagination
+                page={pagination.currentPage || 1}
+                totalPages={pagination.totalPages || 1}
+                onPageChange={onPageChange}
+            />
+        </div>
+    );
+}
+
 function ForumManagement() {
+    const pageSize = useDefaultPageSize();
     const {
         activeTab,
         handleTabChange,
@@ -31,6 +47,8 @@ function ForumManagement() {
         filterCommentsByPost,
         stats,
         statsLoading,
+        pagination,
+        setPage,
         posts,
         comments,
         loading,
@@ -101,24 +119,40 @@ function ForumManagement() {
             )}
 
             {activeTab === "posts" ? (
-                <PostModerationTable
-                    posts={posts}
-                    loading={loading}
-                    onViewPost={openPostDetail}
-                    onFilterCommentsByPost={filterCommentsByPost}
-                    onModeratePost={(post, nextStatus) =>
-                        requestModeration("post", post, nextStatus)
-                    }
-                />
+                <>
+                    <PostModerationTable
+                        posts={posts}
+                        loading={loading}
+                        currentPage={pagination.currentPage}
+                        pageSize={pageSize}
+                        onViewPost={openPostDetail}
+                        onFilterCommentsByPost={filterCommentsByPost}
+                        onModeratePost={(post, nextStatus) =>
+                            requestModeration("post", post, nextStatus)
+                        }
+                    />
+                    <ForumListPagination
+                        pagination={pagination}
+                        onPageChange={setPage}
+                    />
+                </>
             ) : (
-                <CommentModerationTable
-                    comments={comments}
-                    loading={loading}
-                    onViewPost={openPostDetail}
-                    onModerateComment={(comment, nextStatus) =>
-                        requestModeration("comment", comment, nextStatus)
-                    }
-                />
+                <>
+                    <CommentModerationTable
+                        comments={comments}
+                        loading={loading}
+                        currentPage={pagination.currentPage}
+                        pageSize={pageSize}
+                        onViewPost={openPostDetail}
+                        onModerateComment={(comment, nextStatus) =>
+                            requestModeration("comment", comment, nextStatus)
+                        }
+                    />
+                    <ForumListPagination
+                        pagination={pagination}
+                        onPageChange={setPage}
+                    />
+                </>
             )}
 
             <PostModerationDetailModal

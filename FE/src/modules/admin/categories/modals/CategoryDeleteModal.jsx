@@ -4,21 +4,22 @@ import ConfirmModal from "../../../../components/common/ConfirmModal";
 
 function CategoryDeleteModal({ category, onClose, onSuccess, onAlert }) {
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
 
     if (!category) return null;
 
+    const eventCount = category?.eventCount ?? category?._count?.events ?? 0;
+
     const handleDelete = async () => {
         setLoading(true);
-        setError("");
 
         try {
             await deleteCategory(category.id);
             onSuccess?.("Xóa danh mục thành công!");
         } catch (err) {
             const message = err.message || "Xóa danh mục thất bại!";
-            setError(message);
+            // Từ chối xóa (5a/5b): báo lỗi rồi đóng thông báo, quay lại danh sách
             onAlert?.("error", message);
+            onClose?.();
         } finally {
             setLoading(false);
         }
@@ -33,17 +34,30 @@ function CategoryDeleteModal({ category, onClose, onSuccess, onAlert }) {
             message="Bạn có chắc chắn muốn xóa danh mục này không?"
             description={
                 <>
-                    Danh mục{" "}
-                    <span className="font-semibold text-gray-700">
-                        {category.name}
-                    </span>{" "}
-                    sẽ bị xóa khỏi hệ thống. Thao tác này có thể ảnh hưởng đến
-                    các sự kiện đang sử dụng danh mục.
-                    {error && (
-                        <p className="mt-2 text-xs font-medium text-red-600">
-                            {error}
+                    <div className="space-y-1">
+                        <p>
+                            Tên danh mục:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {category.name}
+                            </span>
                         </p>
-                    )}
+                        <p>
+                            Slug:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {category.slug || "Chưa có slug"}
+                            </span>
+                        </p>
+                        <p>
+                            Số sự kiện đang sử dụng:{" "}
+                            <span className="font-semibold text-gray-700">
+                                {eventCount}
+                            </span>
+                        </p>
+                    </div>
+                    <p className="mt-2">
+                        Danh mục sẽ bị xóa vĩnh viễn khỏi hệ thống và không thể
+                        hiển thị trong danh sách danh mục nữa.
+                    </p>
                 </>
             }
             variant="danger"

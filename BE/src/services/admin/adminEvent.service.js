@@ -3,6 +3,7 @@ const { EventStatus, isValidEventStatus, getEventStatus, syncEndedEvents } = req
 const notificationService = require("../notification/notification.service");
 const BaseService = require("../public/base.service");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { assertNoVenueTimeConflict } = require("../../shared/venueConflict");
 
 const notDraft = {
     status: {
@@ -435,6 +436,14 @@ class AdminEventService extends BaseService {
             );
         }
 
+        // Chặn duyệt nếu địa điểm + khung giờ đang bị sự kiện khác chiếm (kể cả organizer khác).
+        await assertNoVenueTimeConflict({
+            location: event.location,
+            startAt: event.startAt,
+            endAt: event.endAt,
+            excludeEventId: event.id,
+        });
+
         const updated = await prisma.event.update({
             where: {
                 id: eventId,
@@ -548,6 +557,14 @@ class AdminEventService extends BaseService {
                 "Chỉ có thể mở khóa sự kiện đang bị khóa"
             );
         }
+
+        // Chặn mở khoá nếu trong lúc bị khoá đã có sự kiện khác chiếm địa điểm + khung giờ này.
+        await assertNoVenueTimeConflict({
+            location: event.location,
+            startAt: event.startAt,
+            endAt: event.endAt,
+            excludeEventId: event.id,
+        });
 
         const updated = await prisma.event.update({
             where: {

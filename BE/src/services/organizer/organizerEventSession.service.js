@@ -1,5 +1,6 @@
 const prisma = require("../../config/prisma");
 const BaseService = require("../public/base.service");
+const { findVenueTimeConflict } = require("../../shared/venueConflict");
 
 class EventSessionService extends BaseService {
     validateObjectId(id, fieldName) {
@@ -165,6 +166,20 @@ class EventSessionService extends BaseService {
 
             const event = await this.getOrganizerEvent(eventId, organizerId);
 
+            // Chặn tạo suất diễn trùng địa điểm + khung giờ với sự kiện/suất diễn của organizer khác.
+            const venueConflict = await findVenueTimeConflict({
+                location: event.location,
+                startAt,
+                endAt,
+                excludeEventId: eventId,
+            });
+            if (venueConflict.conflict) {
+                this.throwError(
+                    `Khung giờ suất diễn này trùng với sự kiện "${venueConflict.conflict.name}" tại cùng địa điểm`,
+                    409
+                );
+            }
+
             // Validate time range
             const startAt = new Date(data.startAt);
             const endAt = new Date(data.endAt);
@@ -307,6 +322,19 @@ class EventSessionService extends BaseService {
                 if (overlappingSession) {
                     this.throwError(
                         "Thời gian này trùng với suất diễn khác"
+                    );
+                }
+
+                const venueConflict = await findVenueTimeConflict({
+                    location: event.location,
+                    startAt,
+                    endAt,
+                    excludeEventId: eventId,
+                });
+                if (venueConflict.conflict) {
+                    this.throwError(
+                        `Khung giờ suất diễn này trùng với sự kiện "${venueConflict.conflict.name}" tại cùng địa điểm`,
+                        409
                     );
                 }
             }

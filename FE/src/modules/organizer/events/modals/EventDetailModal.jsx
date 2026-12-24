@@ -3,6 +3,7 @@ import RichText from "../../../../components/common/editor/RichText";
 import { Repeat2, X, CalendarDays, CalendarClock, MapPin, Tag, Clock, FileText, Link, Send, Image as ImageIcon, ClipboardCheck, Armchair, Users, Mail, Phone, ShieldCheck, AlertCircle, Video, Save, LoaderCircle } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
+import { Alert } from "../../../../components/common/Arlet";
 import DetailPanel from "../../../../components/common/form/DetailPanel";
 import Tabs from "../../../../components/common/Tabs";
 import { BADGE_TONES } from "../../../../components/common/badge/Badge";
@@ -322,8 +323,8 @@ function EventDetailModal({
 
     return (
         <DetailPanel
+            icon={CalendarDays}
             title="Chi tiết sự kiện"
-            subtitle="Thông tin chi tiết và trạng thái sự kiện"
             onClose={onClose}
             size="xl"
             overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 sm:p-5"
@@ -591,11 +592,11 @@ function EventDetailModal({
                                 Lý do từ chối
                             </SectionTitle>
 
-                            <div className="rounded-xl border border-red-100 bg-red-50/70 p-5">
-                                <p className="whitespace-pre-line text-sm leading-6 text-red-700">
+                            <Alert variant="error" title="Lý do từ chối">
+                                <p className="whitespace-pre-line leading-6">
                                     {rejectReason}
                                 </p>
-                            </div>
+                            </Alert>
                         </div>
                     )}
 
@@ -689,23 +690,11 @@ function EventDetailModal({
 
                     {/* APPROVAL INFORMATION */}
                     {isPending && (
-                        <div className="flex items-start gap-3 rounded-xl border border-amber-100 bg-amber-50/70 p-4">
-                            <ClipboardCheck
-                                size={20}
-                                className="mt-0.5 shrink-0 text-amber-600"
-                            />
-
-                            <div>
-                                <p className="text-sm font-semibold text-amber-800">
-                                    Sự kiện đang chờ phê duyệt
-                                </p>
-                                <p className="mt-1 text-xs leading-5 text-amber-700">
-                                    {isAdmin
-                                        ? "Hãy kiểm tra thông tin, sơ đồ ghế và giá vé trước khi duyệt hoặc từ chối."
-                                        : "Sự kiện đã được gửi đến Admin. Vui lòng chờ kết quả xét duyệt."}
-                                </p>
-                            </div>
-                        </div>
+                        <Alert variant="warning" title="Sự kiện đang chờ phê duyệt">
+                            {isAdmin
+                                ? "Hãy kiểm tra thông tin, sơ đồ ghế và giá vé trước khi duyệt hoặc từ chối."
+                                : "Sự kiện đã được gửi đến Admin. Vui lòng chờ kết quả xét duyệt."}
+                        </Alert>
                     )}
                 </div>
 

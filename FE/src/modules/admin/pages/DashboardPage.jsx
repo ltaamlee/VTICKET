@@ -10,6 +10,7 @@ import {
 
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { EVENT_STATUS_META, getEventStatusMeta } from "../../../constants/eventStatus";
 import { getDashboardData, getRecentActivities } from "../services/dashboardService";
 import DashboardPanel, { PanelEmpty, PanelSkeleton } from "../dashboard/DashboardPanel";
@@ -156,7 +157,7 @@ function AdminDashboardPage() {
             )}
 
             {/* KPI Cards */}
-            <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatsGrid columns={4} gap="gap-4" aria-label="Chỉ số chính">
                 <StatCard
                     label="Tổng người dùng"
                     value={kpis.users?.total}
@@ -188,7 +189,7 @@ function AdminDashboardPage() {
                     growth={kpis.revenue?.growth}
                     loading={loading}
                 />
-            </section>
+            </StatsGrid>
 
             {/* Analytics */}
             <section className="grid gap-4 lg:grid-cols-3">

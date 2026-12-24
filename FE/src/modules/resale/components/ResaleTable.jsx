@@ -3,6 +3,7 @@ import IconButton from "../../../components/common/button/IconButton";
 import { TableStateRow } from "../../../components/common/table/TableState";
 import SelectFilter from "../../../components/common/toolbar/SelectFilter";
 import { formatResalePrice } from "../constants/resaleConstants";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 export const RESALE_STATUS_OPTIONS = [
     { value: "AVAILABLE", label: "Đang bán" },
@@ -83,12 +84,14 @@ export default function ResaleTable({
     listings = [],
     loading = false,
     page = 1,
-    pageSize = 10,
+    pageSize,
     onView,
     renderActions,
     emptyTitle = "Không có tin đăng phù hợp",
     emptyDescription = "Thử đổi bộ lọc hoặc trạng thái.",
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     return (
         <div className="table-shell">
             <table className="admin-table w-full min-w-[760px] table-fixed text-left text-sm">
@@ -120,7 +123,7 @@ export default function ResaleTable({
                             return (
                                 <tr key={listing.id} className="hover:bg-gray-50">
                                     <td className="px-3 py-4 text-gray-500">
-                                        {(page - 1) * pageSize + index + 1}
+                                        {(page - 1) * size + index + 1}
                                     </td>
                                     <td className="px-3 py-4">
                                         <p className="truncate font-semibold text-gray-900">

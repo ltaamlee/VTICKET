@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef } from "react";
-import { AlertTriangle, Calendar, MessageCircle, MessageSquare, X } from "lucide-react";
+import { AlertTriangle, Calendar, MessageCircle, MessageSquare, MessageSquareText, X } from "lucide-react";
 import Button from "../../../../components/common/button/Button";
 import { handleDialogBackdropClick } from "../../../../utils/dialog";
 import AuthorBadge from "../../../forum/components/AuthorBadge";
@@ -124,9 +124,14 @@ export default function PostModerationDetailModal({
             {isOpen && (
                 <div className="flex max-h-[90vh] flex-col">
                     <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-                        <h2 id={headingId} className="text-lg font-bold text-slate-900">
-                            Chi tiết kiểm duyệt bài viết
-                        </h2>
+                        <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                                <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <h2 id={headingId} className="truncate text-lg font-bold text-slate-900">
+                                Chi tiết kiểm duyệt bài viết
+                            </h2>
+                        </div>
                         <button
                             type="button"
                             onClick={onClose}

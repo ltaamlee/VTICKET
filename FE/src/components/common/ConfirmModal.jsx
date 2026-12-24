@@ -34,6 +34,7 @@ function ConfirmModal({
     onClose,
     onConfirm,
     title = "Xác nhận",
+    icon,
     message,
     description,
     children,
@@ -42,7 +43,8 @@ function ConfirmModal({
     cancelText = "Hủy",
     loading = false,
 }) {
-    const Icon = icons[variant] || Info;
+    const VariantIcon = icons[variant] || Info;
+    const Icon = icon || VariantIcon;
     const style = styles[variant] || styles.info;
 
     return (
@@ -50,6 +52,8 @@ function ConfirmModal({
             isOpen={isOpen}
             onClose={loading ? undefined : onClose}
             title={title}
+            icon={Icon}
+            iconClassName={style.icon}
             size="md"
             footer={
                 <div className="flex justify-end gap-3">
@@ -74,12 +78,6 @@ function ConfirmModal({
             }
         >
             <div className="flex items-start gap-5">
-                <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${style.icon}`}
-                >
-                    <Icon size={24} />
-                </div>
-
                 <div className="min-w-0 flex-1">
                     {message && (
                         <p className="text-lg font-semibold text-gray-900">

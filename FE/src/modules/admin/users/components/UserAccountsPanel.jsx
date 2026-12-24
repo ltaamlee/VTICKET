@@ -65,6 +65,7 @@ function UserAccountsPanel() {
             try {
                 const result = await getUsers({
                     page,
+                    pageSize,
                     keyword,
                     role,
                 });

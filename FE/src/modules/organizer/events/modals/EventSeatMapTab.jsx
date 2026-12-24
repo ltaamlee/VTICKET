@@ -4,8 +4,7 @@ import { Armchair } from "lucide-react";
 import SeatMapPreview from "../../seatmaps/components/SeatMapPreview";
 import { ZONE_TYPE_LABEL } from "../../../../constants/seatmapConstants";
 import Pagination from "../../../../components/common/Pagination";
-
-const ZONES_PAGE_SIZE = 10;
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
 
 const SEAT_MAP_STATUS = {
     DRAFT: {
@@ -23,6 +22,7 @@ const SEAT_MAP_STATUS = {
 };
 
 export default function EventSeatMapTab({ seatMap }) {
+    const ZONES_PAGE_SIZE = useDefaultPageSize();
     const [page, setPage] = useState(1);
     const zones = seatMap?.zones || [];
     const totalPages = Math.max(1, Math.ceil(zones.length / ZONES_PAGE_SIZE));

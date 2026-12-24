@@ -1,10 +1,12 @@
 import { apiRequest } from "../../../services/api";
 
-export function getDashboardData({ page = 1, pageSize = 10, startDate, endDate } = {}) {
+export function getDashboardData({ page = 1, pageSize, startDate, endDate } = {}) {
     const params = new URLSearchParams({
         page: String(page),
-        pageSize: String(pageSize),
     });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        params.set("pageSize", String(pageSize));
+    }
     if (startDate) params.set("startDate", startDate);
     if (endDate) params.set("endDate", endDate);
 

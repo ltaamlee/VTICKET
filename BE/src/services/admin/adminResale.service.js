@@ -5,11 +5,13 @@ const {
 } = require("../../exceptions");
 const { getResaleSetting, computeMaxResalePrice } = require("../../shared/resalePolicy");
 const prisma = require("../../config/prisma");
+const notificationService = require("../notification/notification.service");
 
 const { createAssertId } = require("../../utils/objectId");
 const { buildDateRangeFilter } = require("../../utils/dateRange");
 const assertId = createAssertId(BadRequestException);
 const { RESALE_STATUSES } = require("../../shared/constants");
+const { resolvePageSize } = require("../../shared/pageSize");
 
 function isEventEnded(listing) {
     const now = new Date();
@@ -254,10 +256,7 @@ class AdminResaleService {
 
     async getResales(query) {
         const currentPage = Math.max(1, Math.floor(Number(query.page) || 1));
-        const pageSize = Math.min(
-            100,
-            Math.max(1, Math.floor(Number(query.pageSize) || 10))
-        );
+        const pageSize = await resolvePageSize(query.pageSize);
         const where = buildWhere(query);
         const orderBy = getOrderBy(query.sortBy, query.sortOrder);
 
@@ -421,6 +420,8 @@ class AdminResaleService {
                             "RESALE_PAYMENT_SUCCESS",
                             "RESALE_CANCELLED",
                             "RESALE_CREATED",
+                            "RESALE_HIDDEN",
+                            "RESALE_RESTORED",
                         ],
                     },
                 },
@@ -510,6 +511,13 @@ class AdminResaleService {
         );
     }
 
+    /**
+     * UC-37 - Kiểm duyệt vé bán lại: ẩn tin đang hiển thị.
+     * - Kiểm tra tin đăng tồn tại.
+     * - Chỉ xử lý khi tin đang AVAILABLE (3a).
+     * - Chuyển tin sang CANCELLED (trạng thái bị ẩn) và trả vé về cho người bán.
+     * - Gửi thông báo cho người bán kèm lý do.
+     */
     async hideResale(id, payload = {}) {
         assertId(id, "ID tin đăng");
         const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
@@ -518,33 +526,58 @@ class AdminResaleService {
             throw new BadRequestException("Vui lòng nhập lý do xử lý (tối thiểu 5 ký tự)");
         }
 
-        const listing = await prisma.reSale.findUnique({ where: { id } });
+        const listing = await prisma.reSale.findUnique({
+            where: { id },
+            include: {
+                ticket: {
+                    select: {
+                        id: true,
+                        event: { select: { name: true } },
+                    },
+                },
+            },
+        });
+
         if (!listing) throw new NotFoundException("Không tìm thấy tin bán lại");
+        if (listing.status === "CANCELLED") {
+            throw new ConflictException("Tin đăng đã bị ẩn");
+        }
         if (listing.status !== "AVAILABLE") {
             throw new ConflictException("Chỉ có thể ẩn tin đang bán");
         }
 
-        const updated = await prisma.reSale.updateMany({
-            where: { id, status: "AVAILABLE" },
-            data: { status: "CANCELLED" },
+        await prisma.$transaction(async (tx) => {
+            const updated = await tx.reSale.updateMany({
+                where: { id, status: "AVAILABLE" },
+                data: { status: "CANCELLED" },
+            });
+
+            if (!updated.count) {
+                throw new ConflictException("Tin đăng vừa thay đổi, vui lòng tải lại");
+            }
+
+            const restored = await tx.ticket.updateMany({
+                where: {
+                    id: listing.ticketId,
+                    userId: listing.sellerId,
+                    status: "RESERVED",
+                },
+                data: { status: "ISSUED" },
+            });
+
+            if (!restored.count) {
+                throw new ConflictException("Không thể trả vé về cho người bán");
+            }
         });
 
-        if (!updated.count) {
-            throw new ConflictException("Tin đăng vừa thay đổi, vui lòng tải lại");
-        }
-
-        const restored = await prisma.ticket.updateMany({
-            where: {
-                id: listing.ticketId,
-                userId: listing.sellerId,
-                status: "RESERVED",
-            },
-            data: { status: "ISSUED" },
+        await this.notifyListingModerated({
+            type: "RESALE_HIDDEN",
+            sellerId: listing.sellerId,
+            resaleId: id,
+            eventName: listing.ticket?.event?.name,
+            reason,
+            hidden: true,
         });
-
-        if (!restored.count) {
-            throw new ConflictException("Không thể trả vé về cho người bán");
-        }
 
         return {
             id,
@@ -554,6 +587,42 @@ class AdminResaleService {
         };
     }
 
+    /**
+     * Gửi thông báo cho người bán khi tin bị ẩn.
+     * Lỗi thông báo không làm hỏng kết quả kiểm duyệt.
+     * @private
+     */
+    async notifyListingModerated({ type, sellerId, resaleId, eventName, reason, hidden }) {
+        try {
+            const title = hidden
+                ? "Tin bán lại của bạn đã bị ẩn"
+                : "Tin bán lại của bạn đã được khôi phục";
+            const action = hidden ? "bị ẩn" : "được khôi phục";
+            const body = `Tin bán lại${eventName ? ` cho sự kiện "${eventName}"` : ""} của bạn đã ${action} bởi Quản trị viên. Lý do: ${reason}`;
+
+            await notificationService.notify({
+                type,
+                userId: sellerId,
+                title,
+                body,
+                link: "/my-resales",
+                metadata: { resaleId, reason, action: hidden ? "HIDDEN" : "RESTORED" },
+            });
+        } catch (error) {
+            console.error(
+                "[Notification] Gửi thông báo kiểm duyệt tin bán lại lỗi:",
+                error.code || error.name || error.message
+            );
+        }
+    }
+
+    /**
+     * UC-37 - Kiểm duyệt vé bán lại: khôi phục tin đang bị ẩn.
+     * - Kiểm tra tin đăng tồn tại.
+     * - Chỉ xử lý khi tin đang CANCELLED (3b).
+     * - Chuyển tin về AVAILABLE (đang bán) và giữ vé cho người bán.
+     * - Gửi thông báo cho người bán.
+     */
     async restoreResale(id, payload = {}) {
         assertId(id, "ID tin đăng");
         const reason = typeof payload.reason === "string" ? payload.reason.trim() : "";
@@ -564,7 +633,16 @@ class AdminResaleService {
 
         const listing = await prisma.reSale.findUnique({
             where: { id },
-            include: { ticket: true },
+            include: {
+                ticket: {
+                    select: {
+                        id: true,
+                        eventId: true,
+                        status: true,
+                        event: { select: { name: true } },
+                    },
+                },
+            },
         });
         if (!listing) throw new NotFoundException("Không tìm thấy tin bán lại");
         if (listing.status !== "CANCELLED") {
@@ -574,38 +652,49 @@ class AdminResaleService {
             throw new ConflictException("Vé không ở trạng thái có thể đăng bán lại");
         }
 
-        const deadline = listing.ticket?.event
-            ? (await prisma.event.findUnique({
+        const deadline = listing.ticket?.eventId
+            ? await prisma.event.findUnique({
                   where: { id: listing.ticket.eventId },
                   select: { startAt: true, endAt: true },
-              }))
+              })
             : null;
 
         if (deadline?.endAt && new Date(deadline.endAt) <= new Date()) {
             throw new ConflictException("Sự kiện đã kết thúc, không thể khôi phục tin");
         }
 
-        const updated = await prisma.reSale.updateMany({
-            where: { id, status: "CANCELLED" },
-            data: { status: "AVAILABLE" },
+        await prisma.$transaction(async (tx) => {
+            const updated = await tx.reSale.updateMany({
+                where: { id, status: "CANCELLED" },
+                data: { status: "AVAILABLE" },
+            });
+
+            if (!updated.count) {
+                throw new ConflictException("Tin đăng vừa thay đổi, vui lòng tải lại");
+            }
+
+            const reserved = await tx.ticket.updateMany({
+                where: {
+                    id: listing.ticketId,
+                    userId: listing.sellerId,
+                    status: "ISSUED",
+                },
+                data: { status: "RESERVED" },
+            });
+
+            if (!reserved.count) {
+                throw new ConflictException("Không thể giữ lại vé để bán");
+            }
         });
 
-        if (!updated.count) {
-            throw new ConflictException("Tin đăng vừa thay đổi, vui lòng tải lại");
-        }
-
-        const reserved = await prisma.ticket.updateMany({
-            where: {
-                id: listing.ticketId,
-                userId: listing.sellerId,
-                status: "ISSUED",
-            },
-            data: { status: "RESERVED" },
+        await this.notifyListingModerated({
+            type: "RESALE_RESTORED",
+            sellerId: listing.sellerId,
+            resaleId: id,
+            eventName: listing.ticket?.event?.name,
+            reason,
+            hidden: false,
         });
-
-        if (!reserved.count) {
-            throw new ConflictException("Không thể giữ lại vé để bán");
-        }
 
         return {
             id,

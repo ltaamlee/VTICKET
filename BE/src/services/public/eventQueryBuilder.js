@@ -264,9 +264,12 @@ class EventQueryBuilder {
      * @param {number|string} limit 
      * @returns {EventQueryBuilder}
      */
-    withPagination(page = 1, limit = 10) {
+    withPagination(page = 1, limit) {
         const currentPage = Math.max(1, parseInt(page, 10) || 1);
-        const pageSize = Math.max(1, Math.min(100, parseInt(limit, 10) || 10));
+        const parsed = parseInt(limit, 10);
+        const pageSize = Number.isInteger(parsed) && parsed >= 1
+            ? Math.min(100, parsed)
+            : 10;
 
         this.page = currentPage;
         this.take = pageSize;

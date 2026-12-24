@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { User, Lock, Wallet } from "lucide-react";
+import { User, Lock } from "lucide-react";
 
 import { useAuth } from "../../../contexts/AuthContext";
 import { useAlert } from "../../../contexts/AlertContext";
@@ -13,7 +13,6 @@ import Tabs from "../../../components/common/Tabs";
 import PersonalInfoTab from "../components/PersonalInfoTab";
 import SecurityTab from "../components/SecurityTab";
 import ChangePasswordModal from "../components/ChangePasswordModal";
-import WalletPage from "../../wallet/pages/WalletPage";
 
 function ProfilePage() {
     const { user: authUser, updateUser } = useAuth();
@@ -21,14 +20,8 @@ function ProfilePage() {
     const [searchParams, setSearchParams] = useSearchParams();
     const tabParam = searchParams.get("tab");
 
-    // Organizer đã có mục Ví ở sidebar nên không hiển thị tab ví tại hồ sơ
-    const showWalletTab = authUser?.role !== "ORGANIZER";
-
     const tabs = [
         { id: "info", label: "Thông tin cá nhân", icon: User },
-        ...(showWalletTab
-            ? [{ id: "wallet", label: "Ví của tôi", icon: Wallet }]
-            : []),
         { id: "security", label: "Tài khoản & bảo mật", icon: Lock },
     ];
 
@@ -283,11 +276,14 @@ function ProfilePage() {
                     saving={saving}
                     handleSubmit={handleSubmit}
                     handleResetForm={handleResetForm}
+                    onAvatarUpdated={(updated) => {
+                        setProfile((prev) => ({
+                            ...(prev || {}),
+                            ...updated,
+                        }));
+                    }}
                 />
             )}
-
-            {/* TAB: VÍ ĐIỆN TỬ */}
-            {activeTab === "wallet" && <WalletPage embedded />}
 
             {/* TAB 2: TÀI KHOẢN & BẢO MẬT */}
             {activeTab === "security" && (

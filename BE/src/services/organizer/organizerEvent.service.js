@@ -3,6 +3,7 @@ const { EventType } = require("@prisma/client");
 const generateSlug = require("../../utils/generateSlug");
 const { EventStatus, isValidEventStatus, getEventStatus, syncEndedEvents } = require("../../shared/eventStatus");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { assertNoVenueTimeConflict } = require("../../shared/venueConflict");
 const BaseService = require("../public/base.service");
 const organizerZoneService = require("./zone/organizerZone.service");
 
@@ -468,6 +469,14 @@ class OrganizerEventService extends BaseService {
             { startAt: startDate, endAt: endDate }
         );
 
+        // Chặn 2 sự kiện cùng địa điểm + khung giờ dù thuộc organizer khác nhau
+        // và dùng 2 sơ đồ ghế khác id (cùng một nhà hát / cùng một sân khấu).
+        await assertNoVenueTimeConflict({
+            location: location.trim(),
+            startAt: startDate,
+            endAt: endDate,
+        });
+
         try {
             return await prisma.$transaction(async (tx) => {
                 const event = await tx.event.create({
@@ -774,6 +783,20 @@ class OrganizerEventService extends BaseService {
             );
         }
 
+        // Kiểm tra xung đột địa điểm + khung giờ khi đổi địa điểm hoặc lịch sự kiện.
+        if (
+            data.location !== undefined ||
+            data.startAt !== undefined ||
+            data.endAt !== undefined
+        ) {
+            await assertNoVenueTimeConflict({
+                location: data.location ?? existingEvent.location,
+                startAt: finalStartAt,
+                endAt: finalEndAt,
+                excludeEventId: existingEvent.id,
+            });
+        }
+
         try {
             return await prisma.$transaction(async (tx) => {
                 const event = await tx.event.update({
@@ -839,6 +862,14 @@ class OrganizerEventService extends BaseService {
         if (event.startAt >= event.endAt) {
             this.throwError("Thời gian sự kiện không hợp lệ");
         }
+
+        // Kiểm tra lại tại thời điểm gửi duyệt (sự kiện khác có thể đã được tạo/gửi sau lúc lưu nháp).
+        await assertNoVenueTimeConflict({
+            location: event.location,
+            startAt: event.startAt,
+            endAt: event.endAt,
+            excludeEventId: event.id,
+        });
 
         if (event.seatMapId) {
             await prisma.seatMap.updateMany({

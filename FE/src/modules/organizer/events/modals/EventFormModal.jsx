@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Send, Save, ChevronLeft, ChevronRight } from "lucide-react";
+import { Send, Save, ChevronLeft, ChevronRight, CalendarPlus } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
 import FormPanel from "../../../../components/common/form/FormPanel";
@@ -489,6 +489,7 @@ function EventFormModal({
 
     return (
         <FormPanel
+            icon={CalendarPlus}
             title={isEdit ? "Chỉnh sửa sự kiện" : "Tạo sự kiện mới"}
             onClose={onClose}
             loading={loading}
