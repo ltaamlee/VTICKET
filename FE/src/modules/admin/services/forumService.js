@@ -9,6 +9,7 @@ export function getForumStats() {
 
 export function getForumPosts({
     page = 1,
+    pageSize,
     limit,
     keyword = "",
     status = "",
@@ -16,7 +17,7 @@ export function getForumPosts({
 } = {}) {
     const query = buildQuery({
         page,
-        pageSize,
+        pageSize: pageSize ?? limit,
         keyword: keyword.trim(),
         status,
         eventId,
@@ -42,6 +43,7 @@ export function updateForumPostStatus(postId, status) {
 
 export function getForumComments({
     page = 1,
+    pageSize,
     limit,
     keyword = "",
     status = "",
@@ -49,7 +51,7 @@ export function getForumComments({
 } = {}) {
     const query = buildQuery({
         page,
-        pageSize,
+        pageSize: pageSize ?? limit,
         keyword: keyword.trim(),
         status,
         postId,
