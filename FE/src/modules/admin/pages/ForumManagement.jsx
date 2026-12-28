@@ -1,4 +1,5 @@
 import { FileText, MessageSquare } from "lucide-react";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Alert } from "../../../components/common/Arlet";
 import Pagination from "../../../components/common/Pagination";
@@ -10,31 +11,19 @@ import ForumStatsCards from "../components/forum/ForumStatsCards";
 import PostModerationDetailModal from "../components/forum/PostModerationDetailModal";
 import PostModerationTable from "../components/forum/PostModerationTable";
 import { useAdminForumModeration } from "../hooks/useAdminForumModeration";
-import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 const moderationTabs = [
     { id: "posts", label: "Quản lý bài viết", icon: FileText },
     { id: "comments", label: "Quản lý bình luận", icon: MessageSquare },
 ];
 
-function ForumListPagination({ pagination, onPageChange }) {
-    if (!pagination || (pagination.totalPages || 1) <= 1) return null;
-    return (
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-            <Pagination
-                page={pagination.currentPage || 1}
-                totalPages={pagination.totalPages || 1}
-                onPageChange={onPageChange}
-            />
-        </div>
-    );
-}
-
 function ForumManagement() {
-    const pageSize = useDefaultPageSize();
+    const defaultPageSize = useDefaultPageSize();
     const {
         activeTab,
         handleTabChange,
+        pagination,
+        handlePageChange,
         keyword,
         status,
         eventId,
@@ -47,14 +36,13 @@ function ForumManagement() {
         filterCommentsByPost,
         stats,
         statsLoading,
-        pagination,
-        setPage,
         posts,
         comments,
         loading,
         error,
         refreshList,
         detailPostId,
+        focusCommentId,
         detailPost,
         detailLoading,
         detailError,
@@ -70,6 +58,8 @@ function ForumManagement() {
     const confirmMeta = confirmAction
         ? getModerationConfirmConfig(confirmAction.targetType, confirmAction.nextStatus)
         : null;
+
+    const startIndex = (pagination.currentPage - 1) * (pagination.pageSize || defaultPageSize);
 
     return (
         <div className="space-y-6">
@@ -91,73 +81,72 @@ function ForumManagement() {
                 onChange={handleTabChange}
             />
 
-            <ForumModerationToolbar
-                key={`${activeTab}-${postIdFilter?.id || "all"}`}
-                activeTab={activeTab}
-                keyword={keyword}
-                status={status}
-                eventId={eventId}
-                postIdFilter={postIdFilter}
-                onKeywordSubmit={handleKeywordSubmit}
-                onStatusChange={handleStatusChange}
-                onEventIdChange={handleEventIdChange}
-                onClearPostFilter={handleClearPostFilter}
-                onReset={handleResetFilters}
-            />
+            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+                <ForumModerationToolbar
+                    key={`${activeTab}-${postIdFilter?.id || "all"}`}
+                    activeTab={activeTab}
+                    keyword={keyword}
+                    status={status}
+                    eventId={eventId}
+                    postIdFilter={postIdFilter}
+                    onKeywordSubmit={handleKeywordSubmit}
+                    onStatusChange={handleStatusChange}
+                    onEventIdChange={handleEventIdChange}
+                    onClearPostFilter={handleClearPostFilter}
+                    onReset={handleResetFilters}
+                />
 
-            {error && (
-                <Alert variant="error" className="flex-row flex-wrap items-center justify-between gap-3">
-                    <span>{error}</span>
-                    <button
-                        type="button"
-                        onClick={() => refreshList()}
-                        className="cursor-pointer font-semibold underline"
-                    >
-                        Thử lại
-                    </button>
-                </Alert>
-            )}
+                {error && (
+                    <div className="p-4">
+                        <Alert variant="error" className="flex-row flex-wrap items-center justify-between gap-3">
+                            <span>{error}</span>
+                            <button
+                                type="button"
+                                onClick={() => refreshList()}
+                                className="cursor-pointer font-semibold underline"
+                            >
+                                Thử lại
+                            </button>
+                        </Alert>
+                    </div>
+                )}
 
-            {activeTab === "posts" ? (
-                <>
+                {activeTab === "posts" ? (
                     <PostModerationTable
                         posts={posts}
                         loading={loading}
-                        currentPage={pagination.currentPage}
-                        pageSize={pageSize}
+                        startIndex={startIndex}
                         onViewPost={openPostDetail}
                         onFilterCommentsByPost={filterCommentsByPost}
                         onModeratePost={(post, nextStatus) =>
                             requestModeration("post", post, nextStatus)
                         }
                     />
-                    <ForumListPagination
-                        pagination={pagination}
-                        onPageChange={setPage}
-                    />
-                </>
-            ) : (
-                <>
+                ) : (
                     <CommentModerationTable
                         comments={comments}
                         loading={loading}
-                        currentPage={pagination.currentPage}
-                        pageSize={pageSize}
+                        startIndex={startIndex}
                         onViewPost={openPostDetail}
                         onModerateComment={(comment, nextStatus) =>
                             requestModeration("comment", comment, nextStatus)
                         }
                     />
-                    <ForumListPagination
-                        pagination={pagination}
-                        onPageChange={setPage}
+                )}
+
+                {!loading && !error && (
+                    <Pagination
+                        page={pagination.currentPage}
+                        totalPages={pagination.totalPages}
+                        onPageChange={handlePageChange}
                     />
-                </>
-            )}
+                )}
+            </div>
 
             <PostModerationDetailModal
                 isOpen={Boolean(detailPostId)}
                 post={detailPost}
+                focusCommentId={focusCommentId}
                 loading={detailLoading}
                 error={detailError}
                 pendingAction={detailPostId ? confirmAction : null}
