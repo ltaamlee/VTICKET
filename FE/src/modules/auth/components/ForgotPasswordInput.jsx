@@ -5,12 +5,17 @@ import {
   verifyForgotPasswordOtp,
   resetPassword,
 } from "../services/authService";
-import { Mail, Lock, Eye, EyeOff, ArrowLeft, CheckCircle2, AlertCircle } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowLeft } from "lucide-react";
 import OtpInput from "./OtpInput";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
+import { validateEmail, validatePassword } from "../../../utils/passwordValidation";
 
 function ForgotPasswordInput() {
   const navigate = useNavigate();
+  const { showAlert } = useAlert();
+  const { settings } = useSystemSettings();
+  const passwordPolicy = settings?.passwordPolicy;
   const passwordInputRef = useRef(null);
 
   // Step 1: Nhập email | Step 2: Nhập OTP | Step 3: Đặt lại mật khẩu mới
@@ -24,12 +29,11 @@ function ForgotPasswordInput() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [countdown, setCountdown] = useState(0);
   const [resending, setResending] = useState(false);
+  const [otpFocusKey, setOtpFocusKey] = useState(0);
 
   useEffect(() => {
     let timer;
@@ -40,12 +44,6 @@ function ForgotPasswordInput() {
   }, [countdown]);
 
   useEffect(() => {
-    if (!success) return;
-    const timer = setTimeout(() => setSuccess(""), 4000);
-    return () => clearTimeout(timer);
-  }, [success]);
-
-  useEffect(() => {
     if (step === 3) {
       passwordInputRef.current?.focus();
     }
@@ -54,17 +52,10 @@ function ForgotPasswordInput() {
   // Bước 1: Gửi OTP đến email
   const handleSendEmail = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
 
-    if (!email.trim()) {
-      setError("Vui lòng nhập địa chỉ email");
-      return;
-    }
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email.trim())) {
-      setError("Định dạng email không hợp lệ");
+    const emailError = validateEmail(email);
+    if (emailError) {
+      showAlert("error", emailError);
       return;
     }
 
@@ -73,11 +64,11 @@ function ForgotPasswordInput() {
       await forgotPassword(email.trim());
       setOtp("");
       setResetToken("");
-      setSuccess("Mã OTP đã được gửi đến email của bạn.");
+      showAlert("success", "Mã OTP đã được gửi đến email của bạn.");
       setStep(2);
       setCountdown(60);
     } catch (err) {
-      setError(err.message || "Gửi mã OTP thất bại. Vui lòng thử lại");
+      showAlert("error", err.message || "Gửi mã OTP thất bại. Vui lòng thử lại");
     } finally {
       setLoading(false);
     }
@@ -86,17 +77,15 @@ function ForgotPasswordInput() {
   // Gửi lại mã OTP
   const handleResendOtp = async () => {
     if (countdown > 0 || resending) return;
-    setError("");
-    setSuccess("");
     setResending(true);
 
     try {
       await forgotPassword(email.trim());
       setOtp("");
-      setSuccess("Đã gửi lại mã OTP mới đến email của bạn.");
+      showAlert("success", "Đã gửi lại mã OTP mới đến email của bạn.");
       setCountdown(60);
     } catch (err) {
-      setError(err.message || "Không thể gửi lại mã OTP");
+      showAlert("error", err.message || "Không thể gửi lại mã OTP");
     } finally {
       setResending(false);
     }
@@ -105,11 +94,11 @@ function ForgotPasswordInput() {
   // Bước 2: Xác thực OTP để nhận resetToken
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
 
     if (!/^\d{6}$/.test(otp.trim())) {
-      setError("Vui lòng nhập đủ 6 chữ số OTP");
+      setOtp("");
+      setOtpFocusKey((k) => k + 1);
+      showAlert("error", "Vui lòng nhập đủ 6 chữ số OTP");
       return;
     }
 
@@ -117,10 +106,12 @@ function ForgotPasswordInput() {
     try {
       const response = await verifyForgotPasswordOtp(email.trim(), otp.trim());
       setResetToken(response?.data?.resetToken || "");
-      setSuccess("Xác thực OTP thành công.");
+      showAlert("success", "Xác thực OTP thành công.");
       setStep(3);
     } catch (err) {
-      setError(err.message || "Mã OTP không đúng hoặc đã hết hạn");
+      setOtp("");
+      setOtpFocusKey((k) => k + 1);
+      showAlert("error", err.message || "Mã OTP không đúng hoặc đã hết hạn");
     } finally {
       setLoading(false);
     }
@@ -129,36 +120,13 @@ function ForgotPasswordInput() {
   // Bước 3: Đặt lại mật khẩu mới bằng resetToken
   const handleResetPassword = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
 
-    if (!password) {
-      setError("Vui lòng nhập mật khẩu mới");
-      return;
-    }
-
-    if (password.length < 8) {
-      setError("Mật khẩu mới phải có tối thiểu 8 ký tự");
-      return;
-    }
-
-    if (!/[A-Z]/.test(password)) {
-      setError("Mật khẩu mới phải chứa ít nhất 1 chữ cái in hoa (A-Z)");
-      return;
-    }
-
-    if (!/[0-9]/.test(password)) {
-      setError("Mật khẩu mới phải chứa ít nhất 1 chữ số (0-9)");
-      return;
-    }
-
-    if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(password)) {
-      setError("Mật khẩu mới phải chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*...)");
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setError("Xác nhận mật khẩu không khớp");
+    const passwordError = validatePassword(password, confirmPassword, passwordPolicy, {
+      label: "Mật khẩu mới",
+      mismatchMessage: "Xác nhận mật khẩu không khớp",
+    });
+    if (passwordError) {
+      showAlert("error", passwordError);
       return;
     }
 
@@ -170,12 +138,12 @@ function ForgotPasswordInput() {
         confirmPassword,
       });
 
-      setSuccess("Đặt lại mật khẩu thành công! Đang chuyển về trang đăng nhập...");
+      showAlert("success", "Đặt lại mật khẩu thành công! Đang chuyển về trang đăng nhập...");
       setTimeout(() => {
         navigate("/login", { replace: true });
       }, 1500);
     } catch (err) {
-      setError(err.message || "Đặt lại mật khẩu thất bại. Vui lòng thử lại");
+      showAlert("error", err.message || "Đặt lại mật khẩu thất bại. Vui lòng thử lại");
     } finally {
       setLoading(false);
     }
@@ -183,23 +151,6 @@ function ForgotPasswordInput() {
 
   return (
     <div>
-      {success && (
-        <Alert
-          variant="success"
-          icon={CheckCircle2}
-          onClose={() => setSuccess("")}
-          className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-        >
-          {success}
-        </Alert>
-      )}
-
-      {/* Thông báo lỗi */}
-      {error && (
-        <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
-          {error}
-        </Alert>
-      )}
 
       {
         step === 1 && (
@@ -225,7 +176,6 @@ function ForgotPasswordInput() {
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
-                    setError("");
                   }}
                   placeholder="example@vticket.com"
                   disabled={loading}
@@ -258,7 +208,6 @@ function ForgotPasswordInput() {
                   onClick={() => {
                     setStep(1);
                     setOtp("");
-                    setError("");
                   }}
                   className="inline-flex items-center gap-1 text-xs text-blue-600 hover:text-blue-800"
                 >
@@ -291,10 +240,10 @@ function ForgotPasswordInput() {
                 value={otp}
                 onChange={(val) => {
                   setOtp(val);
-                  setError("");
                 }}
                 disabled={loading}
                 autoFocus
+                focusTrigger={otpFocusKey}
               />
             </div>
 
@@ -332,7 +281,6 @@ function ForgotPasswordInput() {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setError("");
                   }}
                   placeholder="Nhập mật khẩu mới"
                   disabled={loading}
@@ -366,7 +314,6 @@ function ForgotPasswordInput() {
                   value={confirmPassword}
                   onChange={(e) => {
                     setConfirmPassword(e.target.value);
-                    setError("");
                   }}
                   placeholder="Nhập lại mật khẩu mới"
                   disabled={loading}

@@ -5,6 +5,7 @@ const UserMapper = require('../../mappers/user.mapper');
 const otpService = require('../../shared/otp.service');
 const emailService = require('../../shared/email.service');
 const refreshTokenService = require('../../shared/refreshToken.service');
+const { validatePassword } = require('../../shared/passwordPolicy');
 const { getRedisClient } = require('../../config/redis');
 
 const MAX_LOGIN_ATTEMPTS = 5;
@@ -43,13 +44,10 @@ class AuthService {
             throw new BadRequestException('Địa chỉ email không đúng định dạng');
         }
 
-        if (!password || typeof password !== 'string' || password.length < 6) {
-            throw new BadRequestException('Mật khẩu phải có độ dài tối thiểu 6 ký tự');
-        }
-
-        if (password !== confirmPassword) {
-            throw new BadRequestException('Mật khẩu xác nhận không khớp');
-        }
+        await validatePassword(password, confirmPassword, {
+            label: 'Mật khẩu',
+            mismatchMessage: 'Mật khẩu xác nhận không khớp',
+        });
 
         // 5. Check if email already exists
         const existingUser = await prisma.user.findUnique({
@@ -88,7 +86,7 @@ class AuthService {
                 email: normalizedEmail,
                 password: hashedPassword,
                 roleId: userRole.id,
-                status: 'ACTIVE',
+                status: 'INACTIVE',
                 isVerified: false,
                 profile: {
                     create: {
@@ -511,13 +509,10 @@ class AuthService {
      * @param {Object} param - { resetToken, email, otp, password, confirmPassword }
      */
     async resetPassword({ resetToken, email, otp, password, confirmPassword }) {
-        if (!password || typeof password !== 'string' || password.length < 8) {
-            throw new BadRequestException('Mật khẩu mới phải có tối thiểu 8 ký tự');
-        }
-
-        if (password !== confirmPassword) {
-            throw new BadRequestException('Mật khẩu và xác nhận mật khẩu không khớp');
-        }
+        await validatePassword(password, confirmPassword, {
+            label: 'Mật khẩu mới',
+            mismatchMessage: 'Mật khẩu và xác nhận mật khẩu không khớp',
+        });
 
         let normalizedEmail;
 
@@ -567,6 +562,7 @@ class AuthService {
             data: {
                 password: hashedPassword,
                 isVerified: true,
+                ...(user.status === 'INACTIVE' ? { status: 'ACTIVE' } : {}),
             },
         });
 

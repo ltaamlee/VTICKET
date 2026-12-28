@@ -25,6 +25,9 @@ class AdminSystemController {
         const appearance = settings?.appearance ?? {};
         const localization = settings?.localization ?? {};
 
+        const { normalizePasswordPolicy } = require('../../../shared/passwordPolicy');
+        const passwordPolicy = normalizePasswordPolicy(settings?.security?.password);
+
         return sendResponse(res, 200, "Lấy cấu hình công khai thành công", {
             title: general.title || "VTicket",
             logoUrl: general.logoUrl || appearance.logoUrl || "",
@@ -34,6 +37,7 @@ class AdminSystemController {
             defaultLanguage: localization.defaultLanguage || "vi",
             // Sàn bán lại đang mở hay đóng (để FE ẩn nút bán vé khi cần).
             resaleEnabled: settings?.resale?.enabled !== false,
+            passwordPolicy,
         });
     });
 
@@ -70,6 +74,12 @@ class AdminSystemController {
         if (key === 'resale') {
             const { invalidateResalePolicyCache } = require('../../../shared/resalePolicy');
             invalidateResalePolicyCache();
+        }
+
+        // Cấu hình bảo mật vừa thay đổi -> xóa cache chính sách mật khẩu
+        if (key === 'security') {
+            const { invalidatePasswordPolicyCache } = require('../../../shared/passwordPolicy');
+            invalidatePasswordPolicyCache();
         }
 
         return sendResponse(res, 200, "Cập nhật cấu hình thành công", setting.value);

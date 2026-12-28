@@ -2,32 +2,29 @@ import { useState } from "react";
 import { login } from "../services/authService";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../contexts/AuthContext";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import GoogleLoginButton from "./GoogleLogin";
 import { getPostLoginRedirect } from "../utils/authRedirect";
-import { Eye, EyeOff, AlertCircle } from "lucide-react";
+import { Eye, EyeOff } from "lucide-react";
 
 function LoginForm() {
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
-	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 
 	const navigate = useNavigate();
 	const location = useLocation();
 	const { login: saveLogin } = useAuth();
+	const { showAlert } = useAlert();
 
 	const handleSubmit = async (e) => {
 		e.preventDefault();
 
-		setError("");
 		setLoading(true);
 
 		try {
 			const response = await login(email, password);
-
-			console.log("Login response:", response);
 
 			// Lưu token
 			const token = response.data.token;
@@ -38,11 +35,12 @@ function LoginForm() {
 			}
 
 			saveLogin({ token, user });
+			showAlert("success", "Đăng nhập thành công!");
 
 			const targetPath = getPostLoginRedirect(user, location.state?.from);
 			navigate(targetPath, { replace: true });
 		} catch (error) {
-			setError(error.message || "Đăng nhập thất bại.");
+			showAlert("error", error.message || "Đăng nhập thất bại.");
 		} finally {
 			setLoading(false);
 		}
@@ -112,18 +110,6 @@ function LoginForm() {
 					</button>
 				</div>
 			</div>
-
-			{/* Error */}
-			{error && (
-				<Alert
-					variant="error"
-					icon={AlertCircle}
-					onClose={() => setError("")}
-					className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-				>
-					{error}
-				</Alert>
-			)}
 
 			{/* Button */}
 			<button
