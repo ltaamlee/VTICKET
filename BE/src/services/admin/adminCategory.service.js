@@ -1,7 +1,10 @@
 const prisma = require("../../config/prisma");
 const generateSlug = require("../../utils/generateSlug");
+const { createAssertId } = require("../../utils/objectId");
 
 const categoryService = require("../public/category.service");
+
+const assertId = createAssertId(Error);
 
 class AdminCategoryService {
 
@@ -10,6 +13,7 @@ class AdminCategoryService {
     }
 
     async getCategoryDetail({ categoryId }) {
+        assertId(categoryId, "ID danh mục");
         const category = await prisma.category.findUnique({
             where: {
                 id: categoryId,
@@ -97,6 +101,7 @@ class AdminCategoryService {
     }
 
     async updateCategory({ categoryId, name, slug, thumbnailUrl }) {
+        assertId(categoryId, "ID danh mục");
         const existingCategory = await prisma.category.findUnique({
             where: {
                 id: categoryId,
@@ -175,6 +180,7 @@ class AdminCategoryService {
     }
 
     async deleteCategory({ categoryId }) {
+        assertId(categoryId, "ID danh mục");
         const category = await prisma.category.findUnique({
             where: {
                 id: categoryId,

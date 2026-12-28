@@ -2,7 +2,7 @@ import { Badge } from "../../../components/common/badge/Badge";
 import IconButton from "../../../components/common/button/IconButton";
 import { TableStateRow } from "../../../components/common/table/TableState";
 import SelectFilter from "../../../components/common/toolbar/SelectFilter";
-import { formatResalePrice } from "../constants/resaleConstants";
+import { formatVND } from "../constants/resaleConstants";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 export const RESALE_STATUS_OPTIONS = [
@@ -32,7 +32,7 @@ export function ResaleStatusFilter({ value, onChange, placeholder = "Tất cả 
 }
 
 export function formatResaleMoney(value) {
-    return formatResalePrice(value || 0);
+    return formatVND(value || 0);
 }
 
 export function getResaleSaleStatus(listing) {

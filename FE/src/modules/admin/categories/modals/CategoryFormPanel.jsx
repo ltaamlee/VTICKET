@@ -32,7 +32,7 @@ function CategoryFormPanel({
         try {
             setUploading(true);
             setError("");
-            const res = await uploadEventImage(file, "categories");
+            const res = await uploadEventImage(file, "vticket/categories");
             setThumbnailUrl(res.data?.url || "");
         } catch (err) {
             const message = err.message || "Không thể tải ảnh lên.";

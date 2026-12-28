@@ -1,8 +1,8 @@
 import { useCallback, useImperativeHandle, useState } from "react";
 import { MessagesSquare } from "lucide-react";
-import Button from "../../../components/common/button/Button";
-import ConfirmModal from "../../../components/common/ConfirmModal";
-import { useForumPosts } from "../hooks/useForumPosts";
+import Button from "../../../../components/common/button/Button";
+import ConfirmModal from "../../../../components/common/ConfirmModal";
+import { useForumPosts } from "../../hooks/useForumPosts";
 import PostCard from "./PostCard";
 import PostFormModal from "./PostFormModal";
 

@@ -15,7 +15,7 @@ import {
     getResaleListingDetail,
     purchaseResaleListing,
 } from "../services/resaleService";
-import { getResaleStatus, getResaleEventDate, formatResaleDateTime, formatResalePrice } from "../constants/resaleConstants";
+import { getResaleStatus, getResaleEventDate, formatResaleDateTime, formatVND } from "../constants/resaleConstants";
 import { ORDER_STATUS_META } from "../../ticket/components/OrderStatusBadge";
 import { useAuth } from "../../../contexts/AuthContext";
 
@@ -293,12 +293,12 @@ export default function ResaleDetailPage() {
                                         />
                                         <InfoItem
                                             label="Tổng tiền"
-                                            value={formatResalePrice(order.totalAmount)}
+                                            value={formatVND(order.totalAmount)}
                                         />
                                         {scope === "SELLER" && (
                                             <InfoItem
                                                 label="Bạn nhận được"
-                                                value={formatResalePrice(order.sellerAmount)}
+                                                value={formatVND(order.sellerAmount)}
                                             />
                                         )}
                                         <InfoItem label="Thanh toán lúc" value={formatResaleDateTime(order.paidAt)} />
@@ -312,13 +312,13 @@ export default function ResaleDetailPage() {
                         <div className="rounded-2xl border border-slate-200 bg-white p-6">
                             <p className="text-sm text-slate-500">Giá bán lại</p>
                             <p className="mt-1 text-3xl font-bold tracking-tight text-rose-600">
-                                {formatResalePrice(listing.price)}
+                                {formatVND(listing.price)}
                             </p>
                             {ticketType.price > 0 && (
                                 <p className="mt-2 text-xs text-slate-500">
                                     Giá gốc:{" "}
                                     <span className="font-medium text-slate-800">
-                                        {formatResalePrice(ticketType.price)}
+                                        {formatVND(ticketType.price)}
                                     </span>
                                 </p>
                             )}

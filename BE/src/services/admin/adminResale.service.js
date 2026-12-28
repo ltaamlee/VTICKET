@@ -294,7 +294,6 @@ class AdminResaleService {
             const resalePrice = Number(listing.price || 0);
             const maxResalePrice = computeMaxResalePrice({
                 ticketTypePrice: basePrice,
-                eventMaxPrice: listing.ticket?.event?.maxResalePrice,
                 setting,
             });
 
@@ -352,7 +351,6 @@ class AdminResaleService {
         const resalePrice = Number(listing.price || 0);
         const maxResalePrice = computeMaxResalePrice({
             ticketTypePrice: basePrice,
-            eventMaxPrice: listing.ticket?.event?.maxResalePrice,
             setting,
         });
 
@@ -369,7 +367,6 @@ class AdminResaleService {
             eventConfig: {
                 resaleEnabled: listing.ticket?.event?.resaleEnabled ?? true,
                 resaleEndAt: listing.ticket?.event?.resaleEndAt ?? null,
-                maxResalePrice: listing.ticket?.event?.maxResalePrice ?? null,
             },
         };
     }
@@ -377,7 +374,7 @@ class AdminResaleService {
     async getResaleHistory(id) {
         assertId(id, "ID tin đăng");
 
-        await this.detail(id);
+        await this.getResaleDetail(id);
 
         const [order, walletTransactions, notificationRows] = await Promise.all([
             prisma.resaleOrder.findUnique({

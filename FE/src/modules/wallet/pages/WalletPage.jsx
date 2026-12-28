@@ -6,18 +6,17 @@ import Pagination from "../../../components/common/Pagination";
 import StatCard from "../../../components/common/stats/StatCard";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { TableState } from "../../../components/common/table/TableState";
-import { Alert } from "../../../components/common/Arlet";
 import IconButton from "../../../components/common/button/IconButton";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 import WithdrawRequestModal from "../components/WithdrawRequestModal";
-import WithdrawHistory from "../components/WithdrawHistory";
 import BankAccountsPage from "./BankAccountsPage";
 import TopupWalletModal from "../components/TopupWalletModal";
 import TransactionDetailModal from "../components/TransactionDetailModal";
 import { getMyWallet, syncTopup } from "../services/walletService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WALLET_TX_LABELS,
     WALLET_TX_FILTERS,
@@ -44,11 +43,9 @@ export default function WalletPage({ embedded = false }) {
     const [txPagination, setTxPagination] = useState(null);
     const [txPage, setTxPage] = useState(1);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
 
     const [showWithdrawModal, setShowWithdrawModal] = useState(false);
     const [showTopupModal, setShowTopupModal] = useState(false);
-    const [notice, setNotice] = useState(null);
     const [searchParams, setSearchParams] = useSearchParams();
     const [txType, setTxType] = useState("all");
     const [selectedTx, setSelectedTx] = useState(null);
@@ -57,27 +54,25 @@ export default function WalletPage({ embedded = false }) {
 
     const [paymentOptions, setPaymentOptionsState] = useState({ sepay: true });
     const { user } = useAuth();
+    const { showAlert, notifySuccess, notifyError, notifyInfo } = useAlert();
     const roleName = user?.role || "USER";
-    // Chỉ khách hàng nạp tiền; ORGANIZER/ADMIN chỉ có thể rút tiền.
     const canTopup = roleName === "USER";
-    // Ví hệ thống (phí sàn của Admin) chỉ theo dõi - không rút.
     const canWithdraw = Boolean(wallet) && wallet.platform !== true;
 
     const loadWallet = useCallback(async (page = txPage) => {
         try {
             setLoading(true);
-            setError("");
             const res = await getMyWallet({ page, pageSize, type: txType });
             setWallet(res.data?.wallet || null);
             if (res.data?.paymentOptions) setPaymentOptionsState(res.data.paymentOptions);
             setTransactions(res.data?.transactions || []);
             setTxPagination(res.data?.pagination || null);
         } catch (err) {
-            setError(err.message || "Không thể tải thông tin ví");
+            notifyError(err.message || "Không thể tải thông tin ví");
         } finally {
             setLoading(false);
         }
-    }, [txPage, txType, pageSize]);
+    }, [txPage, txType, pageSize, notifyError]);
 
     useEffect(() => {
         loadWallet(txPage);
@@ -90,20 +85,19 @@ export default function WalletPage({ embedded = false }) {
 
         const paymentStatus = searchParams.get("payment");
         if (paymentStatus === "cancel") {
-            setNotice({ variant: "warning", message: "Bạn đã hủy giao dịch nạp tiền." });
+            showAlert("warning", "Bạn đã hủy giao dịch nạp tiền.");
             setSearchParams({}, { replace: true });
             return undefined;
         }
         if (paymentStatus === "error") {
-            setNotice({ variant: "error", message: "Thanh toán nạp tiền không thành công. Vui lòng thử lại." });
+            showAlert("error", "Thanh toán nạp tiền không thành công. Vui lòng thử lại.");
             setSearchParams({}, { replace: true });
             return undefined;
         }
 
         let cancelled = false;
-        setNotice({
-            variant: "success",
-            message: `Đang xác nhận kết quả thanh toán cho lượt nạp ${reference}...`,
+        notifyInfo(`Đang xác nhận kết quả thanh toán cho lượt nạp ${reference}...`, {
+            duration: 2000,
         });
 
         const run = async () => {
@@ -119,13 +113,13 @@ export default function WalletPage({ embedded = false }) {
                 if (cancelled) return;
                 const status = res.data?.topup?.status;
                 if (status === "PAID") {
-                    setNotice({ variant: "success", message: "Nạp tiền thành công. Số dư ví đã được cập nhật." });
+                    notifySuccess("Nạp tiền thành công. Số dư ví đã được cập nhật.");
                     await loadWallet(txPage);
                 } else {
-                    setNotice({
-                        variant: "warning",
-                        message: "Chưa nhận được xác nhận thanh toán. Nếu bạn đã trả tiền, số dư sẽ tự cập nhật trong ít phút.",
-                    });
+                    showAlert(
+                        "warning",
+                        "Chưa nhận được xác nhận thanh toán. Nếu bạn đã trả tiền, số dư sẽ tự cập nhật trong ít phút."
+                    );
                 }
             } catch {
                 // IPN có thể tới chậm; vẫn làm mới ví vài lần phía dưới.
@@ -148,23 +142,18 @@ export default function WalletPage({ embedded = false }) {
 
     const handleWithdrawSuccess = (message) => {
         setShowWithdrawModal(false);
-        setNotice({ variant: "success", message });
+        notifySuccess(message);
         loadWallet(txPage);
     };
 
     const handleTopupSuccess = (message) => {
         setShowTopupModal(false);
-        setNotice({ variant: "success", message });
+        notifySuccess(message);
     };
 
     const tabs = [
         { id: "transactions", label: "Giao dịch" },
-        ...(canWithdraw
-            ? [
-                  { id: "withdrawals", label: "Rút tiền" },
-                  { id: "banks", label: "Tài khoản ngân hàng" },
-              ]
-            : []),
+        ...(canWithdraw ? [{ id: "banks", label: "Tài khoản ngân hàng" }] : []),
     ];
 
     return (
@@ -195,38 +184,14 @@ export default function WalletPage({ embedded = false }) {
                 </div>
             </div>
 
-            {notice && (
-                <Alert variant={notice.variant} onClose={() => setNotice(null)}>
-                    {notice.message}
-                </Alert>
-            )}
-
-            {error && <Alert variant="error">{error}</Alert>}
-
             {/* Số dư */}
-            <StatsGrid columns={3}>
+            <StatsGrid columns={1}>
                 <StatCard
                     label="Số dư khả dụng"
                     value={available}
                     icon={Wallet}
                     iconBg="bg-emerald-600"
-                    formatValue={formatVnd}
-                    loading={loading && !wallet}
-                />
-                <StatCard
-                    label="Tổng số dư"
-                    value={wallet?.balance ?? 0}
-                    icon={ArrowDownLeft}
-                    iconBg="bg-blue-600"
-                    formatValue={formatVnd}
-                    loading={loading && !wallet}
-                />
-                <StatCard
-                    label="Đang giữ (chờ rút)"
-                    value={wallet?.frozenBalance ?? 0}
-                    icon={ArrowUpRight}
-                    iconBg="bg-amber-500"
-                    formatValue={formatVnd}
+                    formatValue={formatVND}
                     loading={loading && !wallet}
                 />
             </StatsGrid>
@@ -338,7 +303,7 @@ export default function WalletPage({ embedded = false }) {
                                                 </td>
                                                 <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${positive ? "text-emerald-600" : "text-red-600"}`}>
                                                     {positive ? "+" : ""}
-                                                    {formatVnd(displayAmount)}
+                                                    {formatVND(displayAmount)}
                                                 </td>
                                                 <td className="whitespace-nowrap px-4 py-3">
                                                     <span className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${badge.cls}`}>
@@ -373,10 +338,6 @@ export default function WalletPage({ embedded = false }) {
                         />
                     )}
                 </section>
-            )}
-
-            {tab === "withdrawals" && canWithdraw && (
-                <WithdrawHistory refreshKey={txPage} />
             )}
 
             {tab === "banks" && canWithdraw && (

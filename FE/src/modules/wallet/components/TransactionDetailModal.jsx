@@ -3,7 +3,7 @@ import { ArrowDownLeft, ArrowUpRight, Receipt } from "lucide-react";
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import Badge from "../../../components/common/badge/Badge";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WALLET_TX_LABELS,
     WALLET_TX_STATUS_META,
@@ -90,7 +90,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                             }`}
                         >
                             {positive ? "+" : ""}
-                            {formatVnd(transaction.amount)}
+                            {formatVND(transaction.amount)}
                         </p>
                     </div>
                     <Badge tone={statusMeta.tone} className="ml-auto shrink-0">
@@ -122,7 +122,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                     <InfoRow label="Số dư sau giao dịch">
                         {transaction.balanceAfter !== null &&
                         transaction.balanceAfter !== undefined
-                            ? formatVnd(transaction.balanceAfter)
+                            ? formatVND(transaction.balanceAfter)
                             : "—"}
                     </InfoRow>
                     <InfoRow label="Nội dung">

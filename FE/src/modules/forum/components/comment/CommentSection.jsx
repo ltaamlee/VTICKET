@@ -1,11 +1,11 @@
 import { useState } from "react";
-import Button from "../../../components/common/button/Button";
-import ConfirmModal from "../../../components/common/ConfirmModal";
+import Button from "../../../../components/common/button/Button";
+import ConfirmModal from "../../../../components/common/ConfirmModal";
 import {
     createComment,
     deleteComment,
     updateComment,
-} from "../services/forumService";
+} from "../../services/forumService";
 import CommentComposer from "./CommentComposer";
 import CommentItem from "./CommentItem";
 

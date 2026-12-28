@@ -50,6 +50,9 @@ export default function EventFilterBar({
 
     const handleMouseUpOrLeave = () => {
         dragState.current.isDown = false;
+        setTimeout(() => {
+            dragState.current.moved = false;
+        }, 0);
     };
 
     const handleWheel = (e) => {

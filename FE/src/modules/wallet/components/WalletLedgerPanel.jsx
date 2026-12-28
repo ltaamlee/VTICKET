@@ -4,11 +4,12 @@ import { ArrowDownLeft, ArrowUpRight, Banknote, Landmark } from "lucide-react";
 import Pagination from "../../../components/common/Pagination";
 import { TableState } from "../../../components/common/table/TableState";
 import { Alert } from "../../../components/common/Arlet";
+import { useAuth } from "../../../contexts/AuthContext";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { listAdminTopups, listWalletTransactions } from "../services/walletService";
 import { getUsers } from "../../admin/services/userService";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WALLET_TX_LABELS,
     WALLET_TX_STATUS_META,
@@ -30,10 +31,14 @@ const TOPUP_STATUS_META = {
     CANCELLED: { label: "Đã huỷ", cls: "bg-gray-100 text-gray-600" },
 };
 
-function FilterBar({ items, value, onChange }) {
+function FilterBar({ items, value, onChange, filterRoles }) {
+    const visibleItems = filterRoles
+        ? items.filter((item) => !item.roles || item.roles.includes(filterRoles))
+        : items;
+
     return (
         <div className="flex flex-wrap gap-1.5">
-            {items.map((item) => (
+            {visibleItems.map((item) => (
                 <button
                     key={item.key}
                     type="button"
@@ -52,12 +57,14 @@ function FilterBar({ items, value, onChange }) {
 }
 
 /**
- * Admin tra cứu lịch sử nạp ví và sổ cái giao dịch ví toàn hệ thống (chỉ đọc).
+ * Admin tra cứu lịch sử nạp ví và sổ cái giao dịch ví toàn hệ thống
  *
  * @param {"topups"|"transactions"} kind
  */
 export default function WalletLedgerPanel({ kind = "transactions" }) {
     const pageSize = useDefaultPageSize();
+    const { user } = useAuth();
+    const filterRoles = user?.role || "ADMIN";
     const [rows, setRows] = useState([]);
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
@@ -121,6 +128,7 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
             <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
                 <FilterBar
                     items={filters}
+                    filterRoles={kind === "topups" ? null : filterRoles}
                     value={kind === "topups" ? status : type}
                     onChange={(key) => {
                         if (kind === "topups") setStatus(key);
@@ -163,7 +171,7 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                             aria-label="Lọc theo chủ ví"
                             className="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
                         >
-                            <option value="">Mọi Ban tổ chức</option>
+                            <option value="">Mọi Ban tổ chức &amp; ví hệ thống</option>
                             {users.map((u) => (
                                 <option key={u.id} value={u.id}>
                                     {(u.profile?.fullName || u.email) +
@@ -233,7 +241,7 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                                                 <p className="truncate text-xs text-gray-500">{row.user?.email}</p>
                                             </td>
                                             <td className="px-4 py-3 font-semibold text-emerald-600">
-                                                +{formatVnd(row.amount)}
+                                                +{formatVND(row.amount)}
                                             </td>
                                             <td className="px-4 py-3 font-mono text-xs text-gray-500">
                                                 {row.transactionId || "—"}
@@ -259,9 +267,9 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                                 <tr>
                                     <th className="w-12 px-4 py-3 font-semibold">STT</th>
                                     <th className="px-4 py-3 font-semibold">Loại</th>
-                                    <th className="px-4 py-3 font-semibold">Chủ ví</th>
+                                    <th className="px-4 py-3 font-semibold">Ví nhận</th>
                                     <th className="px-4 py-3 font-semibold">Số tiền</th>
-                                    <th className="px-4 py-3 font-semibold">Số dư sau</th>
+                                    <th className="px-4 py-3 font-semibold">Số dư ví</th>
                                     <th className="px-4 py-3 font-semibold">Nguồn phát sinh</th>
                                     <th className="px-4 py-3 font-semibold">Trạng thái</th>
                                     <th className="px-4 py-3 font-semibold">Thời gian</th>
@@ -319,10 +327,10 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                                                 }`}
                                             >
                                                 {positive ? "+" : ""}
-                                                {formatVnd(row.amount)}
+                                                {formatVND(row.amount)}
                                             </td>
                                             <td className="px-4 py-3 text-gray-600">
-                                                {row.balanceAfter == null ? "—" : formatVnd(row.balanceAfter)}
+                                                {row.balanceAfter == null ? "—" : formatVND(row.balanceAfter)}
                                             </td>
                                             <td className="px-4 py-3 text-xs text-gray-500">
                                                 {row.referenceType === "WALLET_TOPUP" ? (

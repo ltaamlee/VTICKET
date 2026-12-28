@@ -64,7 +64,7 @@ export default function PersonalInfoTab({
             />
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6">
+            <form onSubmit={handleSubmit} noValidate className="p-6">
                 <div className="grid gap-5 md:grid-cols-2">
                     {/* Họ và tên */}
                     <div>

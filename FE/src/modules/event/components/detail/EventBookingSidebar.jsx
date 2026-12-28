@@ -1,5 +1,6 @@
 import { ShieldCheck, Zap, HelpCircle } from "lucide-react";
 import EventBadge from "../common/EventBadge";
+import { formatVND } from "../../../../utils/formatCurrency";
 
 export default function EventBookingSidebar({
     event,
@@ -27,12 +28,12 @@ export default function EventBookingSidebar({
             : isUnannounced ? "UNANNOUNCED" : "SELLING";
     const priceRange = event.priceRange;
 
-    const formatPrice = (priceRange) => {
+    const formatEventPrice = (priceRange) => {
         if (!priceRange || priceRange.isFree) return "Miễn phí";
         if (priceRange.minPrice === priceRange.maxPrice) {
-            return `${Number(priceRange.minPrice).toLocaleString("vi-VN")} đ`;
+            return formatVND(priceRange.minPrice, false);
         }
-        return `Từ ${Number(priceRange.minPrice).toLocaleString("vi-VN")} đ`;
+        return `Từ ${formatVND(priceRange.minPrice, false)}`;
     };
 
     const formatSession = (session) => {
@@ -62,7 +63,7 @@ export default function EventBookingSidebar({
                 <div className="mt-1 flex items-baseline justify-between gap-2">
 
                     <span className="text-2xl font-black text-blue-600 tracking-tight">
-                        {formatPrice(priceRange)}
+                        {formatEventPrice(priceRange)}
                     </span>
                     <EventBadge status={ticketStatus} size="sm" />
                 </div>

@@ -28,9 +28,7 @@ export function getModerationConfirmConfig(targetType, nextStatus) {
         return {
             title: `Ẩn ${entity}`,
             message: `Bạn có chắc chắn muốn ẩn ${entity} này?`,
-            description: isPost
-                ? "Bài viết sẽ bị ẩn khỏi danh sách công khai trên diễn đàn, nhưng Admin vẫn có thể khôi phục lại."
-                : "Bình luận sẽ bị ẩn khỏi người dùng (nếu có phản hồi con sẽ hiển thị thông báo đã ẩn).",
+            description: "",
             variant: "warning",
             confirmText: `Ẩn ${entity}`,
         };
@@ -49,7 +47,7 @@ export function getModerationConfirmConfig(targetType, nextStatus) {
     return {
         title: `Xóa ${entity}`,
         message: `Bạn có chắc chắn muốn đánh dấu xóa ${entity} này?`,
-        description: `${isPost ? "Bài viết" : "Bình luận"} sẽ chuyển sang trạng thái Đã xóa khỏi cộng đồng.`,
+        description: "",
         variant: "danger",
         confirmText: `Xóa ${entity}`,
     };

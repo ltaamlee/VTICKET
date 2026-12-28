@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CreditCard, Plus, Star } from "lucide-react";
 
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { Badge } from "../../../components/common/badge/Badge";
 import IconButton from "../../../components/common/button/IconButton";
@@ -13,16 +13,11 @@ import {
     deleteBankAccount,
 } from "../services/walletService";
 
-/**
- * Quản lý tài khoản ngân hàng nhận tiền.
- * - Thêm/sửa/xoá tài khoản, đặt mặc định.
- * - Mọi thao tác đều qua API có xác thực, backend chỉ cho quản lý tài khoản của chính mình.
- */
 export default function BankAccountsPage({ embedded = false }) {
     const [accounts, setAccounts] = useState([]);
     const [maxAccounts, setMaxAccounts] = useState(5);
     const [loading, setLoading] = useState(true);
-    const [notice, setNotice] = useState(null);
+    const { showAlert } = useAlert();
 
     const [formTarget, setFormTarget] = useState(null); // null | {} (thêm) | account (sửa)
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -35,11 +30,11 @@ export default function BankAccountsPage({ embedded = false }) {
             setAccounts(res.data?.accounts || []);
             setMaxAccounts(res.data?.maxAccounts || 5);
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể tải danh sách tài khoản" });
+            showAlert("error", err.message || "Không thể tải danh sách tài khoản");
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [showAlert]);
 
     useEffect(() => {
         load();
@@ -49,10 +44,10 @@ export default function BankAccountsPage({ embedded = false }) {
         try {
             setProcessing(true);
             await setDefaultBankAccount(id);
-            setNotice({ variant: "success", message: "Đã đặt làm tài khoản mặc định" });
+            showAlert("success", "Đã đặt làm tài khoản mặc định");
             await load();
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể đặt mặc định" });
+            showAlert("error", err.message || "Không thể đặt mặc định");
         } finally {
             setProcessing(false);
         }
@@ -63,11 +58,11 @@ export default function BankAccountsPage({ embedded = false }) {
         try {
             setProcessing(true);
             await deleteBankAccount(deleteTarget.id);
-            setNotice({ variant: "success", message: "Đã xoá tài khoản ngân hàng" });
+            showAlert("success", "Đã xoá tài khoản ngân hàng");
             setDeleteTarget(null);
             await load();
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể xoá tài khoản" });
+            showAlert("error", err.message || "Không thể xoá tài khoản");
         } finally {
             setProcessing(false);
         }
@@ -75,7 +70,7 @@ export default function BankAccountsPage({ embedded = false }) {
 
     const handleFormSuccess = async (message) => {
         setFormTarget(null);
-        setNotice({ variant: "success", message });
+        showAlert("success", message);
         await load();
     };
 
@@ -209,12 +204,6 @@ export default function BankAccountsPage({ embedded = false }) {
                     Thêm tài khoản
                 </button>
             </div>
-
-            {notice && (
-                <Alert variant={notice.variant} onClose={() => setNotice(null)}>
-                    {notice.message}
-                </Alert>
-            )}
 
             {embedded ? (
                 accountList

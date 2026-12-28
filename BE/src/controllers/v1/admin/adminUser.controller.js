@@ -16,13 +16,14 @@ class AdminUserController {
 
     // Lấy danh sách người dùng
     getUsers = asyncHandler(async (req, res) => {
-        const { page = 1, pageSize, keyword = "", role = ""} = req.query;
+        const { page = 1, pageSize, keyword = "", role = "", status = "" } = req.query;
 
         const result = await this.adminUserService.getUsers({
             page,
             pageSize,
             keyword,
             role,
+            status,
         });
 
         return sendResponse(res, 200, "Lấy danh sách người dùng thành công", {

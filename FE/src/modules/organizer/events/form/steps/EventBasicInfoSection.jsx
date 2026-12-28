@@ -2,6 +2,7 @@ import { MapPin, Video, Globe, Building } from "lucide-react";
 
 import { inputClass, labelClass } from "../../modals/formStyles";
 import TextEditor from "../../../../../components/common/editor/TextEditor";
+import { isOnlineEvent } from "../../../../../utils/eventType";
 
 const ONLINE_PLATFORMS = [
     "Google Meet",
@@ -21,13 +22,7 @@ export default function EventBasicInfoSection({
     slugError = "",
     children,
 }) {
-    const isOnline =
-        formData.eventType === "ONLINE" ||
-        (!formData.eventType &&
-            (formData.location?.toLowerCase().includes("online") ||
-                formData.location?.toLowerCase().includes("trực tuyến") ||
-                formData.location?.toLowerCase().includes("zoom") ||
-                formData.location?.toLowerCase().includes("meet")));
+    const isOnline = isOnlineEvent(formData);
 
     const handleEventTypeChange = (type) => {
         handleChange({

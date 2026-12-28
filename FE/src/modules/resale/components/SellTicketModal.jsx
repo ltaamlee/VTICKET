@@ -19,7 +19,7 @@ import {
     createResaleListing,
     listMySellableTickets,
 } from "../services/resaleService";
-import { RESALE_MAX_PRICE, formatResalePrice } from "../constants/resaleConstants";
+import { RESALE_MAX_PRICE, formatVND } from "../constants/resaleConstants";
 
 /**
  * Bước 1: Chọn một vé đủ điều kiện đăng bán
@@ -91,13 +91,13 @@ export default function SellTicketModal({ onClose, onSuccess }) {
             setError("Vui lòng chọn vé muốn bán lại.");
             return;
         }
-        if (!price || price <= 0) {
-            setError("Vui lòng nhập giá bán lại lớn hơn 0.");
+        if (price < 0 || price > maxPrice) {
+            setError("Vui lòng nhập giá bán lại lớn hơn hoặc bằng 0.");
             return;
         }
         if (isOverMax) {
             setError(
-                `Giá bán không được vượt quá ${maxPrice.toLocaleString("vi-VN")} đ.`
+                `Giá bán không được vượt quá ${formatVND(maxPrice)}.`
             );
             return;
         }
@@ -232,7 +232,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                     Giá vé gốc
                                 </span>
                                 <span className="font-semibold text-2xl text-green-600">
-                                    {formatResalePrice(originalPrice)}
+                                    {formatVND(originalPrice)}
                                 </span>
                             </div>
 
@@ -248,7 +248,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                                             : "border-blue-200 bg-white text-blue-700 hover:border-blue-400 hover:bg-blue-50"
                                             }`}
                                     >
-                                        {item.label} · {formatResalePrice(item.value)}
+                                        {item.label} · {formatVND(item.value)}
                                     </button>
                                 ))}
                             </div>
@@ -275,7 +275,7 @@ export default function SellTicketModal({ onClose, onSuccess }) {
                         <p className="mt-2 text-xs text-gray-400">
                             Giá bán lại tối đa:{" "}
                             <span className="font-semibold text-gray-600">
-                                {formatResalePrice(maxPrice)}
+                                {formatVND(maxPrice)}
                             </span>
                         </p>
                     </div>

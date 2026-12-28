@@ -3,19 +3,17 @@ import { ChevronDown, Download, FileSpreadsheet, FileText, Percent, Ticket, Undo
 
 import StatCard from "../../components/common/stats/StatCard";
 import StatsGrid from "../../components/common/stats/StatsGrid";
+import PageHeader from "../../components/common/PageHeader";
 import DateRangeFilter, { getDefaultDateRange } from "../../components/common/DateRangeFilter";
 import Pagination from "../../components/common/Pagination";
 import { TableState } from "../../components/common/table/TableState";
 import { useTablePagination } from "../../hooks/useTablePagination";
 import { RevenueChart } from "../admin/dashboard/DashboardCharts";
 
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
-const number = new Intl.NumberFormat("vi-VN");
-const vnd = (value) => currency.format(Number(value) || 0);
+import { formatVND } from "../../utils/formatCurrency";
+
+const number = (value) => formatVND(value, false);
+const vnd = (value) => formatVND(value);
 
 const TABS = [
     { id: "events", label: "Theo sự kiện" },
@@ -34,10 +32,7 @@ function TotalRow({ children }) {
     return <tr className="border-t border-slate-200 bg-slate-50/80">{children}</tr>;
 }
 
-/**
- * Khung báo cáo Doanh thu dùng chung cho Admin và Organizer.
- * Cấu trúc: bộ lọc -> 4 KPI -> biểu đồ -> bảng dữ liệu (tab).
- */
+
 export default function RevenueReportView({
     title = "Doanh thu",
     load,
@@ -123,7 +118,6 @@ export default function RevenueReportView({
     const organizerTable = useTablePagination(byOrganizer);
 
     const hasMismatch =
-        Math.abs(reconciliation.difference || 0) > 0 ||
         (reconciliation.ordersMissingCredit || 0) > 0 ||
         (reconciliation.ordersMissingReversal || 0) > 0;
 
@@ -132,68 +126,70 @@ export default function RevenueReportView({
     return (
         <div className="space-y-5">
             <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-                    {exportFile && (
-                        <div ref={exportMenuRef} className="relative">
-                            <button
-                                type="button"
-                                onClick={() => setExportMenuOpen((open) => !open)}
-                                disabled={Boolean(exporting)}
-                                aria-haspopup="menu"
-                                aria-expanded={exportMenuOpen}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                            >
-                                <Download className="h-4 w-4 text-indigo-600" />
-                                {exporting ? "Đang xuất..." : "Xuất báo cáo"}
-                                <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
-                            </button>
-                            {exportMenuOpen && (
-                                <div
-                                    role="menu"
-                                    className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                <PageHeader
+                    title={title}
+                    actions={
+                        <>
+                            <DateRangeFilter value={dateRange} onChange={setDateRange} />
+                            {eventOptions.length > 0 && (
+                                <select
+                                    value={eventId}
+                                    onChange={(event) => setEventId(event.target.value)}
+                                    aria-label="Lọc theo sự kiện"
+                                    className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500"
                                 >
+                                    <option value="">Tất cả sự kiện</option>
+                                    {eventOptions.map((event) => (
+                                        <option key={event.id} value={event.id}>
+                                            {event.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            )}
+                            {exportFile && (
+                                <div ref={exportMenuRef} className="relative">
                                     <button
                                         type="button"
-                                        role="menuitem"
-                                        onClick={() => handleExport("xlsx")}
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                                        onClick={() => setExportMenuOpen((open) => !open)}
+                                        disabled={Boolean(exporting)}
+                                        aria-haspopup="menu"
+                                        aria-expanded={exportMenuOpen}
+                                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                                     >
-                                        <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
-                                        Excel (.xlsx)
+                                        <Download className="h-4 w-4 text-indigo-600" />
+                                        {exporting ? "Đang xuất..." : "Xuất báo cáo"}
+                                        <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
                                     </button>
-                                    <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => handleExport("csv")}
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
-                                    >
-                                        <FileText className="h-4 w-4 text-blue-600" />
-                                        CSV (.csv)
-                                    </button>
+                                    {exportMenuOpen && (
+                                        <div
+                                            role="menu"
+                                            className="absolute right-0 z-20 mt-1 w-44 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+                                        >
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleExport("xlsx")}
+                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                                            >
+                                                <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                                                Excel (.xlsx)
+                                            </button>
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleExport("csv")}
+                                                className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                                            >
+                                                <FileText className="h-4 w-4 text-blue-600" />
+                                                CSV (.csv)
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
-                        </div>
-                    )}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    {eventOptions.length > 0 && (
-                        <select
-                            value={eventId}
-                            onChange={(event) => setEventId(event.target.value)}
-                            aria-label="Lọc theo sự kiện"
-                            className="min-w-0 max-w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500"
-                        >
-                            <option value="">Tất cả sự kiện</option>
-                            {eventOptions.map((event) => (
-                                <option key={event.id} value={event.id}>
-                                    {event.name}
-                                </option>
-                            ))}
-                        </select>
-                    )}
-                    <DateRangeFilter value={dateRange} onChange={setDateRange} />
-                </div>
+                        </>
+                    }
+                />
             </div>
 
             {error && (
@@ -209,13 +205,21 @@ export default function RevenueReportView({
             )}
 
             {hasMismatch && !loading && (
-                <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                    Có chênh lệch: tiền đã ghi vào ví Ban tổ chức{" "}
-                    {vnd(reconciliation.creditedAmount)} khác với doanh thu tính được{" "}
-                    {vnd(reconciliation.expectedOrganizerShare)} (lệch {vnd(reconciliation.difference)}).{" "}
-                    {number.format(reconciliation.ordersMissingCredit || 0)} đơn chưa ghi ví,{" "}
-                    {number.format(reconciliation.ordersMissingReversal || 0)} đơn hoàn tiền chưa trừ ví.
-                </p>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    <p className="font-medium">Đối soát ví Ban tổ chức</p>
+                    <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                        <li>
+                            Tiền đã ghi vào ví BTC: <strong>{vnd(reconciliation.creditedAmount)}</strong>.
+                        </li>
+                        <li>
+                            {number(reconciliation.ordersMissingCredit || 0)} đơn đã thanh toán nhưng chưa ghi có ví BTC
+                            (đơn cũ trước khi sửa luồng ghi ví; các đơn mới sẽ tự động ghi khi thanh toán).
+                        </li>
+                        <li>
+                            {number(reconciliation.ordersMissingReversal || 0)} đơn đã hoàn tiền nhưng chưa đảo bút toán ví.
+                        </li>
+                    </ul>
+                </div>
             )}
 
             {/* 4 KPI chính */}
@@ -226,7 +230,7 @@ export default function RevenueReportView({
                     icon={Ticket}
                     iconBg="bg-emerald-600"
                     formatValue={vnd}
-                    detail={`${number.format(summary.ticketsSold || 0)} vé · ${number.format(summary.paidOrders || 0)} đơn`}
+                    detail={`${number(summary.ticketsSold || 0)} vé · ${number(summary.paidOrders || 0)} đơn`}
                     loading={loading && !report}
                 />
                 <StatCard
@@ -240,16 +244,16 @@ export default function RevenueReportView({
                 />
                 <StatCard
                     label="Phí nền tảng"
-                    value={summary.platformFeeActual}
+                    value={summary.totalPlatformFee}
                     icon={Percent}
                     iconBg="bg-violet-600"
                     formatValue={vnd}
-                    detail={`Tỷ lệ ${summary.platformFeeRate ?? 0}%`}
+                    detail={`Vé gốc ${vnd(summary.orderPlatformFee)} · Bán lại ${vnd(summary.resalePlatformFee)}`}
                     loading={loading && !report}
                 />
                 <StatCard
                     label="Ban tổ chức nhận"
-                    value={summary.organizerCredited}
+                    value={summary.organizerRevenue}
                     icon={Wallet}
                     iconBg="bg-blue-600"
                     formatValue={vnd}
@@ -315,11 +319,11 @@ export default function RevenueReportView({
                                                     {row.eventName || row.eventId}
                                                 </td>
                                                 <td className={`${tdNum} text-slate-600`}>
-                                                    {number.format(row.ticketsSold)}
+                                                    {number(row.ticketsSold)}
                                                 </td>
                                                 <td className={tdStrong}>{vnd(row.netRevenue)}</td>
                                                 <td className={`${tdNum} text-blue-700`}>
-                                                    {vnd(row.organizerCredited)}
+                                                    {vnd(row.organizerRevenue)}
                                                 </td>
                                             </tr>
                                         ))}
@@ -327,9 +331,9 @@ export default function RevenueReportView({
                                     <tfoot>
                                         <TotalRow>
                                             <td className={tf} colSpan={2}>Tổng cộng</td>
-                                            <td className={tfNum}>{number.format(summary.ticketsSold || 0)}</td>
+                                            <td className={tfNum}>{number(summary.ticketsSold || 0)}</td>
                                             <td className={tfNum}>{vnd(summary.netRevenue)}</td>
-                                            <td className={`${tfNum} text-blue-700`}>{vnd(summary.organizerCredited)}</td>
+                                            <td className={`${tfNum} text-blue-700`}>{vnd(summary.organizerRevenue)}</td>
                                         </TotalRow>
                                     </tfoot>
                                 </table>
@@ -368,13 +372,13 @@ export default function RevenueReportView({
                                                     <p className="truncate font-medium text-slate-800">{row.organizerName}</p>
                                                     <p className="truncate text-xs text-slate-500">{row.email}</p>
                                                 </td>
-                                                <td className={`${tdNum} text-slate-600`}>{number.format(row.events)}</td>
+                                                <td className={`${tdNum} text-slate-600`}>{number(row.events)}</td>
                                                 <td className={`${tdNum} text-slate-600`}>
-                                                    {number.format(row.ticketsSold)}
+                                                    {number(row.ticketsSold)}
                                                 </td>
                                                 <td className={tdStrong}>{vnd(row.netRevenue)}</td>
                                                 <td className={`${tdNum} text-blue-700`}>
-                                                    {vnd(row.organizerCredited)}
+                                                    {vnd(row.organizerRevenue)}
                                                 </td>
                                             </tr>
                                         ))}
@@ -383,9 +387,9 @@ export default function RevenueReportView({
                                         <TotalRow>
                                             <td className={tf} colSpan={2}>Tổng cộng</td>
                                             <td className={tfNum}>—</td>
-                                            <td className={tfNum}>{number.format(summary.ticketsSold || 0)}</td>
+                                            <td className={tfNum}>{number(summary.ticketsSold || 0)}</td>
                                             <td className={tfNum}>{vnd(summary.netRevenue)}</td>
-                                            <td className={`${tfNum} text-blue-700`}>{vnd(summary.organizerCredited)}</td>
+                                            <td className={`${tfNum} text-blue-700`}>{vnd(summary.organizerRevenue)}</td>
                                         </TotalRow>
                                     </tfoot>
                                 </table>

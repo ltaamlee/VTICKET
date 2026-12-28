@@ -1,3 +1,5 @@
+import { formatVND } from "../../../utils/formatCurrency";
+
 export function DetailSection({
     icon: Icon,
     title,
@@ -102,7 +104,7 @@ export function Timeline({
                     {item.detail && <p className="mt-0.5 text-xs text-slate-500">{item.detail}</p>}
                     {item.amount != null && (
                         <p className="mt-0.5 text-xs font-semibold text-indigo-600">
-                            {Number(item.amount).toLocaleString("vi-VN")} đ
+                            {formatVND(item.amount)}
                         </p>
                     )}
                 </li>

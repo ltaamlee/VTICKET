@@ -5,6 +5,8 @@ const {
     UnauthorizedException,
 } = require("../../exceptions");
 
+const { roundVnd } = require("../../utils/money");
+
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 
 async function loadTicketSales({ organizerId = null, eventId = "", startDate, endDate, defaultDays = 7 } = {}) {
@@ -55,11 +57,12 @@ function summarizeTicketSales(orderItems) {
     let ticketsSold = 0;
     for (const item of orderItems) {
         const isRefunded = item.order.status === "REFUNDED";
-        gross += item.subtotal;
-        if (isRefunded) refunded += item.subtotal;
+        const subtotal = roundVnd(item.subtotal);
+        gross += subtotal;
+        if (isRefunded) refunded += subtotal;
         else ticketsSold += item.quantity || 0;
 
-        orderSubtotal.set(item.orderId, (orderSubtotal.get(item.orderId) || 0) + item.subtotal);
+        orderSubtotal.set(item.orderId, (orderSubtotal.get(item.orderId) || 0) + subtotal);
         orderStatus.set(item.orderId, item.order.status);
         const paidAt = item.order.payments?.[0]?.paidAt;
         if (paidAt) orderPaidAt.set(item.orderId, paidAt);
@@ -74,6 +77,7 @@ function summarizeTicketSales(orderItems) {
         orderPaidAt,
     };
 }
+
 
 class RevenueService {
     async buildReport({
@@ -185,14 +189,35 @@ class RevenueService {
               })
             : [];
 
-        const ledgerByType = { EVENT_REVENUE: 0, PLATFORM_FEE: 0, RESALE_SALE: 0 };
+        // Chỉ 3 số liệu lấy từ sổ cái, không tính lại theo tỷ lệ phí hiện tại:
+        // orderPlatformFee: phí sàn vé gốc (ORDER), resalePlatformFee: phí sàn bán lại (RESALE_ORDER),
+        // organizerRevenue: tiền thực nhận của BTC (EVENT_REVENUE, đã trừ phí/đảo hoàn tiền).
+        const orderPlatformFee = roundVnd(
+            ledger
+                .filter((entry) => entry.type === "PLATFORM_FEE" && entry.referenceType === "ORDER")
+                .reduce((sum, entry) => sum + roundVnd(entry.amount), 0)
+        );
+        const resalePlatformFee = roundVnd(
+            ledger
+                .filter((entry) => entry.type === "PLATFORM_FEE" && entry.referenceType === "RESALE_ORDER")
+                .reduce((sum, entry) => sum + roundVnd(entry.amount), 0)
+        );
+        const organizerRevenue = roundVnd(
+            ledger
+                .filter((entry) => entry.type === "EVENT_REVENUE")
+                .reduce((sum, entry) => sum + roundVnd(entry.amount), 0)
+        );
+        const resaleSellerCredited = roundVnd(
+            ledger
+                .filter((entry) => entry.type === "RESALE_SALE")
+                .reduce((sum, entry) => sum + roundVnd(entry.amount), 0)
+        );
         const creditedOrders = new Set();
         const reversedOrders = new Set();
         for (const entry of ledger) {
-            if (entry.type in ledgerByType) ledgerByType[entry.type] += entry.amount || 0;
             if (entry.type === "EVENT_REVENUE" && entry.referenceId) {
                 // amount âm = bút toán đảo khi hoàn tiền; amount dương = ghi có doanh thu.
-                if ((entry.amount || 0) < 0) reversedOrders.add(entry.referenceId);
+                if (roundVnd(entry.amount) < 0) reversedOrders.add(entry.referenceId);
                 else creditedOrders.add(entry.referenceId);
             }
         }
@@ -203,16 +228,17 @@ class RevenueService {
         const orderSubtotal = new Map();
         const orderStatus = new Map();
         const orderPaidAt = new Map();
-        let gross = 0;
-        let refunded = 0;
+        let grossRaw = 0;
+        let refundedRaw = 0;
         let ticketsSold = 0;
         for (const item of orderItems) {
             const isRefunded = item.order.status === "REFUNDED";
-            gross += item.subtotal;
-            if (isRefunded) refunded += item.subtotal;
+            const subtotal = roundVnd(item.subtotal);
+            grossRaw += subtotal;
+            if (isRefunded) refundedRaw += subtotal;
             else ticketsSold += item.quantity || 0;
 
-            orderSubtotal.set(item.orderId, (orderSubtotal.get(item.orderId) || 0) + item.subtotal);
+            orderSubtotal.set(item.orderId, (orderSubtotal.get(item.orderId) || 0) + subtotal);
             orderStatus.set(item.orderId, item.order.status);
             const paidAt = item.order.payments?.[0]?.paidAt;
             if (paidAt) orderPaidAt.set(item.orderId, paidAt);
@@ -221,28 +247,20 @@ class RevenueService {
                 ticketTypeMap.get(item.ticketTypeId)?.event?.id || null
             );
         }
+        const gross = grossRaw;
+        const refunded = refundedRaw;
         const netTicketRevenue = gross - refunded;
 
-        // Phí nền tảng
-        const { getPlatformFeeRate } = require("../resale/resaleOrder.shared");
-        const feeRate = await getPlatformFeeRate();
-        const expectedPlatformFee = Math.round(netTicketRevenue * (feeRate / 100));
-        const expectedOrganizerShare = netTicketRevenue - expectedPlatformFee;
-        const resalePlatformFee = resaleOrders
-            .filter((order) => order.status === "PAID")
-            .reduce((sum, order) => sum + (order.platformFee || 0), 0);
-        const platformFeeActual = ledgerByType.PLATFORM_FEE;
-        const organizerCredited = ledgerByType.EVENT_REVENUE;
-
-        // Đối soát ghi có ví
+        // Đối soát ghi có ví (chỉ kiểm tra đơn đã ghi/đảo bút toán, không tính lại phí).
         const missingCreditOrders = [...orderSubtotal.keys()].filter(
-            (orderId) => orderStatus.get(orderId) !== "REFUNDED" && !creditedOrders.has(orderId)
+            (orderId) =>
+                (orderSubtotal.get(orderId) || 0) > 0 &&
+                orderStatus.get(orderId) !== "REFUNDED" &&
+                !creditedOrders.has(orderId)
         );
         const missingReversalOrders = [...orderStatus.entries()]
             .filter(([orderId, status]) => status === "REFUNDED" && !reversedOrders.has(orderId))
             .map(([orderId]) => orderId);
-        const creditedAmount = ledgerByType.EVENT_REVENUE;
-        const reconciliationDifference = creditedAmount - expectedOrganizerShare;
 
         // Doanh thu theo ngày
         const revenueByDay = range.days.map((date) => ({ date, revenue: 0, orders: 0 }));
@@ -267,7 +285,7 @@ class RevenueService {
                 eventName: type.event?.name || null,
                 soldQuantity: type.soldQuantity,
                 capacity: type.capacity,
-                revenue: items.reduce((sum, item) => sum + item.subtotal, 0),
+                revenue: items.reduce((sum, item) => sum + roundVnd(item.subtotal), 0),
             };
         });
 
@@ -283,7 +301,7 @@ class RevenueService {
                     refundedRevenue: 0,
                     netRevenue: 0,
                     ticketsSold: 0,
-                    organizerCredited: 0,
+                    organizerRevenue: 0,
                     platformFee: 0,
                 });
             }
@@ -294,10 +312,11 @@ class RevenueService {
             const eventId = ticketTypeMap.get(item.ticketTypeId)?.event?.id;
             const row = ensureEvent(eventId);
             if (!row) continue;
-            row.grossRevenue += item.subtotal;
-            if (item.order.status === "REFUNDED") row.refundedRevenue += item.subtotal;
+            const subtotal = roundVnd(item.subtotal);
+            row.grossRevenue += subtotal;
+            if (item.order.status === "REFUNDED") row.refundedRevenue += subtotal;
             else {
-                row.netRevenue += item.subtotal;
+                row.netRevenue += subtotal;
                 row.ticketsSold += item.quantity || 0;
             }
         }
@@ -305,8 +324,9 @@ class RevenueService {
             if (entry.referenceType !== "ORDER" || !entry.referenceId) continue;
             const row = ensureEvent(eventIdByOrder.get(entry.referenceId));
             if (!row) continue;
-            if (entry.type === "EVENT_REVENUE") row.organizerCredited += entry.amount || 0;
-            if (entry.type === "PLATFORM_FEE") row.platformFee += entry.amount || 0;
+            const amount = roundVnd(entry.amount);
+            if (entry.type === "EVENT_REVENUE") row.organizerRevenue += amount;
+            if (entry.type === "PLATFORM_FEE") row.platformFee += amount;
         }
         const byEvent = [...byEventMap.values()].sort((a, b) => b.grossRevenue - a.grossRevenue);
 
@@ -331,7 +351,7 @@ class RevenueService {
                         refundedRevenue: 0,
                         netRevenue: 0,
                         ticketsSold: 0,
-                        organizerCredited: 0,
+                        organizerRevenue: 0,
                         platformFee: 0,
                         events: 0,
                     },
@@ -350,7 +370,7 @@ class RevenueService {
                 row.refundedRevenue += eventRow.refundedRevenue;
                 row.netRevenue += eventRow.netRevenue;
                 row.ticketsSold += eventRow.ticketsSold;
-                row.organizerCredited += eventRow.organizerCredited;
+                row.organizerRevenue += eventRow.organizerRevenue;
                 row.platformFee += eventRow.platformFee;
             }
             byOrganizer = [...organizerMap.values()].sort((a, b) => b.grossRevenue - a.grossRevenue);
@@ -362,30 +382,23 @@ class RevenueService {
                 grossRevenue: gross,
                 refundedRevenue: refunded,
                 netRevenue: netTicketRevenue,
-                platformFeeRate: feeRate,
-                platformFeeExpected: expectedPlatformFee,
-                platformFeeActual,
+                orderPlatformFee,
                 resalePlatformFee,
-                organizerExpectedShare: expectedOrganizerShare,
-                organizerCredited,
-                resaleSellerCredited: ledgerByType.RESALE_SALE,
+                totalPlatformFee: orderPlatformFee + resalePlatformFee,
+                organizerRevenue,
+                resaleSellerCredited,
                 paidOrders: orderPaidAt.size,
                 ticketsSold,
                 resaleVolume: resaleOrders
                     .filter((order) => order.status === "PAID")
-                    .reduce((sum, order) => sum + order.totalAmount, 0),
+                    .reduce((sum, order) => sum + roundVnd(order.totalAmount), 0),
                 resaleTransactions: resaleOrders.filter((order) => order.status === "PAID").length,
                 resaleRefunded: resaleOrders
                     .filter((order) => order.status === "REFUNDED")
-                    .reduce((sum, order) => sum + order.totalAmount, 0),
+                    .reduce((sum, order) => sum + roundVnd(order.totalAmount), 0),
             },
             reconciliation: {
-                expectedOrganizerShare,
-                creditedAmount,
-                difference: reconciliationDifference,
-                platformFeeExpected: expectedPlatformFee,
-                platformFeeActual,
-                platformFeeDifference: platformFeeActual - expectedPlatformFee,
+                creditedAmount: organizerRevenue,
                 ordersWithCredit: creditedOrders.size,
                 ordersMissingCredit: missingCreditOrders.length,
                 missingCreditOrderIds: missingCreditOrders.slice(0, 50),

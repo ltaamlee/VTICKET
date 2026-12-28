@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 
 import DetailPanel from "../../../components/common/form/DetailPanel";
-import { formatResalePrice } from "../../resale/constants/resaleConstants";
+import { formatVND } from "../../resale/constants/resaleConstants";
 import { formatDateTime as formatDateTimeShared } from "../../../utils/date";
 import { getTicketDisplayStatus } from "../../../constants/orderStatus";
 
@@ -192,12 +192,12 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                                 ) : "—"}
                             </Field>
                             <Field label={isOnResale ? "Giá đang bán lại" : "Giá vé"}>
-                                {formatResalePrice(isOnResale ? resale.price : ticketType.price)}
+                                {formatVND(isOnResale ? resale.price : ticketType.price)}
                             </Field>
                             {isOnResale && ticketType.price != null ? (
-                                <Field label="Giá gốc">{formatResalePrice(ticketType.price)}</Field>
+                                <Field label="Giá gốc">{formatVND(ticketType.price)}</Field>
                             ) : isResaleSold && resale?.price != null ? (
-                                <Field label="Giá đã bán lại">{formatResalePrice(resale.price)}</Field>
+                                <Field label="Giá đã bán lại">{formatVND(resale.price)}</Field>
                             ) : (
                                 <Field label="Phát hành lúc">{formatDateTime(ticket.issuedAt)}</Field>
                             )}
@@ -231,13 +231,13 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                             <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                                 <Field label="Trạng thái tin">{RESALE_STATUS_META[resale.status] || resale.status}</Field>
                                 {resale.price != null && (
-                                    <Field label="Giá bán lại">{formatResalePrice(resale.price)}</Field>
+                                    <Field label="Giá bán lại">{formatVND(resale.price)}</Field>
                                 )}
                                 {resale.createdAt && (
                                     <Field label="Đăng bán lúc">{formatDateTime(resale.createdAt)}</Field>
                                 )}
                                 {ticketType.price != null && resale.status !== "AVAILABLE" && (
-                                    <Field label="Giá gốc">{formatResalePrice(ticketType.price)}</Field>
+                                    <Field label="Giá gốc">{formatVND(ticketType.price)}</Field>
                                 )}
                             </dl>
                         </Section>
@@ -246,7 +246,7 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                     {!resale && ticket.maxResalePrice != null && (
                         <Section title="Bán lại" icon={Repeat2}>
                             <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                                <Field label="Giá bán tối đa">{formatResalePrice(ticket.maxResalePrice)}</Field>
+                                <Field label="Giá bán tối đa">{formatVND(ticket.maxResalePrice)}</Field>
                                 {ticket.resaleDeadline && (
                                     <Field label="Hạn đăng bán">{formatDateTime(ticket.resaleDeadline)}</Field>
                                 )}

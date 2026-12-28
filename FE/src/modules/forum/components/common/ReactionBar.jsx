@@ -1,4 +1,4 @@
-import { REACTION_OPTIONS } from "../utils/forumHelpers";
+import { REACTION_OPTIONS } from "../../utils/forumHelpers";
 
 function ReactionBar({
     reactions,

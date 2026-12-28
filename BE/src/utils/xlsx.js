@@ -1,11 +1,3 @@
-/**
- * Xuất Excel (.xlsx) tối giản, không cần thư viện ngoài.
- *
- * Một file .xlsx là một gói ZIP chứa các file XML. Ở đây dữ liệu báo cáo không
- * lớn nên ZIP được ghi ở chế độ "store" (không nén) để tránh phải thêm thư viện
- * nén/zip. Chuỗi được ghi dưới dạng inlineStr nên không cần bảng sharedStrings.
- */
-
 const CRC_TABLE = (() => {
     const table = new Int32Array(256);
     for (let n = 0; n < 256; n += 1) {

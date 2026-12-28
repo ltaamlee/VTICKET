@@ -1,9 +1,18 @@
 
 import React from "react";
 import styled from "styled-components";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../../contexts/AuthContext";
+import { getDefaultRoleDashboard } from "../auth/utils/authRedirect";
 
 function Page403() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    navigate("/login", { replace: true, state: null });
+  };
+
   return (
     <StyledWrapper>
       <main className="error-container">
@@ -57,6 +66,12 @@ function Page403() {
         </p>
 
         <div className="actions">
+          <Link to={getDefaultRoleDashboard(user?.role)} className="login-button">
+            Về trang quản lý của tôi
+          </Link>
+          <button type="button" onClick={handleLogout} className="home-button">
+            Đăng nhập tài khoản khác
+          </button>
           <Link to="/" className="home-button">
             Về trang chủ
           </Link>
@@ -140,6 +155,9 @@ const StyledWrapper = styled.div`
     font-weight: 600;
     text-decoration: none;
     transition: background 0.2s;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 14px;
   }
 
   .login-button {

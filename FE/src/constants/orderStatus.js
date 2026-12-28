@@ -18,8 +18,6 @@ export const PAYMENT_STATUS_META = {
 
 export const TICKET_STATUS_META = {
     AVAILABLE: { label: "Có sẵn", tone: "neutral" },
-    // RESERVED là trạng thái "khóa tạm" dùng chung cho 2 nghiệp vụ nên không
-    // dịch cứng 1 nhãn: xem getTicketDisplayStatus() để hiện đúng ngữ cảnh.
     RESERVED: { label: "Đang giữ vé", tone: "warning" },
     ISSUED: { label: "Đã phát hành", tone: "success" },
     CHECKED_IN: { label: "Đã check-in", tone: "success" },
@@ -37,11 +35,9 @@ export const RESALE_TICKET_STATUS_META = {
 };
 
 /**
- * Trạng thái hiển thị của vé theo NGỮ CẢNH, tránh hiểu lầm chữ "Đang giữ":
- * - RESERVED + có tin bán lại  -> vé bị khóa trên sàn bán lại (chủ vé treo bán,
- *   hoặc người mua đã đặt giữ chờ thanh toán). Đây là lý do hay gặp nhất.
- * - RESERVED + không có tin bán lại -> vé bị giữ chỗ ở luồng mua thường khi
- *   tạo đơn/chờ thanh toán, chưa được phát hành (ISSUED) cho người mua.
+ * Trạng thái hiển thị của vé
+ * - RESERVED + có tin bán lại  -> vé bị khóa trên sàn bán lại
+ * - RESERVED + không có tin bán lại -> vé bị giữ chỗ
  * - ISSUED -> vé đã phát hành, dùng được để check-in.
  *
  * @param {{status?: string, resale?: {status?: string}|null}} ticket
@@ -52,9 +48,7 @@ export function getTicketDisplayStatus(ticket, { orderStatus } = {}) {
     const resaleStatus = ticket.resale?.status;
 
     if (ticket.status === "RESERVED") {
-        // BE đã đồng bộ vé của đơn PAID sang ISSUED (reconcileStuckPaidTickets).
-        // Nếu còn RESERVED trên đơn PAID thì đó là vé đang khóa trên sàn bán lại,
-        // xử lý ở các nhánh resale bên dưới; không còn nhãn "chờ phát hành".
+
         void orderStatus;
         if (resaleStatus === "AVAILABLE") {
             return {
@@ -79,7 +73,6 @@ export function getTicketDisplayStatus(ticket, { orderStatus } = {}) {
     }
 
     if (ticket.status === "ISSUED" && resaleStatus && RESALE_TICKET_STATUS_META[resaleStatus]) {
-        // Dữ liệu cũ có thể lệch pha ticket/resale: ưu tiên trạng thái tin bán lại.
         return { ...RESALE_TICKET_STATUS_META[resaleStatus] };
     }
 

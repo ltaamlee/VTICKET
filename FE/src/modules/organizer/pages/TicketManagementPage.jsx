@@ -9,10 +9,12 @@ import {
 import IconButton from "../../../components/common/button/IconButton";
 import { Alert } from "../../../components/common/Arlet";
 import Pagination from "../../../components/common/Pagination";
+import PageHeader from "../../../components/common/PageHeader";
 import { TableStateRow } from "../../../components/common/table/TableState";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { getEvents } from "../services/eventService";
 import { getEventTickets, getEventTicketStats, getTicketDetail } from "../services/ticketService";
+import { formatVND } from "../../../utils/formatCurrency";
 
 const ticketStatuses = [
     { value: "", label: "Tất cả trạng thái" },
@@ -38,12 +40,6 @@ const statusStyles = {
 const statusLabels = Object.fromEntries(
     ticketStatuses.filter((status) => status.value).map((status) => [status.value, status.label]),
 );
-
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
 
 function getTicketOwner(ticket) {
     return ticket?.user?.profile?.fullName || ticket?.user?.email || "Khách hàng";
@@ -230,32 +226,33 @@ function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLo
     return (
         <div className="space-y-6">
             {!isEmbedded && (
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-                    <div>
-                        <h1 className="text-2xl font-bold text-slate-900">Quản lý vé</h1>
-                    </div>
-                    <label className="w-full sm:max-w-sm">
-                        <span className="mb-1.5 block text-xs font-semibold text-slate-600">Sự kiện</span>
-                        <select
-                            value={eventId}
-                            onChange={(event) => handleEventChange(event.target.value)}
-                            disabled={eventsLoading || !events.length}
-                            className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100"
-                        >
-                            {events.length ? (
-                                events.map((event) => (
-                                    <option key={event.id} value={event.id}>
-                                        {event.name}
+                <PageHeader
+                    title="Quản lý vé"
+                    description="Xem danh sách vé, trạng thái phát hành và check-in theo từng sự kiện."
+                    actions={
+                        <label className="w-full sm:max-w-sm">
+                            <span className="mb-1.5 block text-xs font-semibold text-slate-600">Sự kiện</span>
+                            <select
+                                value={eventId}
+                                onChange={(event) => handleEventChange(event.target.value)}
+                                disabled={eventsLoading || !events.length}
+                                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-100"
+                            >
+                                {events.length ? (
+                                    events.map((event) => (
+                                        <option key={event.id} value={event.id}>
+                                            {event.name}
+                                        </option>
+                                    ))
+                                ) : (
+                                    <option value="">
+                                        {eventsLoading ? "Đang tải sự kiện..." : "Chưa có sự kiện"}
                                     </option>
-                                ))
-                            ) : (
-                                <option value="">
-                                    {eventsLoading ? "Đang tải sự kiện..." : "Chưa có sự kiện"}
-                                </option>
-                            )}
-                        </select>
-                    </label>
-                </div>
+                                )}
+                            </select>
+                        </label>
+                    }
+                />
             )}
 
             {error && !eventId && (
@@ -539,7 +536,7 @@ function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLo
                                         <div className="flex items-baseline justify-between gap-4 border-b border-slate-50 py-2.5">
                                             <dt className="shrink-0 text-xs text-slate-500">Giá vé</dt>
                                             <dd className="text-right text-sm font-medium text-slate-800">
-                                                {currency.format(selectedTicket.ticketType?.price || 0)}
+                                                {formatVND(selectedTicket.ticketType?.price || 0)}
                                             </dd>
                                         </div>
                                         {selectedTicket.seat && (
@@ -573,7 +570,7 @@ function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLo
                                                         CANCELLED: "Tin bán lại đã hủy",
                                                         EXPIRED: "Tin bán lại hết hạn",
                                                     }[selectedTicket.resale.status] || selectedTicket.resale.status}
-                                                    {selectedTicket.resale.price != null && <> · {currency.format(selectedTicket.resale.price)}</>}
+                                                    {selectedTicket.resale.price != null && <> · {formatVND(selectedTicket.resale.price)}</>}
                                                 </dd>
                                             </div>
                                         )}

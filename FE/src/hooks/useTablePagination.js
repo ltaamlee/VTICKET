@@ -3,9 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useDefaultPageSize } from "./useDefaultPageSize";
 
 /**
- * Phân trang phía client cho các bảng dữ liệu đã tải đủ về FE
- * (bảng trong báo cáo, danh sách diễn đàn, chi tiết theo loại vé...).
- *
+ * Phân trang
  * @param {Array} items - Toàn bộ dòng của bảng.
  * @param {{ pageSize?: number }} [options] - Ghi đè số dòng mỗi trang.
  * @returns {{ items: Array, page: number, setPage: Function, totalPages: number, pageSize: number, offset: number }}

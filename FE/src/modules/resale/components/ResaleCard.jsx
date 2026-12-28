@@ -1,7 +1,7 @@
 import { useState } from "react";
 import {
     formatResaleDateTime,
-    formatResalePrice,
+    formatVND,
     getResaleQuantity,
 } from "../constants/resaleConstants";
 import ResaleListingModal from "./ResaleListingModal";
@@ -51,7 +51,7 @@ export default function ResaleCard({ listing, onCancel, onPurchase, busy = false
                             Giá bán mỗi vé
                         </div>
                         <div className="truncate text-lg font-black text-emerald-600">
-                            {formatResalePrice(listing.price)}
+                            {formatVND(listing.price)}
                         </div>
                     </div>
 

@@ -53,8 +53,8 @@ export async function getUpcomingEvents(limit = 8) {
  * Lấy danh sách danh mục phục vụ bộ lọc tìm kiếm
  * @returns {Promise<Object>}
  */
-export async function getCategories() {
-    return apiRequest("/categories", {
+export async function getCategories({ page = 1, pageSize = 100, keyword = "" } = {}) {
+    return apiRequest(`/categories${buildQuery({ page, pageSize, keyword })}`, {
         method: "GET",
     });
 }

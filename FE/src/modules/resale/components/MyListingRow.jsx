@@ -5,7 +5,7 @@ import { Badge } from "../../../components/common/badge/Badge";
 import { ResaleStatusBadge } from "./ResaleTable";
 import {
     formatResaleDateTime,
-    formatResalePrice,
+    formatVND,
     getResaleEventDate,
 } from "../constants/resaleConstants";
 
@@ -53,7 +53,7 @@ export default function MyListingRow({ listing, mode, onCancel, cancelling = fal
             </div>
 
             <div className="shrink-0 text-right">
-                <p className="text-lg font-bold text-rose-600">{formatResalePrice(listing.price)}</p>
+                <p className="text-lg font-bold text-rose-600">{formatVND(listing.price)}</p>
                 <p className="text-[11px] text-gray-400">
                     Cập nhật {formatResaleDateTime(listing.updatedAt || listing.createdAt)}
                 </p>

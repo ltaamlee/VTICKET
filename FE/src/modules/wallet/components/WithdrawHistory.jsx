@@ -4,13 +4,13 @@ import { Eye, XCircle } from "lucide-react";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Pagination from "../../../components/common/Pagination";
 import { TableState } from "../../../components/common/table/TableState";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import { WithdrawStatusBadge } from "./WalletStatCard";
 import MyWithdrawDetailPanel from "./MyWithdrawDetailPanel";
 import { listMyWithdrawals, cancelWithdrawal } from "../services/walletService";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_ACTIVE_STATUSES,
@@ -22,10 +22,10 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
-    const [notice, setNotice] = useState(null);
     const [cancelTarget, setCancelTarget] = useState(null);
     const [detailId, setDetailId] = useState(null);
     const [processing, setProcessing] = useState(false);
+    const { showAlert } = useAlert();
 
     const load = useCallback(async () => {
         try {
@@ -34,11 +34,11 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
             setRequests(res.data?.requests || []);
             setPagination(res.data?.pagination || null);
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể tải lịch sử rút tiền" });
+            showAlert("error", err.message || "Không thể tải lịch sử rút tiền");
         } finally {
             setLoading(false);
         }
-    }, [page, pageSize]);
+    }, [page, pageSize, showAlert]);
 
     useEffect(() => {
         load();
@@ -49,13 +49,13 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
         try {
             setProcessing(true);
             await cancelWithdrawal(cancelTarget.id);
-            setNotice({ variant: "success", message: "Đã huỷ yêu cầu và hoàn tiền về ví" });
+            showAlert("success", "Đã huỷ yêu cầu và hoàn tiền về ví");
             setCancelTarget(null);
             setDetailId(null);
             await load();
             window.dispatchEvent(new CustomEvent("wallet:refresh"));
         } catch (err) {
-            setNotice({ variant: "error", message: err.message || "Không thể huỷ yêu cầu" });
+            showAlert("error", err.message || "Không thể huỷ yêu cầu");
         } finally {
             setProcessing(false);
         }
@@ -76,14 +76,6 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                     </span>
                 )}
             </div>
-
-            {notice && (
-                <div className="px-5 pt-4">
-                    <Alert variant={notice.variant} onClose={() => setNotice(null)}>
-                        {notice.message}
-                    </Alert>
-                </div>
-            )}
 
             {loading ? (
                 <TableState
@@ -116,11 +108,11 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                                         />
                                     </div>
                                     <p className="mt-1 truncate text-sm font-semibold text-gray-900">
-                                        {formatVnd(request.amount)}
+                                        {formatVND(request.amount)}
                                         {request.fee > 0 && (
                                             <span className="ml-1.5 text-xs font-normal text-gray-500">
-                                                (phí {formatVnd(request.fee)} · nhận{" "}
-                                                {formatVnd(request.netAmount ?? request.amount)})
+                                                (phí {formatVND(request.fee)} · nhận{" "}
+                                                {formatVND(request.netAmount ?? request.amount)})
                                             </span>
                                         )}
                                     </p>
@@ -184,7 +176,7 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                 message="Huỷ yêu cầu rút tiền này?"
                 description={
                     cancelTarget
-                        ? `${cancelTarget.requestCode} · ${formatVnd(cancelTarget.amount)}. Tiền đang giữ sẽ được hoàn lại đầy đủ vào ví.`
+                        ? `${cancelTarget.requestCode} · ${formatVND(cancelTarget.amount)}. Tiền đang giữ sẽ được hoàn lại đầy đủ vào ví.`
                         : ""
                 }
                 variant="danger"

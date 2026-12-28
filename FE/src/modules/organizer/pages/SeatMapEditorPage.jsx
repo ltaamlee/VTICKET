@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { useAlert } from "../../../contexts/AlertContext";
 import { Alert } from "../../../components/common/Arlet";
 import Button from "../../../components/common/button/Button";
+import PageHeader from "../../../components/common/PageHeader";
 import useSeatMaps from "../seatmaps/editor/hooks/useSeatMaps";
 import SeatMapEditor from "../seatmaps/editor/SeatMapEditor";
 import { notifySeatMapsChanged } from "../seatmaps/seatMapSync";
@@ -79,11 +80,10 @@ function SeatMapEditorPage() {
                 >
                     <ArrowLeft size={18} />
                 </Button>
-                <div>
-                    <h1 className="text-xl font-bold text-gray-900">
-                        {seatMapId ? "Thiết kế sơ đồ ghế" : "Tạo sơ đồ ghế"}
-                    </h1>
-                </div>
+                <PageHeader
+                    title={seatMapId ? "Thiết kế sơ đồ ghế" : "Tạo sơ đồ ghế"}
+                    description="Bố trí khu vực, ghế và lối đi cho sơ đồ chỗ ngồi của sự kiện."
+                />
             </div>
 
             {loading ? (

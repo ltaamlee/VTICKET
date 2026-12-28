@@ -1,4 +1,4 @@
-export { formatVnd } from "../../../utils/formatCurrency";
+export { formatVND } from "../../../utils/formatCurrency";
 export { formatDateTime } from "../../../utils/date";
 
 export const WALLET_TX_LABELS = {
@@ -29,12 +29,14 @@ export const WALLET_REFERENCE_TYPE_LABELS = {
 
 export const WALLET_TX_FILTERS = [
     { key: "all", label: "Tất cả" },
-    { key: "WALLET_TOPUP", label: "Nạp tiền SePay", roles: ["USER"] },
-    { key: "WALLET_PAYMENT", label: "Trừ số dư mua vé", roles: ["USER"] },
-    { key: "REFUND", label: "Hoàn tiền", roles: ["USER"] },
+    { key: "WALLET_TOPUP", label: "Nạp tiền", roles: ["USER"] },
+    { key: "WALLET_PAYMENT", label: "Mua vé bằng ví", roles: ["USER"] },
+    { key: "REFUND", label: "Hoàn tiền vé", roles: ["USER"] },
+    { key: "RESALE_SALE", label: "Tiền thu Resale", roles: ["USER"] },
     { key: "EVENT_REVENUE", label: "Doanh thu sự kiện", roles: ["ORGANIZER", "ADMIN"] },
-    { key: "RESALE_SALE", label: "Bán vé lại", roles: ["USER"] },
+    { key: "PLATFORM_FEE", label: "Phí sàn", roles: ["ADMIN"] },
     { key: "WITHDRAW", label: "Rút tiền" },
+    { key: "WITHDRAW_REFUND", label: "Hoàn tiền rút", roles: ["ORGANIZER", "ADMIN"] },
     { key: "ADJUSTMENT", label: "Điều chỉnh", roles: ["ADMIN"] },
 ];
 

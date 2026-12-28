@@ -2,16 +2,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarDays, MapPin, Minus, Plus, RotateCcw } from "lucide-react";
 import SeatMapPreview from "../../../organizer/seatmaps/components/SeatMapPreview";
+import { formatVND as money } from "../../../../utils/formatCurrency";
 import { getAvailableSeats } from "../../services/eventService";
 
 function isAvailable(type, now) {
     return type.status === "ACTIVE" && !type.isSoldOut &&
         (!type.saleStartAt || new Date(type.saleStartAt).getTime() <= now) &&
         (!type.saleEndAt || new Date(type.saleEndAt).getTime() > now);
-}
-
-function money(value) {
-    return Number(value).toLocaleString("vi-VN") + " đ";
 }
 
 export default function EventBookingWorkspace({

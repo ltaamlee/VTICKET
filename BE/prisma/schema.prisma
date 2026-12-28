@@ -361,7 +361,6 @@ model Event {
   // maxResalePrice: giá bán lại tối đa (VND), null = chỉ áp giới hạn toàn hệ thống.
   resaleEnabled  Boolean   @default(true)
   resaleEndAt    DateTime?
-  maxResalePrice Int?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

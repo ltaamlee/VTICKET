@@ -53,6 +53,15 @@ export const SORT_OPTIONS = [
     { value: "oldest", label: "Cũ nhất" },
 ];
 
+export const POST_EDIT_WINDOW_MS = 3 * 60 * 60 * 1000;
+
+export function canEditPost(post) {
+    if (!post?.isOwner || !post?.createdAt) return false;
+    const createdAtMs = new Date(post.createdAt).getTime();
+    if (Number.isNaN(createdAtMs)) return false;
+    return Date.now() - createdAtMs <= POST_EDIT_WINDOW_MS;
+}
+
 export function formatRelativeTime(dateString) {
     if (!dateString) return "";
     const date = new Date(dateString);

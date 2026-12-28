@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Heart, MessageCircle, Send } from "lucide-react";
-import { formatSocialCount } from "../utils/forumHelpers";
+import { formatSocialCount } from "../../utils/forumHelpers";
 
 function PostActionBar({
     postId,

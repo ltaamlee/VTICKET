@@ -23,7 +23,7 @@ import { getUsers } from "../services/userService";
 import { getRoleBadge } from "../../../utils/badgeHelpers";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_FILTERS,
@@ -122,7 +122,7 @@ export default function WithdrawManagementPage() {
     const handleApprove = async (request) => {
         if (
             !window.confirm(
-                `Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVnd(request.amount)})?`,
+                `Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVND(request.amount)})?`,
             )
         ) {
             return;
@@ -231,7 +231,7 @@ export default function WithdrawManagementPage() {
             <div>
                 <h1 className="text-2xl font-bold text-gray-900">Ví &amp; Giao dịch</h1>
                 <p className="mt-1 text-sm text-gray-500">
-                    Theo dõi ví người dùng và Ban tổ chức, duyệt yêu cầu rút tiền, tra cứu giao dịch nạp/rút/hoàn tiền.
+                    Quản lý dòng tiền doanh thu của sự kiện Ban tổ chức, duyệt/từ chối yêu cầu rút tiền và tra cứu giao dịch ví hệ thống.
                 </p>
             </div>
 
@@ -247,7 +247,7 @@ export default function WithdrawManagementPage() {
                     value={summary?.platformWallet?.balance ?? 0}
                     icon={Wallet}
                     iconBg="bg-emerald-600"
-                    formatValue={formatVnd}
+                    formatValue={formatVND}
                 />
                 <StatCard
                     label="Yêu cầu đang xử lý"
@@ -260,7 +260,7 @@ export default function WithdrawManagementPage() {
                     value={summary?.withdraw?.heldAmount ?? 0}
                     icon={ArrowLeftRight}
                     iconBg="bg-amber-500"
-                    formatValue={formatVnd}
+                    formatValue={formatVND}
                 />
             </StatsGrid>
 
@@ -404,7 +404,7 @@ export default function WithdrawManagementPage() {
                                                 )}
                                             </td>
                                             <td className="px-3 py-4 font-semibold text-gray-900 sm:px-4">
-                                                {formatVnd(request.amount)}
+                                                {formatVND(request.amount)}
                                             </td>
                                             <td className="hidden px-3 py-4 text-xs text-gray-600 md:table-cell md:px-4">
                                                 <p className="truncate font-medium">{request.bankName}</p>

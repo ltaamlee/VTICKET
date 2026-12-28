@@ -12,6 +12,7 @@ import {
     getTicketDetail,
 } from "../services/ticketService";
 
+import { formatVND } from "../../../utils/formatCurrency";
 import { useTablePagination } from "../../../hooks/useTablePagination";
 
 function formatDateTime(value) {
@@ -623,7 +624,7 @@ function CheckInManagementPage({
                                                         {type.name}
                                                     </td>
                                                     <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">
-                                                        {Number(type.price || 0).toLocaleString("vi-VN")}đ
+                                                        {formatVND(type.price)}
                                                     </td>
                                                     <td className="px-3 py-3 text-right tabular-nums">
                                                         {type.sold.toLocaleString("vi-VN")}

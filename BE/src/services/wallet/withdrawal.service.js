@@ -1,12 +1,13 @@
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
-const { roundVnd } = require("../../utils/money");
+const { roundVnd, formatVND } = require("../../utils/money");
 const { generateCode } = require("../../utils/codeGenerator");
 const {
     BadRequestException,
     ConflictException,
     NotFoundException,
 } = require("../../exceptions");
+const { runTransaction } = require("../../utils/transaction");
 const PayoutError = require("../payout/PayoutError");
 
 const {
@@ -17,33 +18,11 @@ const {
 
 // Số lần tối đa gọi adapter cho một yêu cầu (tránh vòng lặp vô hạn).
 const MAX_PAYOUT_ATTEMPTS = 3;
-// MongoDB transaction có thể báo write conflict khi chạy song song -> thử lại.
-const TRANSACTION_RETRIES = 5;
-
-function isRetryableTransactionError(error) {
-    return error?.code === "P2034" || error?.code === "P2028" ||
-        /write conflict|deadlock|TransientTransactionError/i.test(error?.message || "");
-}
-
-/** Chạy một transaction, tự thử lại khi gặp write conflict. */
-async function runTransaction(fn) {
-    let lastError;
-    for (let attempt = 0; attempt < TRANSACTION_RETRIES; attempt += 1) {
-        try {
-            return await prisma.$transaction(fn);
-        } catch (error) {
-            if (!isRetryableTransactionError(error)) throw error;
-            lastError = error;
-            await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
-        }
-    }
-    throw new ConflictException(
-        "Ví đang có giao dịch khác, vui lòng thử lại",
-        lastError?.code || null
-    );
-}
 
 const generateWithdrawCode = (now) => generateCode("WD", now);
+const adminSystem = require("../admin/adminSystem.service");
+const notification = require("../notification/notification.service");
+const { getPayoutAdapter, getProviderName } = require("../payout");
 
 /** Che số tài khoản khi trả ra API cho chính chủ (vd 0123456789 -> ******6789). */
 function maskAccountNumber(accountNumber) {
@@ -56,7 +35,6 @@ function maskAccountNumber(accountNumber) {
 
 /** Đọc chính sách rút tiền từ System Setting (có giá trị mặc định). */
 async function getWithdrawPolicy() {
-    const adminSystem = require("../admin/adminSystem.service");
     const setting = (await adminSystem.getSetting("withdraw")) || {};
 
     const minAmount = roundVnd(setting.minAmount ?? 50_000);
@@ -90,13 +68,8 @@ function calculateFee(amount, policy) {
     return { amount: value, fee, netAmount: value - fee };
 }
 
-// ==================== GIỮ / GIẢI PHÓNG TIỀN ====================
+// ==================== GIỮ / HOÀN TIỀN ====================
 
-/**
- * Giải phóng tiền đang giữ của một yêu cầu đã chuyển sang trạng thái kết thúc
- * KHÔNG chi trả. Chỉ được gọi sau khi updateMany trạng thái đã thành công
- * (người gọi chịu trách nhiệm đảm bảo điều này) -> không thể hoàn hai lần.
- */
 async function releaseFunds(tx, request, reasonStatus) {
     const released = await tx.wallet.updateMany({
         where: { id: request.walletId, frozenBalance: { gte: request.amount } },
@@ -106,7 +79,7 @@ async function releaseFunds(tx, request, reasonStatus) {
         throw new ConflictException("Số tiền giữ trong ví không khớp với yêu cầu rút");
     }
 
-    // Đánh dấu dòng GIỮ là đã đảo (không xoá - sổ cái bất biến về mặt số tiền).
+    // Đánh dấu dòng GIỮ 
     await tx.walletTransaction.updateMany({
         where: { idempotencyKey: `WITHDRAW_HOLD:${request.id}` },
         data: {
@@ -115,8 +88,6 @@ async function releaseFunds(tx, request, reasonStatus) {
         },
     });
 
-    // Tiền chưa từng rời balance (chỉ bị giữ ở frozenBalance) nên hoàn tiền là
-    // thao tác "giải phóng": ghi nhận đúng một lần bằng idempotencyKey.
     const existingRefund = await tx.walletTransaction.findUnique({
         where: { idempotencyKey: `WITHDRAW_REFUND:${request.id}` },
     });
@@ -138,7 +109,6 @@ async function releaseFunds(tx, request, reasonStatus) {
 
 /**
  * Payout thành công: trừ tiền khỏi ví (balance + frozen) và ghi sổ cái chi trả.
- * Chỉ gọi sau khi updateMany status -> PAID thành công (chỉ một lần).
  */
 async function settlePayout(tx, request, reference) {
     const updated = await tx.wallet.updateMany({
@@ -189,8 +159,6 @@ async function settlePayout(tx, request, reference) {
 // ==================== THÔNG BÁO ====================
 
 function notifyWithdrawal(request, type, title, body) {
-    // Không chặn luồng tiền vì lỗi thông báo.
-    const notification = require("../notification/notification.service");
     notification
         .notify({
             type,
@@ -222,7 +190,6 @@ function notifyWithdrawal(request, type, title, body) {
  * @returns {Promise<{status: string, reference: string|null}>}
  */
 async function processPayout(requestId, { adapter } = {}) {
-    const { getPayoutAdapter, getProviderName } = require("../payout");
     const payoutAdapter = adapter || getPayoutAdapter();
     const providerName = payoutAdapter.name || getProviderName();
 
@@ -320,9 +287,9 @@ async function applyPayoutResult(request, result) {
                 request,
                 "WITHDRAW_SUCCESS",
                 "Rút tiền thành công",
-                `Yêu cầu ${request.requestCode} đã được chuyển ${roundVnd(
+                `Yêu cầu ${request.requestCode} đã được chuyển ${formatVND(
                     request.netAmount ?? request.amount
-                ).toLocaleString("vi-VN")} đ về tài khoản ngân hàng của bạn.`
+                )} về tài khoản ngân hàng của bạn.`
             );
 
             return { status: "PAID", reference: result.providerReference || null };
@@ -332,7 +299,6 @@ async function applyPayoutResult(request, result) {
     if (status === "failed") {
         return runTransaction(async (tx) => {
             const changed = await tx.withdrawRequest.updateMany({
-                // CAS theo trạng thái nguồn: chỉ một lần chuyển được PROCESSING -> FAILED.
                 where: { id: request.id, status: "PROCESSING" },
                 data: {
                     status: "FAILED",
@@ -363,8 +329,6 @@ async function applyPayoutResult(request, result) {
         });
     }
 
-    // pending / unknown: KHÔNG hoàn tiền, giữ PROCESSING để đối soát sau.
-    // Ghi lại reference (nếu có) để reconcile có thể tra cứu.
     if (result?.providerReference) {
         await prisma.withdrawRequest.updateMany({
             where: { id: request.id, status: "PROCESSING" },
@@ -453,10 +417,6 @@ async function reconcileWithdrawal(requestId, { adapter, dryRun = false } = {}) 
 /**
  * Tạo yêu cầu rút tiền từ ví CÁ NHÂN của chính người dùng.
  *
- * Không cần admin duyệt: yêu cầu được gửi thẳng sang payout adapter. Việc
- * "dành quyền chi trả" cho admin không còn cần thiết vì tiền chỉ rời ví khi
- * adapter xác nhận đã chuyển.
- *
  * @param {string} userId
  * @param {Object} payload
  * @param {string} payload.bankAccountId Tài khoản ngân hàng đã lưu của chính người dùng
@@ -473,12 +433,12 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
     }
     if (value < policy.minAmount) {
         throw new BadRequestException(
-            `Số tiền rút tối thiểu là ${policy.minAmount.toLocaleString("vi-VN")} đ`
+            `Số tiền rút tối thiểu là ${formatVND(policy.minAmount)}`
         );
     }
     if (value > policy.maxAmount) {
         throw new BadRequestException(
-            `Số tiền rút tối đa là ${policy.maxAmount.toLocaleString("vi-VN")} đ`
+            `Số tiền rút tối đa là ${formatVND(policy.maxAmount)}`
         );
     }
     if (typeof bankAccountId !== "string" || !bankAccountId.trim()) {
@@ -490,8 +450,6 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
         throw new BadRequestException("Số tiền sau khi trừ phí phải lớn hơn 0");
     }
 
-    // Khoá chống gửi trùng từ client (ví dụ bấm 2 lần): phải scope theo user.
-    // Khi client không gửi khoá, sinh khoá ngẫu nhiên để cột @unique luôn có giá trị.
     const clientKey = idempotencyKey && String(idempotencyKey).trim();
     const idemKey = clientKey
         ? `WD_IDEM:${userId}:${clientKey.slice(0, 64)}`
@@ -537,7 +495,7 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
             const wallet = await walletService.ensureWallet(userId, tx);
 
             // Giữ tiền: chỉ thành công nếu số dư khả dụng (balance - frozen) đủ.
-            const available = roundVnd(wallet.balance - wallet.frozenBalance);
+            const available = wallet.balance - wallet.frozenBalance;
             if (available < value) {
                 throw new ConflictException("Số dư khả dụng không đủ để rút");
             }
@@ -576,9 +534,6 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
                 },
             });
 
-            // Sổ cái cho khoản tiền đang GIỮ: đây là bút toán đặt chỗ, tiền chỉ
-            // chuyển từ balance sang frozenBalance nên CHƯA rời ví -> amount = 0.
-            // Dòng ghi nợ thật (-amount) chỉ xuất hiện khi payout xác nhận xong.
             await tx.walletTransaction.create({
                 data: {
                     walletId: wallet.id,
@@ -595,7 +550,7 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
             return created;
         });
     } catch (error) {
-        // Trùng idempotencyKey (hai request song song cùng khoá): trả bản đã có.
+        // Trùng idempotencyKey
         if (error?.code === "P2002" && clientKey) {
             const existed = await prisma.withdrawRequest.findUnique({
                 where: { idempotencyKey: idemKey },
@@ -614,8 +569,6 @@ async function requestWithdraw(userId, { bankAccountId, amount, note = null, ide
         };
     }
 
-    // Tiền đã giữ an toàn trong ví; giờ mới gọi payout. Lỗi payout được xử lý
-    // bên trong processPayout (không ném ra ngoài để yêu cầu không bị kẹt).
     const payout = await processPayout(request.id, { adapter });
 
     const fresh = await prisma.withdrawRequest.findUnique({ where: { id: request.id } });
@@ -746,7 +699,6 @@ async function getWithdrawRequest(userId, requestId) {
 
 /**
  * Người dùng tự huỷ yêu cầu chưa chi trả -> giải phóng tiền giữ.
- * Chỉ an toàn khi tiền chưa được chuyển: PROCESSING/PENDING/APPROVED.
  */
 async function cancelWithdraw(userId, requestId) {
     return runTransaction(async (tx) => {
@@ -755,9 +707,8 @@ async function cancelWithdraw(userId, requestId) {
         });
         if (!request) throw new NotFoundException("Không tìm thấy yêu cầu rút tiền");
 
-        // Tiền vẫn đang giữ trong ví (chưa có kết quả payout thành công): được huỷ.
         const changed = await tx.withdrawRequest.updateMany({
-            where: { id: requestId, userId, status: { in: ACTIVE_STATUSES } },
+            where: { id: requestId, userId, status: { in: ["PENDING", "APPROVED"] } },
             data: {
                 status: "CANCELLED",
                 processedAt: new Date(),
@@ -766,7 +717,7 @@ async function cancelWithdraw(userId, requestId) {
             },
         });
         if (!changed.count) {
-            throw new ConflictException("Yêu cầu đã được chi trả, không thể huỷ");
+            throw new ConflictException("Yêu cầu đang chi trả hoặc đã kết thúc, không thể huỷ");
         }
 
         await releaseFunds(tx, request, "CANCELLED");
@@ -781,9 +732,7 @@ async function listAllWithdrawRequests({ status, keyword, organizerId, page = 1,
     const currentPage = Math.max(1, Number(page) || 1);
     const pageSize = await resolvePageSize(requestedPageSize);
 
-    // Trang admin chỉ hiển thị yêu cầu rút của Ban tổ chức / Admin.
-    // Ví cá nhân của khách hàng (USER) rút tự động qua payout adapter nên
-    // không cần admin theo dõi; USER vẫn rút được bình thường.
+    // Trang admin hiển thị yêu cầu rút của Ban tổ chức / Admin.
     const where = {
         user: {
             ...(organizerId && String(organizerId).trim() ? { id: String(organizerId).trim() } : {}),

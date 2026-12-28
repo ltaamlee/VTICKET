@@ -19,24 +19,16 @@ import {
 import StatCard from "../../../components/common/stats/StatCard";
 import { Alert } from "../../../components/common/Arlet";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
+import PageHeader from "../../../components/common/PageHeader";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
 import { getDashboardData } from "../services/dashboardService";
+import { formatVND, compactNumber } from "../../../utils/formatCurrency";
 
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
 const dateFormatter = new Intl.DateTimeFormat("vi-VN", {
     day: "2-digit",
     month: "2-digit",
 });
-const compactNumber = new Intl.NumberFormat("vi-VN", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
 const eventStatusLabels = {
-    DRAFT: "Bản nháp",
     PENDING: "Chờ duyệt",
     PENDING_APPROVAL: "Chờ duyệt",
     APPROVED: "Đã duyệt",
@@ -101,15 +93,11 @@ function OrganizerDashboardPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Tổng quan</h1>
-                    <p className="mt-1 text-sm text-slate-500">
-                        Theo dõi doanh thu, vé và các sự kiện của bạn.
-                    </p>
-                </div>
-                <DateRangeFilter value={dateRange} onChange={setDateRange} />
-            </div>
+            <PageHeader
+                title="Tổng quan"
+                description="Theo dõi doanh thu, vé và các sự kiện của bạn."
+                actions={<DateRangeFilter value={dateRange} onChange={setDateRange} />}
+            />
 
             <StatsGrid columns={4} gap="gap-4">
                 <StatCard
@@ -128,7 +116,7 @@ function OrganizerDashboardPage() {
                     icon={TrendingUp}
                     bg="bg-white"
                     iconBg="bg-emerald-600"
-                    formatValue={currency.format}
+                    formatValue={formatVND}
                     loading={loading}
                 />
                 <StatCard
@@ -204,7 +192,7 @@ function OrganizerDashboardPage() {
                                     />
                                     <YAxis
                                         tickFormatter={(value) =>
-                                            compactNumber.format(value)
+                                            compactNumber(value)
                                         }
                                         tickLine={false}
                                         axisLine={false}
@@ -213,7 +201,7 @@ function OrganizerDashboardPage() {
                                     />
                                     <Tooltip
                                         formatter={(value) => [
-                                            currency.format(Number(value)),
+                                            formatVND(Number(value)),
                                             "Doanh thu",
                                         ]}
                                         labelFormatter={(value) =>

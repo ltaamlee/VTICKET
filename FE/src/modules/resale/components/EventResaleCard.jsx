@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { Calendar, MapPin } from "lucide-react";
 
-import { formatResalePrice } from "../constants/resaleConstants";
+import { formatVND } from "../constants/resaleConstants";
 
 function ResaleImage({ src, alt, className = "" }) {
     if (!src) {
@@ -123,7 +123,7 @@ export default function EventResaleCard({ event }) {
                 <div className="mt-auto flex items-center justify-between gap-3 border-t border-gray-100 pt-4">
                     <span className="text-sm font-semibold text-rose-600">
                         {event.resaleMinPrice != null
-                            ? `Từ ${formatResalePrice(event.resaleMinPrice)}`
+                            ? `Từ ${formatVND(event.resaleMinPrice)}`
                             : "Liên hệ"}
                     </span>
                     <span className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white transition group-hover:bg-blue-700">

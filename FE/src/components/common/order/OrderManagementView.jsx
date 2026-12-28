@@ -19,6 +19,9 @@ import {
     getTicketDisplayStatus,
 } from "../../../constants/orderStatus";
 
+import PageHeader from "../PageHeader";
+import { formatVND } from "../../../utils/formatCurrency";
+
 export const ORDER_STATUS_OPTIONS = [
     { value: "PENDING_PAYMENT", label: "Chờ thanh toán" },
     { value: "PAID", label: "Đã thanh toán" },
@@ -34,7 +37,6 @@ export const PAYMENT_STATUS_OPTIONS = [
     { value: "REVIEW_REQUIRED", label: "Cần đối soát" },
 ];
 
-const currency = new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 });
 const dateTime = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeStyle: "short" });
 
 export function formatOrderDate(value) {
@@ -75,7 +77,7 @@ function OrderDetailView({ order, loading }) {
     const resaleLockedTickets = lockedTickets.filter((ticket) =>
         ["AVAILABLE", "RESERVED"].includes(ticket.resale?.status)
     );
-    // Gom vé theo hạng + sự kiện để không lặp tên sự kiện ở từng dòng.
+    // Gom vé theo hạng + sự kiện 
     const ticketGroups = [];
     tickets.forEach((ticket) => {
         const key = `${ticket.event || ""}::${ticket.ticketType || ""}`;
@@ -92,7 +94,7 @@ function OrderDetailView({ order, loading }) {
             <DetailSection variant="card" title="Thông tin đơn hàng">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
                     <DetailField label="Mã đơn" mono>{order.orderCode}</DetailField>
-                    <DetailField label="Tổng tiền">{currency.format(order.totalAmount)}</DetailField>
+                    <DetailField label="Tổng tiền">{formatVND(order.totalAmount)}</DetailField>
                     <DetailField label="Trạng thái đơn hàng">
                         {renderStatus(order.orderStatus, ORDER_STATUS_META)}
                     </DetailField>
@@ -130,7 +132,7 @@ function OrderDetailView({ order, loading }) {
                                         </p>
                                         <p className="shrink-0 text-xs text-gray-500">
                                             ×{group.tickets.length}
-                                            {item?.unitPrice != null ? ` · ${currency.format(item.unitPrice)} / vé` : ""}
+                                            {item?.unitPrice != null ? ` · ${formatVND(item.unitPrice)} / vé` : ""}
                                         </p>
                                     </div>
                                     <ul className="mt-2 divide-y divide-gray-100 rounded-lg border border-gray-100">
@@ -200,7 +202,7 @@ function OrderDetailView({ order, loading }) {
                                 </div>
                                 <div className="flex items-center gap-6 text-gray-900">
                                     <span>SL {item.quantity}</span>
-                                    <span>{currency.format(item.unitPrice)} / vé</span>
+                                    <span>{formatVND(item.unitPrice)} / vé</span>
                                 </div>
                             </div>
                         ))}
@@ -243,11 +245,6 @@ function OrderDetailView({ order, loading }) {
     );
 }
 
-
-/**
- * Giao diện quản lý đơn hàng dùng chung cho Admin và Organizer.
- * Mọi ràng buộc dữ liệu (scope organizer hay toàn hệ thống) nằm ở API service được truyền vào.
- */
 export default function OrderManagementView({
     title,
     description,
@@ -314,10 +311,9 @@ export default function OrderManagementView({
 
     return (
         <div className="space-y-5">
-            <div>
-                <h1 className="text-2xl font-bold text-slate-900">{title}</h1>
-                <p className="mt-1 text-sm text-slate-500">{description}</p>
-            </div>
+            <PageHeader
+                title={title}
+            />
 
             <section className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <Toolbar
@@ -378,7 +374,7 @@ export default function OrderManagementView({
                                             {order.paidAt && <div className="mt-1 truncate text-xs text-gray-500">{formatOrderDate(order.paidAt)}</div>}
                                         </td>
                                         <td className="px-3 py-4 sm:px-4">{order.ticketCount}</td>
-                                        <td className="px-3 py-4 sm:px-4">{currency.format(order.totalAmount)}</td>
+                                        <td className="px-3 py-4 sm:px-4">{formatVND(order.totalAmount)}</td>
                                         <td className="px-3 py-4 sm:px-4">{formatOrderDate(order.createdAt)}</td>
                                         <td className="px-2 py-4">
                                             <div className="flex items-center justify-center gap-1.5">

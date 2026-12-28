@@ -5,10 +5,7 @@ import Footer from "../../../layout/Footer";
 import { Alert } from "../../../components/common/Arlet";
 import { InfoLine } from "../../../components/common/detail/DetailSection";
 import { getOrder } from "../services/orderService";
-
-function formatVnd(value) {
-    return `${Number(value || 0).toLocaleString("vi-VN")} đ`;
-}
+import { formatVND } from "../../../utils/formatCurrency";
 
 export default function OrderSuccessPage() {
     const { id } = useParams();
@@ -122,7 +119,7 @@ export default function OrderSuccessPage() {
                                                     </span>
 
                                                     <span className="shrink-0 font-medium text-slate-900">
-                                                        {formatVnd(item.subtotal)}
+                                                        {formatVND(item.subtotal)}
                                                     </span>
                                                 </div>
                                             ))}
@@ -134,7 +131,7 @@ export default function OrderSuccessPage() {
                                             </span>
 
                                             <span className="text-lg font-bold text-blue-600">
-                                                {formatVnd(order.totalAmount)}
+                                                {formatVND(order.totalAmount)}
                                             </span>
                                         </div>
                                     </div>

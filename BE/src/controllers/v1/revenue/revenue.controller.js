@@ -4,10 +4,6 @@ const revenueService = require("../../../services/revenue/revenue.service");
 
 /**
  * REVENUE - báo cáo doanh thu (chỉ đọc).
- *
- * ADMIN: doanh thu toàn sàn, lọc theo Organizer / sự kiện.
- * ORGANIZER: doanh thu của chính mình.
- * Không có endpoint nào ở đây ghi có ví, duyệt hay tạo yêu cầu rút tiền.
  */
 class RevenueController {
     // GET /admin/revenue

@@ -17,6 +17,7 @@ import Pagination from "../../../components/common/Pagination";
 import { useAlert } from "../../../contexts/AlertContext";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import Button from "../../../components/common/button/Button";
+import PageHeader from "../../../components/common/PageHeader";
 import Tabs from "../../../components/common/Tabs";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
@@ -260,36 +261,29 @@ function OrganizerEventPage() {
 
     return (
         <div className="space-y-6">
-            {/* HEADER */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
-                        Quản lý sự kiện
-                    </h1>
-
-                    <p className="mt-1 text-sm text-gray-500">
-                        Quản lý các sự kiện do bạn tổ chức trên VTICKET.
-                    </p>
-                </div>
-
-                {activeTab === TAB_EVENTS ? (
-                    <Button
-                        variant="primary"
-                        onClick={() => setShowCreateModal(true)}
-                    >
-                        <Plus size={18} />
-                        Tạo sự kiện
-                    </Button>
-                ) : activeTab === TAB_SEAT_MAPS ? (
-                    <Button
-                        variant="primary"
-                        onClick={handleOpenSeatMapCreate}
-                    >
-                        <Plus size={18} />
-                        Tạo sơ đồ ghế
-                    </Button>
-                ) : null}
-            </div>
+            <PageHeader
+                title="Quản lý sự kiện"
+                description="Tạo, cập nhật sự kiện và thiết kế sơ đồ ghế cho các suất diễn của bạn."
+                actions={
+                    activeTab === TAB_EVENTS ? (
+                        <Button
+                            variant="primary"
+                            onClick={() => setShowCreateModal(true)}
+                        >
+                            <Plus size={18} />
+                            Tạo sự kiện
+                        </Button>
+                    ) : activeTab === TAB_SEAT_MAPS ? (
+                        <Button
+                            variant="primary"
+                            onClick={handleOpenSeatMapCreate}
+                        >
+                            <Plus size={18} />
+                            Tạo sơ đồ ghế
+                        </Button>
+                    ) : null
+                }
+            />
 
             <OrganizerEventStats
                 stats={stats}

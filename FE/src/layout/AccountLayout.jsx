@@ -15,9 +15,6 @@ export default function AccountLayout({ children, embedded = false }) {
     const location = useLocation();
     const navigate = useNavigate();
 
-    const [sidebarOpen, setSidebarOpen] = useState(false);
-
-    // Đảm bảo dữ liệu người dùng luôn mới nhất
     useEffect(() => {
         let isMounted = true;
         getProfile()
@@ -32,8 +29,6 @@ export default function AccountLayout({ children, embedded = false }) {
         return () => {
             isMounted = false;
         };
-        // updateUser được tạo mới mỗi render của AuthContext (hàm thuần, an toàn khi bỏ qua).
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
     // Modal upload avatar lên Cloudinary
@@ -55,7 +50,7 @@ export default function AccountLayout({ children, embedded = false }) {
 
     const handleLogout = () => {
         logout();
-        navigate("/login", { replace: true });
+        navigate("/login", { replace: true, state: null });
     };
 
     const navItems = [
@@ -195,7 +190,6 @@ export default function AccountLayout({ children, embedded = false }) {
         setAvatarError("");
     };
 
-    // Cột điều hướng tài khoản (dùng chung desktop + mobile)
     const renderAccountNav = () => (
         <div className="flex h-full flex-col">
             {/* Avatar + tên + email */}
@@ -248,7 +242,6 @@ export default function AccountLayout({ children, embedded = false }) {
                             <li key={item.id}>
                                 <Link
                                     to={item.path}
-                                    onClick={() => setSidebarOpen(false)}
                                     className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
                                         isActive
                                             ? "bg-blue-50 text-blue-700"
@@ -297,7 +290,7 @@ export default function AccountLayout({ children, embedded = false }) {
 
     return (
         <div className="flex min-h-screen flex-col bg-gray-50">
-            {/* Header website (giữ nguyên như các trang công khai) */}
+            {/* Header website*/}
             <Header />
 
             <div className="mx-auto flex w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -312,45 +305,6 @@ export default function AccountLayout({ children, embedded = false }) {
                 <main className="min-w-0 flex-1">
                     {children === undefined ? <Outlet /> : children}
                 </main>
-            </div>
-
-            {/* Cột điều hướng tài khoản - mobile */}
-            <div className="lg:hidden">
-                {sidebarOpen && (
-                    <div
-                        className="fixed inset-0 z-40 bg-black/50"
-                        onClick={() => setSidebarOpen(false)}
-                    />
-                )}
-
-                <button
-                    type="button"
-                    onClick={() => setSidebarOpen(true)}
-                    aria-label="Mở menu tài khoản"
-                    aria-expanded={sidebarOpen}
-                    className="fixed bottom-24 right-4 z-[60] flex items-center gap-2 rounded-full bg-blue-600 px-4 py-3 text-sm font-medium text-white shadow-lg transition hover:bg-blue-700"
-                >
-                    <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        aria-hidden="true"
-                    >
-                        <path strokeLinecap="round" d="M5 7h14M5 12h14M5 17h10" />
-                    </svg>
-                    Tài khoản
-                </button>
-
-                <aside
-                    aria-label="Menu tài khoản khách hàng"
-                    className={`fixed left-0 top-0 z-50 h-screen w-72 border-r border-gray-200 bg-white transition-transform duration-300 ${
-                        sidebarOpen ? "translate-x-0" : "-translate-x-full"
-                    }`}
-                >
-                    {renderAccountNav()}
-                </aside>
             </div>
 
             <Footer />

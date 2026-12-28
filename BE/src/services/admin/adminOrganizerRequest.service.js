@@ -7,6 +7,9 @@ const {
     NotFoundException,
 } = require('../../exceptions');
 const OrganizerRequestMapper = require('../../mappers/organizerRequest.mapper');
+const { createAssertId } = require('../../utils/objectId');
+
+const assertId = createAssertId(BadRequestException);
 
 class AdminOrganizerRequestService {
     constructor(prismaClient = prisma, emailSvc = emailService) {
@@ -77,6 +80,7 @@ class AdminOrganizerRequestService {
      * @returns {Promise<Object>} Request detail DTO
      */
     async getRequestDetail(requestId) {
+        assertId(requestId, 'ID đơn đăng ký');
         const request = await this.prisma.organizerRequest.findUnique({
             where: { id: requestId },
             include: {
@@ -124,6 +128,8 @@ class AdminOrganizerRequestService {
      * @param {string} adminId 
      */
     async approveRequest(requestId, adminId) {
+        assertId(requestId, 'ID đơn đăng ký');
+        assertId(adminId, 'ID quản trị viên');
         const request = await this.prisma.organizerRequest.findUnique({
             where: { id: requestId },
             include: {
@@ -244,6 +250,8 @@ class AdminOrganizerRequestService {
      * @param {Object} param2 - { rejectReason }
      */
     async rejectRequest(requestId, adminId, { rejectReason }) {
+        assertId(requestId, 'ID đơn đăng ký');
+        assertId(adminId, 'ID quản trị viên');
         if (!rejectReason || typeof rejectReason !== 'string' || rejectReason.trim().length < 5) {
             throw new BadRequestException('Vui lòng nhập lý do từ chối (tối thiểu 5 ký tự)');
         }

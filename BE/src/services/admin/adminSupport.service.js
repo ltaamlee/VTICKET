@@ -5,6 +5,9 @@ const {
     NotFoundException,
 } = require("../../exceptions");
 const emailService = require("../../shared/email.service");
+const { createAssertId } = require("../../utils/objectId");
+
+const assertId = createAssertId(BadRequestException);
 
 function sanitizeHtml(input) {
     return String(input || "")
@@ -95,6 +98,7 @@ class AdminSupportService {
 
     // Chi tiết một email đã gửi.
     async getEmailDetail(emailId) {
+        assertId(emailId, "ID email hỗ trợ");
         const email = await prisma.supportEmail.findUnique({
             where: { id: emailId },
             include: {
@@ -121,6 +125,8 @@ class AdminSupportService {
 
     // Gửi email hỗ trợ tới một người dùng.
     async sendEmail(senderId, { recipientId, subject, contentHtml } = {}) {
+        assertId(senderId, "ID người gửi");
+        assertId(recipientId, "ID người nhận");
         if (!recipientId) {
             throw new BadRequestException("Vui lòng chọn người nhận");
         }
@@ -334,6 +340,7 @@ class AdminSupportService {
     }
 
     async getTicketDetail(ticketId) {
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         const ticket = await prisma.supportTicket.findUnique({
             where: { id: ticketId },
             include: {
@@ -358,6 +365,7 @@ class AdminSupportService {
     }
 
     async markTicketRead(ticketId) {
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
         if (ticket.readAt) return ticket;
@@ -368,6 +376,7 @@ class AdminSupportService {
     }
 
     async setTicketStarred(ticketId, starred) {
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
         return prisma.supportTicket.update({
@@ -377,6 +386,7 @@ class AdminSupportService {
     }
 
     async setTicketDeleted(ticketId, deleted) {
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
         return prisma.supportTicket.update({
@@ -386,6 +396,7 @@ class AdminSupportService {
     }
 
     async updateTicketStatus(ticketId, status) {
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         if (!["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].includes(status)) {
             throw new BadRequestException("Trạng thái không hợp lệ");
         }
@@ -400,6 +411,8 @@ class AdminSupportService {
     }
 
     async replyToTicket(senderId, ticketId, { subject, contentHtml } = {}) {
+        assertId(senderId, "ID người gửi");
+        assertId(ticketId, "ID yêu cầu hỗ trợ");
         const ticket = await prisma.supportTicket.findUnique({ where: { id: ticketId } });
         if (!ticket) throw new NotFoundException("Không tìm thấy yêu cầu hỗ trợ");
         if (ticket.deletedAt) throw new BadRequestException("Yêu cầu đã nằm trong thùng rác");

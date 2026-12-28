@@ -1,6 +1,6 @@
 import { apiRequest } from "./api";
 
-export function uploadImage(file, folder = "images") {
+export function uploadImage(file, folder = "vticket") {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("folder", folder);

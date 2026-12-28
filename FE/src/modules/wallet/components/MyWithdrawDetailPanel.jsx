@@ -3,6 +3,7 @@ import { Banknote, FileText, Landmark, XCircle } from "lucide-react";
 
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import { DetailField, DetailSection } from "../../../components/common/detail/DetailSection";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import { WithdrawStatusBadge } from "./WalletStatCard";
@@ -11,23 +12,19 @@ import {
     getMyWithdrawalDetail,
 } from "../services/walletService";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_ACTIVE_STATUSES,
 } from "../constants/walletConstants";
 
-/**
- * Chi tiết yêu cầu rút tiền của chính người dùng (chỉ đọc + huỷ yêu cầu còn hiệu lực).
- * Dùng GET /wallet/withdrawals/:id - dữ liệu đã được BE ẩn các trường nội bộ.
- */
 export default function MyWithdrawDetailPanel({ requestId, onClose, onChanged }) {
     const [detail, setDetail] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [notice, setNotice] = useState(null);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [processing, setProcessing] = useState(false);
+    const { showAlert } = useAlert();
 
     const load = useCallback(async () => {
         try {
@@ -55,7 +52,7 @@ export default function MyWithdrawDetailPanel({ requestId, onClose, onChanged })
             setError("");
             await cancelWithdrawal(requestId);
             setConfirmOpen(false);
-            setNotice({ variant: "success", message: "Đã huỷ yêu cầu và hoàn tiền về ví." });
+            showAlert("success", "Đã huỷ yêu cầu và hoàn tiền về ví.");
             await load();
             onChanged?.();
         } catch (err) {
@@ -107,7 +104,6 @@ export default function MyWithdrawDetailPanel({ requestId, onClose, onChanged })
                 ) : (
                     <div className="space-y-4">
                         {error && <Alert variant="error">{error}</Alert>}
-                        {notice && <Alert variant="success">{notice.message}</Alert>}
 
                         <DetailSection icon={FileText} title="Thông tin yêu cầu">
                             <div className="flex flex-wrap items-start justify-between gap-4">
@@ -116,12 +112,12 @@ export default function MyWithdrawDetailPanel({ requestId, onClose, onChanged })
                                         Số tiền yêu cầu
                                     </p>
                                     <p className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700">
-                                        {formatVnd(request.amount)}
+                                        {formatVND(request.amount)}
                                     </p>
                                     {request.fee > 0 && (
                                         <p className="mt-1 text-xs text-gray-500">
-                                            Phí {formatVnd(request.fee)} · thực nhận{" "}
-                                            {formatVnd(request.netAmount ?? request.amount)}
+                                            Phí {formatVND(request.fee)} · thực nhận{" "}
+                                            {formatVND(request.netAmount ?? request.amount)}
                                         </p>
                                     )}
                                 </div>
@@ -184,7 +180,7 @@ export default function MyWithdrawDetailPanel({ requestId, onClose, onChanged })
                 onConfirm={handleCancel}
                 title="Huỷ yêu cầu rút tiền"
                 message={`Huỷ yêu cầu ${request?.requestCode || ""}?`}
-                description={`${formatVnd(request?.amount)} đang được giữ sẽ được hoàn lại đầy đủ vào ví.`}
+                description={`${formatVND(request?.amount)} đang được giữ sẽ được hoàn lại đầy đủ vào ví.`}
                 variant="danger"
                 confirmText="Huỷ & hoàn tiền"
                 loading={processing}

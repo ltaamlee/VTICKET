@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ShieldCheck, Loader2 } from "lucide-react";
 
 export default function OrganizerTermsSection({
@@ -56,7 +57,16 @@ export default function OrganizerTermsSection({
             />
             <span className="text-xs text-gray-700 font-medium select-none">
               Tôi xác nhận đã đọc, hiểu rõ và cam kết tuân thủ toàn bộ{" "}
-              <strong className="text-blue-600">Điều khoản & Quy định dành cho Ban Tổ Chức</strong> của VTicket.
+              <Link
+                to="/organizer-terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="font-semibold text-gray-900 hover:underline"
+              >
+                Điều khoản &amp; Quy định dành cho Ban Tổ Chức
+              </Link>{" "}
+              của VTicket.
             </span>
           </label>
         </div>

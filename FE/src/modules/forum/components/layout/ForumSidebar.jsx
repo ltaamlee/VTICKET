@@ -7,8 +7,8 @@ import {
     Plus,
     User,
 } from "lucide-react";
-import { useAuth } from "../../../contexts/AuthContext";
-import { useAuthRedirect } from "../hooks/useAuthRedirect";
+import { useAuth } from "../../../../contexts/AuthContext";
+import { useAuthRedirect } from "../../hooks/useAuthRedirect";
 
 function ForumSidebar({
     isOpen = true,

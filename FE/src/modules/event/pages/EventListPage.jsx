@@ -16,7 +16,6 @@ export default function EventListPage() {
     const pageSize = useDefaultPageSize();
     const [searchParams, setSearchParams] = useSearchParams();
 
-    // Dữ liệu từ API
     const [events, setEvents] = useState([]);
     const [categories, setCategories] = useState([]);
     const [pagination, setPagination] = useState(null);
@@ -26,7 +25,6 @@ export default function EventListPage() {
     // Trạng thái drawer filter mobile
     const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
-    // Đọc bộ lọc từ URL SearchParams
     const keyword = searchParams.get("keyword") || "";
     const categoryId = searchParams.get("categoryId") || "";
     const location = searchParams.get("location") || "";
@@ -38,25 +36,32 @@ export default function EventListPage() {
     const maxPrice = searchParams.get("maxPrice") || "";
     const sortParam = searchParams.get("sort") || "startAt_asc";
     const currentPage = parseInt(searchParams.get("page") || "1", 10);
-
-    // Tách sortBy và sortOrder từ sortParam (vd: startAt_asc -> sortBy=startAt, sortOrder=asc)
     const [sortBy, sortOrder] = sortParam.split("_");
 
-    // Lấy danh mục 1 lần khi load trang
     useEffect(() => {
+        let isMounted = true;
         async function fetchCategoriesData() {
             try {
-                const res = await getCategories();
-                if (res.data?.categories) {
-                    setCategories(res.data.categories);
-                } else if (Array.isArray(res.data)) {
-                    setCategories(res.data);
+                const first = await getCategories({ page: 1, pageSize: 100 });
+                const list = first.data?.categories ||
+                    (Array.isArray(first.data) ? first.data : []);
+                const totalPages = first.data?.pagination?.totalPages || 1;
+
+                // Lấy nốt các trang còn nếu tổng danh mục > 100
+                for (let page = 2; page <= totalPages; page += 1) {
+                    const next = await getCategories({ page, pageSize: 100 });
+                    const more = next.data?.categories ||
+                        (Array.isArray(next.data) ? next.data : []);
+                    list.push(...more);
                 }
+
+                if (isMounted) setCategories(list);
             } catch (err) {
                 console.error("Lỗi khi tải danh mục:", err);
             }
         }
         fetchCategoriesData();
+        return () => { isMounted = false; };
     }, []);
 
     // Cập nhật URL Search Params
@@ -77,7 +82,7 @@ export default function EventListPage() {
         [searchParams, setSearchParams]
     );
 
-    // Tải danh sách sự kiện mỗi khi URL params thay đổi
+    // Tải danh sách sự kiện
     useEffect(() => {
         let isMounted = true;
 
@@ -250,4 +255,3 @@ export default function EventListPage() {
         </div>
     );
 }
-

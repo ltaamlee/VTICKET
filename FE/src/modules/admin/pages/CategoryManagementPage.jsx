@@ -10,6 +10,7 @@ import CategoryFormPanel from "../categories/modals/CategoryFormPanel";
 import Pagination from "../../../components/common/Pagination";
 import { useAlert } from "../../../contexts/AlertContext";
 import Button from "../../../components/common/button/Button";
+import PageHeader from "../../../components/common/PageHeader";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 
 function CategoryPage() {
@@ -107,21 +108,19 @@ function CategoryPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">
-                        Quản lý danh mục
-                    </h1>
-                </div>
-
-                <Button
-                    variant="primary"
-                    onClick={() => setShowCreateModal(true)}
-                >
-                    <Plus size={18} />
-                    Tạo danh mục
-                </Button>
-            </div>
+            <PageHeader
+                title="Quản lý danh mục"
+                description="Tổ chức danh mục sự kiện và hình ảnh đại diện hiển thị trên trang chủ."
+                actions={
+                    <Button
+                        variant="primary"
+                        onClick={() => setShowCreateModal(true)}
+                    >
+                        <Plus size={18} />
+                        Tạo danh mục
+                    </Button>
+                }
+            />
 
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
                 <CategoryToolbar

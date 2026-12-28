@@ -1,6 +1,27 @@
 const cloudinary = require('cloudinary').v2;
 const { BadRequestException } = require('../exceptions');
 
+/**
+ * Chuẩn hoá thư mục Cloudinary: mọi ảnh luôn nằm dưới gốc `vticket/`,
+ * theo dạng `vticket/<nhánh>` (vd `vticket/events`, `vticket/avatars`).
+ * Nhận cả folder truyền kiểu `events`, `vticket/events`, `/vticket/events`...
+ */
+const ROOT_FOLDER = 'vticket';
+
+function normalizeFolder(folder) {
+    const parts = String(folder || '')
+        .replace(/\\/g, '/')
+        .split('/')
+        .map((part) => part.trim().replace(/[^a-zA-Z0-9_-]/g, ''))
+        .filter(Boolean);
+
+    const withoutRoot = parts[0]?.toLowerCase() === ROOT_FOLDER
+        ? parts.slice(1)
+        : parts;
+
+    return [ROOT_FOLDER, ...withoutRoot].join('/');
+}
+
 class UploadService {
     constructor() {
         this._isConfigured = false;
@@ -40,11 +61,11 @@ class UploadService {
     /**
      * Upload image buffer directly to Cloudinary
      * @param {Buffer} buffer - File buffer from multer
-     * @param {string} folder - Destination folder on Cloudinary
+     * @param {string} folder - Destination folder on Cloudinary (tự động chuẩn hoá về `vticket/<nhánh>`)
      * @param {Object} options - Additional Cloudinary upload options
      * @returns {Promise<Object>} Cloudinary upload result
      */
-    async uploadImage(buffer, folder = 'vticket', options = {}) {
+    async uploadImage(buffer, folder = ROOT_FOLDER, options = {}) {
         if (!buffer) {
             throw new BadRequestException('Không tìm thấy dữ liệu tệp hình ảnh để tải lên');
         }
@@ -54,7 +75,7 @@ class UploadService {
         return new Promise((resolve, reject) => {
             const uploadStream = cloudinary.uploader.upload_stream(
                 {
-                    folder,
+                    folder: normalizeFolder(folder),
                     resource_type: 'image',
                     ...options,
                 },

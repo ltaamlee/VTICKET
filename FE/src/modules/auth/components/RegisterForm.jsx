@@ -185,11 +185,22 @@ function RegisterForm() {
 						to="/privacy-policy"
 						target="_blank"
 						rel="noopener noreferrer"
-						className="font-medium text-blue-600 hover:text-blue-700 hover:underline"
+						onClick={(e) => e.stopPropagation()}
+						className="font-semibold text-gray-900 hover:underline"
 					>
 						Chính sách bảo mật
 					</Link>{" "}
-					và Điều khoản sử dụng.
+					và{" "}
+					<Link
+						to="/terms-of-use"
+						target="_blank"
+						rel="noopener noreferrer"
+						onClick={(e) => e.stopPropagation()}
+						className="font-semibold text-gray-900 hover:underline"
+					>
+						Điều khoản sử dụng
+					</Link>
+					.
 				</label>
 			</div>
 

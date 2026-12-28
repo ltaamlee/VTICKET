@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Clock, Plus, Trash2 } from "lucide-react";
 import Button from "../../../../../components/common/button/Button";
+import { useAlert } from "../../../../../contexts/AlertContext";
 import { Alert } from "../../../../../components/common/Arlet";
 import {
     checkTimeConflict,
@@ -43,9 +44,9 @@ export default function EventSessionForm({
     const [editingSessionId, setEditingSessionId] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
     const [localSessions, setLocalSessions] = useState(sessions);
     const [showForm, setShowForm] = useState(false);
+    const { showAlert } = useAlert();
 
     useEffect(() => {
         if (!eventId) return undefined;
@@ -103,7 +104,6 @@ export default function EventSessionForm({
     async function handleSubmit(e) {
         e?.preventDefault();
         setError("");
-        setSuccess("");
         setLoading(true);
 
         try {
@@ -162,7 +162,8 @@ export default function EventSessionForm({
 
                 setLocalSessions(nextSessions);
                 onDraftSessionsChange?.(nextSessions);
-                setSuccess(
+                showAlert(
+                    "success",
                     editingSessionId
                         ? "Cập nhật suất diễn thành công"
                         : "Đã thêm suất diễn vào sự kiện"
@@ -197,10 +198,10 @@ export default function EventSessionForm({
                     editingSessionId,
                     sessionData
                 );
-                setSuccess("Cập nhật suất diễn thành công");
+                showAlert("success", "Cập nhật suất diễn thành công");
             } else {
                 await createSession(eventId, sessionData);
-                setSuccess("Thêm suất diễn thành công");
+                showAlert("success", "Thêm suất diễn thành công");
             }
 
             await loadSessions();
@@ -242,7 +243,7 @@ export default function EventSessionForm({
             try {
                 setLoading(true);
                 await deleteSession(eventId, sessionId);
-                setSuccess("Xóa suất diễn thành công");
+                showAlert("success", "Xóa suất diễn thành công");
                 await loadSessions();
 
                 if (onSessionsUpdate) {
@@ -276,12 +277,6 @@ export default function EventSessionForm({
                     {error && (
                         <Alert variant="error" className="mb-4">
                             {error}
-                        </Alert>
-                    )}
-
-                    {success && (
-                        <Alert variant="success" className="mb-4">
-                            {success}
                         </Alert>
                     )}
 

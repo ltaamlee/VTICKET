@@ -15,16 +15,8 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import { formatVND, compactNumber } from "../../../utils/formatCurrency";
 
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
-const compactNumber = new Intl.NumberFormat("vi-VN", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-});
 const shortDate = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" });
 
 const axisTick = { fill: "#64748b", fontSize: 12 };
@@ -57,14 +49,14 @@ export function RevenueChart({ data, height = 280, fill = false }) {
                         minTickGap={16}
                     />
                     <YAxis
-                        tickFormatter={(value) => compactNumber.format(value)}
+                        tickFormatter={(value) => compactNumber(value)}
                         tickLine={false}
                         axisLine={false}
                         width={44}
                         tick={axisTick}
                     />
                     <Tooltip
-                        formatter={(value) => [currency.format(Number(value)), "Doanh thu"]}
+                        formatter={(value) => [formatVND(Number(value)), "Doanh thu"]}
                         labelFormatter={formatDay}
                     />
                     <Area
@@ -174,14 +166,14 @@ export function RevenueComparisonChart({ data, height = 280 }) {
                         minTickGap={16}
                     />
                     <YAxis
-                        tickFormatter={(value) => compactNumber.format(value)}
+                        tickFormatter={(value) => compactNumber(value)}
                         tickLine={false}
                         axisLine={false}
                         width={44}
                         tick={axisTick}
                     />
                     <Tooltip
-                        formatter={(value, name) => [currency.format(Number(value)), name]}
+                        formatter={(value, name) => [formatVND(Number(value)), name]}
                         labelFormatter={formatDay}
                     />
                     <Legend

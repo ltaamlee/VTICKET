@@ -1,4 +1,5 @@
 import { Ticket } from "lucide-react";
+import { formatVND } from "../../../../utils/formatCurrency";
 import { Alert } from "../../../../components/common/Arlet";
 
 export default function EventTicketList({ ticketTypes: allTicketTypes = [], quantities = {}, onQuantityChange, maxTickets = 10, disabled = false, onBuy, buying = false, error = "", manualSeats = false, readOnly = false, now }) {
@@ -36,7 +37,7 @@ export default function EventTicketList({ ticketTypes: allTicketTypes = [], quan
                     const limit = Math.max(0, Math.min(maxTickets - otherQuantity, ticket.remainingQuantity));
                     const priceFormatted = Number(ticket.price) === 0
                         ? "Miễn phí"
-                        : `${Number(ticket.price).toLocaleString("vi-VN")} đ`;
+                        : formatVND(ticket.price);
 
                     return (
                         <div

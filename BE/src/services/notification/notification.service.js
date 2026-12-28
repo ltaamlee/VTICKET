@@ -18,6 +18,7 @@ const prisma = require("../../config/prisma");
 const { ObjectId } = require("mongodb");
 const { resolvePageSize } = require("../../shared/pageSize");
 const { escapeHtml } = require("../../shared/emailTemplates");
+const { formatVND } = require("../../utils/money");
 
 const NOTIFICATION_SETTING_KEY = "notification";
 
@@ -184,30 +185,21 @@ async function resolveRecipients({ userId, target }) {
 }
 
 /**
- * Các loại thông báo đã có email chuyên biệt (chi tiết hơn) do luồng khác gửi.
- * Với các loại này chỉ gửi in-app + realtime, tránh gửi email thông báo trùng.
- * Ví dụ: PAYMENT_SUCCESS đã có email vé chi tiết từ job `ticketEmail`.
+ * Các loại thông báo đã có email chuyên biệt
  */
 const EMAIL_HANDLED_ELSEWHERE = new Set(["PAYMENT_SUCCESS", "RESALE_PAYMENT_SUCCESS"]);
 
-/**
- * Chuyển metadata của thông báo thành các dòng chi tiết cho email.
- * Chỉ lấy các trường có nghĩa với người đọc, bỏ id kỹ thuật.
- */
 function buildEmailDetails(metadata, title) {
     if (!metadata || typeof metadata !== "object") return { details: [], highlight: null };
-
-    const formatMoney = (value) =>
-        Number.isFinite(Number(value)) ? `${new Intl.NumberFormat("vi-VN").format(Number(value))} đ` : null;
 
     const details = [];
     if (metadata.orderCode) details.push(["Mã đơn hàng", `<span style="font-family:Consolas,Menlo,monospace;">${escapeHtml(metadata.orderCode)}</span>`]);
     if (metadata.eventTitle) details.push(["Sự kiện", escapeHtml(metadata.eventTitle)]);
-    if (metadata.amount !== undefined) details.push(["Số tiền", escapeHtml(formatMoney(metadata.amount) || "—")]);
+    if (metadata.amount !== undefined) details.push(["Số tiền", escapeHtml(formatVND(metadata.amount) || "—")]);
     if (/thanh toán/i.test(title || "")) details.push(["Trạng thái", '<span style="color:#059669;">Thành công</span>']);
 
     const highlight = metadata.amount !== undefined
-        ? { label: "Số tiền thanh toán", value: formatMoney(metadata.amount) || "—", tone: "#059669" }
+        ? { label: "Số tiền thanh toán", value: formatVND(metadata.amount) || "—", tone: "#059669" }
         : null;
 
     return { details, highlight };
@@ -215,7 +207,6 @@ function buildEmailDetails(metadata, title) {
 
 /**
  * Gửi email thông báo tới danh sách người nhận.
- * Lỗi email không được làm fail luồng thông báo in-app.
  */
 async function sendEmailForRecipients(recipientIds, { title, body, link, metadata }) {
     try {
@@ -257,10 +248,8 @@ async function sendEmailForRecipients(recipientIds, { title, body, link, metadat
 /**
  * Tạo + gửi thông báo.
  *
- * Thông báo KHÔNG bị chặn bởi bất kỳ danh mục loại nào: cứ có yêu cầu là gửi.
- *
  * @param {Object} params
- * @param {string} params.type - Loại thông báo (chuỗi tự do, ví dụ "ORGANIZER_REQUEST_SUBMITTED")
+ * @param {string} params.type - Loại thông báo (ví dụ "ORGANIZER_REQUEST_SUBMITTED")
  * @param {string} [params.userId] - User nhận cụ thể
  * @param {string} [params.target] - Nhóm nhận: USER | ORGANIZER | ADMIN | ALL
  * @param {string} params.title - Tiêu đề
@@ -300,18 +289,6 @@ async function notify({
         return { sent: false, reason: "IN_APP_DISABLED", count: 0 };
     }
 
-    // Chỉ tạo bản ghi DB cho kênh inApp (người dùng đọc lại trong hệ thống).
-    // Kênh email sẽ được gửi riêng ở bước sau.
-    // Lưu ý: MongoDB giới hạn số thao tác ghi trong 1 transaction. Với nhóm
-    // nhận lớn (target=ALL có thể hàng nghìn user) thì transaction sẽ bị abort
-    // -> dùng createMany theo lô thay vì transaction từng bản ghi.
-    //
-    // Mỗi bản ghi được sinh sẵn `id` (ObjectId) + `createdAt` ngay trước khi
-    // insert. Nhờ vậy:
-    //  1. Không phải query lại DB để lấy id/createdAt sau khi insert (query
-    //     lại rất dễ sai khi có thông báo trùng nội dung hoặc nhiều request
-    //     chạy đồng thời -> đẩy realtime nhầm bản ghi).
-    //  2. Đẩy realtime ngay với đúng dữ liệu vừa ghi.
     const now = new Date();
     const createdRows = [];
     const BATCH_SIZE = 200;
@@ -334,8 +311,6 @@ async function notify({
         createdRows.push(...data);
     }
 
-    // Kênh email: gửi bản email cho từng người nhận (nếu bật).
-    // Không await để không làm chậm luồng chính (gửi chạy nền, lỗi đã catch).
     if (emailEnabled) {
         sendEmailForRecipients(recipientIds, { title, body, link, metadata }).catch((error) => {
             console.error(
@@ -345,7 +320,7 @@ async function notify({
         });
     }
 
-    // Đẩy realtime qua Socket.IO ngay lập tức.
+    // Đẩy realtime qua Socket.IO
     const realtime = require("./notification.realtime");
     for (const row of createdRows) {
         realtime.emitToUser(row.userId, "notification:new", {

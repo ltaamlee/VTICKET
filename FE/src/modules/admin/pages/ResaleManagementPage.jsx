@@ -16,6 +16,7 @@ import {
 import { Badge } from "../../../components/common/badge/Badge";
 import { DetailField, DetailSection } from "../../../components/common/detail/DetailSection";
 import Button from "../../../components/common/button/Button";
+import PageHeader from "../../../components/common/PageHeader";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import IconButton from "../../../components/common/button/IconButton";
 import StatCard from "../../../components/common/stats/StatCard";
@@ -456,24 +457,25 @@ export default function AdminResalePage() {
 
     return (
         <div className="space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Quản lý sàn vé bán lại</h1>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Button
-                        variant={configTab ? "primary" : "secondary"}
-                        onClick={() => setConfigTab((prev) => !prev)}
-                    >
-                        <Settings2 size={16} />
-                        Cấu hình sàn
-                    </Button>
-                    <Button variant="secondary" onClick={refresh} disabled={loading}>
-                        <RotateCcw size={16} className={loading ? "animate-spin" : ""} />
-                        Tải lại
-                    </Button>
-                </div>
-            </div>
+            <PageHeader
+                title="Quản lý sàn vé bán lại"
+                description="Theo dõi tin đăng, giao dịch thứ cấp và cấu hình phí sàn trên toàn hệ thống."
+                actions={
+                    <>
+                        <Button
+                            variant={configTab ? "primary" : "secondary"}
+                            onClick={() => setConfigTab((prev) => !prev)}
+                        >
+                            <Settings2 size={16} />
+                            Cấu hình sàn
+                        </Button>
+                        <Button variant="secondary" onClick={refresh} disabled={loading}>
+                            <RotateCcw size={16} className={loading ? "animate-spin" : ""} />
+                            Tải lại
+                        </Button>
+                    </>
+                }
+            />
 
             {error && (
                 <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">

@@ -57,7 +57,7 @@ export function deleteEvent(id) {
     });
 }
 
-export function uploadEventImage(file, folder = "events") {
+export function uploadEventImage(file, folder = "vticket/events") {
     return uploadImage(file, folder);
 }
 

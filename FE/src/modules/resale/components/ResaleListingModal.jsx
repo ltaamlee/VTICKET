@@ -5,7 +5,7 @@ import { Ticket } from "lucide-react";
 import Modal from "../../../components/common/Modal";
 import ResalePurchaseConfirmModal from "./ResalePurchaseConfirmModal";
 import { useAuth } from "../../../contexts/AuthContext";
-import { formatResaleDateTime, formatResalePrice, getResaleQuantity, getResaleStatus } from "../constants/resaleConstants";
+import { formatResaleDateTime, formatVND, getResaleQuantity, getResaleStatus } from "../constants/resaleConstants";
 import { getResaleListing, purchaseResaleListing } from "../services/resaleService";
 import { useAlert } from "../../../contexts/AlertContext";
 
@@ -79,7 +79,7 @@ export default function ResaleListingModal({ listing, onClose }) {
                     <div>
                         <p className="text-xs text-slate-500">Giá bán lại</p>
                         <p className="text-xl font-black text-rose-600">
-                            {formatResalePrice(listing.price)}
+                            {formatVND(listing.price)}
                         </p>
                     </div>
                     <button

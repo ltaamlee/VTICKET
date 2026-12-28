@@ -8,7 +8,7 @@ import {
     getInitials,
     isEdited,
     getEventDetailPath,
-} from "../utils/forumHelpers";
+} from "../../utils/forumHelpers";
 
 
 function AuthorBadge({
@@ -66,7 +66,7 @@ function AuthorBadge({
 
                     {/* Tag sự kiện dạng: > Tên sự kiện (chuẩn Threads như ảnh 2) */}
                     {event && (
-                        <span className="inline-flex items-center gap-1 font-bold text-slate-900">
+                        <span className="inline-flex min-w-0 items-center gap-1 font-bold text-slate-900">
                             <ChevronRight
                                 className="h-4 w-4 text-slate-400 shrink-0"
                                 aria-hidden="true"

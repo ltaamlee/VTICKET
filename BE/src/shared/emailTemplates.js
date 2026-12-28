@@ -18,8 +18,7 @@ const escapeHtml = (value) =>
         "'": "&#39;",
     })[char]);
 
-const formatMoney = (amount) =>
-    `${Number(amount || 0).toLocaleString("vi-VN")} VND`;
+const { formatVND } = require("../utils/money");
 
 /**
  * Bọc nội dung trong khung email chuẩn: header thương hiệu + nội dung + footer.
@@ -224,7 +223,7 @@ function renderInfoTable({ heading, rows = [], footerHtml = "" }) {
 module.exports = {
     BRAND,
     escapeHtml,
-    formatMoney,
+    formatVND,
     renderEmailLayout,
     renderButton,
     renderInfoRow,

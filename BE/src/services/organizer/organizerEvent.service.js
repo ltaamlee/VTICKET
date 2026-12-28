@@ -44,6 +44,14 @@ class OrganizerEventService extends BaseService {
         }
     }
 
+    isOnlineEvent(event) {
+        if (event?.eventType) return event.eventType === EventType.ONLINE;
+        const location = String(event?.location || "").toLowerCase();
+        return ["online", "trực tuyến", "zoom", "meet"].some((keyword) =>
+            location.includes(keyword)
+        );
+    }
+
     validateMaxTicketsPerOrder(value) {
         if (value !== null && (!Number.isInteger(value) || value < 1 || value > 10)) {
             this.throwError("Số vé tối đa mỗi lượt mua phải từ 1 đến 10");
@@ -58,9 +66,9 @@ class OrganizerEventService extends BaseService {
 
     /**
      * Kiểm tra & chuẩn hoá cấu hình resale của sự kiện.
-     * @returns {{resaleEnabled?: boolean, resaleEndAt?: Date|null, maxResalePrice?: number|null}}
+     * @returns {{resaleEnabled?: boolean, resaleEndAt?: Date|null}}
      */
-    validateResaleConfig({ resaleEnabled, resaleEndAt, maxResalePrice }, { startAt, endAt } = {}) {
+    validateResaleConfig({ resaleEnabled, resaleEndAt }, { startAt, endAt } = {}) {
         const data = {};
 
         if (resaleEnabled !== undefined) {
@@ -92,22 +100,6 @@ class OrganizerEventService extends BaseService {
                 }
 
                 data.resaleEndAt = deadline;
-            }
-        }
-
-        if (maxResalePrice !== undefined) {
-            if (maxResalePrice === null || maxResalePrice === "") {
-                data.maxResalePrice = null;
-            } else {
-                const price = Number(maxResalePrice);
-
-                if (!Number.isInteger(price) || price <= 0 || price > 1_000_000_000) {
-                    this.throwError(
-                        "Giá bán lại tối đa phải là số nguyên từ 1 đến 1.000.000.000"
-                    );
-                }
-
-                data.maxResalePrice = price;
             }
         }
 
@@ -401,7 +393,6 @@ class OrganizerEventService extends BaseService {
         seatMapId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
         this.validateMaxTicketsPerOrder(maxTicketsPerOrder);
@@ -425,10 +416,12 @@ class OrganizerEventService extends BaseService {
 
         await this.validateSlug(eventSlug);
 
-        const seatMap = await this.validateSeatMap(
-            seatMapId,
-            organizerId
-        );
+        const seatMap = this.isOnlineEvent({ eventType, location })
+            ? null
+            : await this.validateSeatMap(
+                seatMapId,
+                organizerId
+            );
 
         const startDate = this.parseDate(
             startAt,
@@ -465,7 +458,7 @@ class OrganizerEventService extends BaseService {
         }
 
         const resaleConfig = this.validateResaleConfig(
-            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { resaleEnabled, resaleEndAt },
             { startAt: startDate, endAt: endDate }
         );
 
@@ -531,7 +524,6 @@ class OrganizerEventService extends BaseService {
         organizerId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
 
@@ -544,7 +536,6 @@ class OrganizerEventService extends BaseService {
                 endAt: true,
                 resaleEnabled: true,
                 resaleEndAt: true,
-                maxResalePrice: true,
             },
         });
 
@@ -554,14 +545,13 @@ class OrganizerEventService extends BaseService {
 
         if (
             resaleEnabled === undefined &&
-            resaleEndAt === undefined &&
-            maxResalePrice === undefined
+            resaleEndAt === undefined
         ) {
             this.throwError("Vui lòng cung cấp cấu hình bán lại vé");
         }
 
         const data = this.validateResaleConfig(
-            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { resaleEnabled, resaleEndAt },
             { startAt: event.startAt, endAt: event.endAt }
         );
 
@@ -572,7 +562,6 @@ class OrganizerEventService extends BaseService {
                 id: true,
                 resaleEnabled: true,
                 resaleEndAt: true,
-                maxResalePrice: true,
             },
         });
     }
@@ -597,7 +586,6 @@ class OrganizerEventService extends BaseService {
         seatMapId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
         const existingEvent = await prisma.event.findFirst({
@@ -684,13 +672,20 @@ class OrganizerEventService extends BaseService {
 
         // Gắn hoặc tháo sơ đồ ghế khỏi sự kiện.
         if (seatMapId !== undefined) {
-            const seatMap = await this.validateSeatMap(
-                seatMapId,
-                organizerId,
-                existingEvent.id
-            );
+            const finalEventType = data.eventType ?? existingEvent.eventType;
+            const finalLocation = data.location ?? existingEvent.location;
 
-            data.seatMapId = seatMap ? seatMap.id : null;
+            if (this.isOnlineEvent({ eventType: finalEventType, location: finalLocation })) {
+                data.seatMapId = null;
+            } else {
+                const seatMap = await this.validateSeatMap(
+                    seatMapId,
+                    organizerId,
+                    existingEvent.id
+                );
+
+                data.seatMapId = seatMap ? seatMap.id : null;
+            }
         }
 
         if (saleStartAt !== undefined) {
@@ -734,13 +729,12 @@ class OrganizerEventService extends BaseService {
         // Cấu hình resale: kiểm tra theo thời gian cuối cùng của sự kiện.
         if (
             resaleEnabled !== undefined ||
-            resaleEndAt !== undefined ||
-            maxResalePrice !== undefined
+            resaleEndAt !== undefined
         ) {
             Object.assign(
                 data,
                 this.validateResaleConfig(
-                    { resaleEnabled, resaleEndAt, maxResalePrice },
+                    { resaleEnabled, resaleEndAt },
                     { startAt: finalStartAt, endAt: finalEndAt }
                 )
             );

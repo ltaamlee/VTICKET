@@ -107,7 +107,7 @@ function NotificationBell() {
                 type="button"
                 onClick={() => setOpen((prev) => !prev)}
                 aria-label="Thông báo"
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-transparent text-gray-700 transition hover:bg-blue-200/60 hover:border-blue-300 cursor-pointer"
+                className="relative flex h-10 w-10 cursor-pointer items-center justify-center text-gray-700"
             >
                 <Bell size={20} />
 

@@ -166,6 +166,16 @@ class EventSessionService extends BaseService {
 
             const event = await this.getOrganizerEvent(eventId, organizerId);
 
+            // Validate time range
+            const startAt = new Date(data.startAt);
+            const endAt = new Date(data.endAt);
+
+            if (isNaN(startAt.getTime()) || isNaN(endAt.getTime())) {
+                this.throwError("Thời gian không hợp lệ");
+            }
+
+            this.validateSessionRange(event, startAt, endAt);
+
             // Chặn tạo suất diễn trùng địa điểm + khung giờ với sự kiện/suất diễn của organizer khác.
             const venueConflict = await findVenueTimeConflict({
                 location: event.location,
@@ -179,16 +189,6 @@ class EventSessionService extends BaseService {
                     409
                 );
             }
-
-            // Validate time range
-            const startAt = new Date(data.startAt);
-            const endAt = new Date(data.endAt);
-
-            if (isNaN(startAt.getTime()) || isNaN(endAt.getTime())) {
-                this.throwError("Thời gian không hợp lệ");
-            }
-
-            this.validateSessionRange(event, startAt, endAt);
 
             // Check overlapping sessions
             const overlappingSession = await prisma.eventSession.findFirst({

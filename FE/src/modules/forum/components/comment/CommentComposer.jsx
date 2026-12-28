@@ -1,9 +1,9 @@
 import { useId, useState, useRef, useEffect } from "react";
 import { ArrowUp, ImagePlus, Maximize2, Minimize2, Smile, User, X } from "lucide-react";
-import { useAuth } from "../../../contexts/AuthContext";
-import { uploadForumImage } from "../services/forumService";
-import GifPicker from "./GifPicker";
-import EmojiPicker from "./EmojiPicker";
+import { useAuth } from "../../../../contexts/AuthContext";
+import { uploadForumImage } from "../../services/forumService";
+import GifPicker from "../common/GifPicker";
+import EmojiPicker from "../common/EmojiPicker";
 
 
 function CommentComposer({

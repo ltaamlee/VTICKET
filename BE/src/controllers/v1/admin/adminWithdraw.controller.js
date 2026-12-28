@@ -5,11 +5,7 @@ const withdrawalService = require("../../../services/wallet/withdrawal.service")
 
 /**
  * Admin GIÁM SÁT các yêu cầu rút tiền và ví hệ thống.
- *
- * Không có endpoint nào cho phép admin sửa số dư ví người dùng hay tự đánh dấu
- * một yêu cầu rút là "đã chi trả": chi trả do payout adapter thực hiện, admin
- * chỉ xem và đối soát (reconcile) khi provider treo/timeout.
- */
+*/
 class AdminWithdrawController {
     constructor(service = walletService, withdrawals = withdrawalService) {
         this.walletService = service;

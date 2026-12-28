@@ -1,5 +1,6 @@
 const crypto = require("node:crypto");
 const { SePayPgClient } = require("sepay-pg-node");
+const { formatVND } = require("../../utils/money");
 const { AppException, BadRequestException, ConflictException, UnauthorizedException } = require("../../exceptions");
 
 function getConfig() {
@@ -88,6 +89,7 @@ function checkoutFields(order, options = {}) {
  * Trả về order đã cập nhật.
  */
 async function fulfillPaidOrder(tx, { order, method, transactionCode, now = new Date() }) {
+    const isFree = Math.round(Number(order.totalAmount) || 0) === 0;
     const updated = await tx.order.updateMany({
         where: { id: order.id, status: "PENDING_PAYMENT", expiresAt: { gt: now } },
         data: { status: "PAID" },
@@ -100,10 +102,21 @@ async function fulfillPaidOrder(tx, { order, method, transactionCode, now = new 
         });
         if (issued.count !== item.quantity) throw new AppException("Không thể phát hành đầy đủ vé", 503);
     }
+
+    // Đơn vé free
+    if (isFree) {
+        await tx.ticketEmailDelivery.create({ data: { orderId: order.id } });
+        return order;
+    }
     await tx.payment.create({
-        data: { orderId: order.id, transactionCode, amount: order.totalAmount, method, status: "SUCCESS", paidAt: now },
-    });
+            data: { orderId: order.id, transactionCode, amount: order.totalAmount, method, status: "SUCCESS", paidAt: now },
+        });
     await tx.ticketEmailDelivery.create({ data: { orderId: order.id } });
+
+    // Ghi doanh thu + phí sàn cho BTC/hệ thống
+    const eventId = order.orderItems?.[0]?.ticketType?.eventId || null;
+    const { creditEventRevenueInTransaction } = require("../user/order.service");
+    if (eventId) await creditEventRevenueInTransaction(tx, { order, eventId });
     return tx.order.findUnique({ where: { id: order.id } });
 }
 
@@ -147,7 +160,6 @@ function validatePaidIpn(payload, order) {    const notification = payload?.orde
 
 /**
  * Gửi thông báo realtime "thanh toán thành công" cho khách hàng.
- * Lỗi thông báo không được làm fail luồng thanh toán.
  */
 async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amount }) {
     try {
@@ -164,7 +176,7 @@ async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amoun
         }
 
         const formattedAmount = Number.isFinite(Number(amount))
-            ? new Intl.NumberFormat("vi-VN").format(Number(amount))
+            ? formatVND(amount, false)
             : null;
 
         await notificationService.notify({
@@ -174,8 +186,7 @@ async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amoun
             body: eventTitle
                 ? `Thanh toán đơn hàng ${orderCode} cho sự kiện "${eventTitle}" đã thành công${formattedAmount ? ` với số tiền ${formattedAmount} đ` : ""}.`
                 : `Thanh toán đơn hàng ${orderCode} đã thành công${formattedAmount ? ` với số tiền ${formattedAmount} đ` : ""}.`,
-            // Link tới trang chi tiết đơn hàng: route FE dùng ObjectId của order
-            // (không phải mã đơn "VTK-..."), nên ưu tiên orderId.
+
             link: orderId ? `/orders/${orderId}` : "/my-tickets",
             metadata: { orderCode, orderId, eventId, eventTitle, amount },
         });
@@ -186,7 +197,6 @@ async function notifyPaymentSuccess({ userId, orderCode, orderId, eventId, amoun
 
 /**
  * Gửi thông báo realtime cho người mua và người bán sau khi giao dịch bán
- * lại hoàn tất (đã commit). Lỗi thông báo không được làm fail luồng thanh toán.
  */
 async function notifyResalePurchaseSuccess(resaleOrderId) {
     try {
@@ -409,7 +419,7 @@ async function runProcessOrderPaid(payload, invoiceNumber, transactionId) {
                     type: "WALLET_TOPUP_SUCCESS",
                     userId: topupContext.userId,
                     title: "Nạp tiền thành công",
-                    body: `Ví của bạn đã được cộng ${new Intl.NumberFormat("vi-VN").format(topupContext.amount)} đ.`,
+                    body: `Ví của bạn đã được cộng ${formatVND(topupContext.amount)}.`,
                     link: "/wallet",
                     metadata: { reference: topupContext.reference, amount: topupContext.amount },
                 });

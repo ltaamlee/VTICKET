@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Heart, MessageCircle, MessagesSquare, Search, User, X } from "lucide-react";
-import Header from "../../../layout/Header";
-import Footer from "../../../layout/Footer";
 import { useAuth } from "../../../contexts/AuthContext";
 import { getProfile } from "../../profile/services/profileService";
 import { getMyActivity } from "../services/forumService";
-import ForumPostFeed from "../components/ForumPostFeed";
-import ForumSidebar from "../components/ForumSidebar";
-import ForumRightSearch from "../components/ForumRightSearch";
+import ForumPageShell from "../components/layout/ForumPageShell";
+import ForumPostFeed from "../components/post/ForumPostFeed";
 import { useTaggableEvents } from "../hooks/useTaggableEvents";
 
 function ForumListPage() {
@@ -30,20 +27,6 @@ function ForumListPage() {
     const [activityItems, setActivityItems] = useState([]);
     const [activityLoading, setActivityLoading] = useState(false);
     const [activityError, setActivityError] = useState("");
-
-    // Trạng thái mở / ẩn của sidebar (lưu trong localStorage để ghi nhớ)
-    const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
-        const saved = localStorage.getItem("vticket_forum_sidebar_open");
-        return saved !== null ? saved === "true" : true;
-    });
-
-    const handleToggleSidebar = useCallback(() => {
-        setIsSidebarOpen((prev) => {
-            const next = !prev;
-            localStorage.setItem("vticket_forum_sidebar_open", String(next));
-            return next;
-        });
-    }, []);
 
     const { events: taggableEvents } = useTaggableEvents({ limit: 50 });
 
@@ -119,43 +102,41 @@ function ForumListPage() {
 
     const hasActiveFilters = Boolean(keyword || eventId || mine || liked || sortBy !== "newest");
 
-    return (
-        <div className="flex min-h-screen flex-col bg-slate-50">
-            <Header />
-
-            <div className="relative flex min-h-[calc(100vh-4rem)] w-full flex-1">
-                {/* Nút Toggle mở lại Sidebar khi bị ẩn (nằm sát mép trái màn hình) */}
-                {!isSidebarOpen && (
-                    <button
-                        type="button"
-                        onClick={handleToggleSidebar}
-                        title="Mở thanh điều hướng"
-                        aria-label="Mở thanh điều hướng"
-                        className="fixed left-3 top-20 z-30 hidden md:flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 text-slate-700 shadow-md backdrop-blur-md transition-all hover:bg-slate-100 hover:text-slate-900 active:scale-95 cursor-pointer"
-                    >
-                        <svg
-                            className="h-5 w-5"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.5"
-                            strokeLinecap="round"
+    const searchTopicSidebar = isSearchTab ? (
+        <aside className="hidden xl:block w-80 shrink-0 pr-6 py-6">
+            <div className="sticky top-20 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+                <h2 className="text-sm font-bold text-slate-900">
+                    Chủ đề dành cho bạn
+                </h2>
+                <div className="mt-3 flex flex-wrap gap-2">
+                    {taggableEvents.slice(0, 12).map((ev) => (
+                        <button
+                            key={ev.id}
+                            type="button"
+                            onClick={() =>
+                                updateFilters({
+                                    eventId: eventId === ev.id ? "" : ev.id,
+                                    tab: "search",
+                                })
+                            }
+                            className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${eventId === ev.id
+                                    ? "border-blue-600 bg-blue-50 text-blue-700"
+                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                }`}
                         >
-                            <line x1="4" y1="8" x2="20" y2="8" />
-                            <line x1="4" y1="16" x2="20" y2="16" />
-                        </svg>
-                    </button>
-                )}
+                            {ev.name}
+                        </button>
+                    ))}
+                </div>
+            </div>
+        </aside>
+    ) : null;
 
-                <ForumSidebar
-                    isOpen={isSidebarOpen}
-                    onToggle={handleToggleSidebar}
-                    onOpenCreate={() => feedRef.current?.openCreate()}
-                />
-
-                {/* Cột chính giữa toàn màn hình: Feed bài viết */}
-                <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
-                    <div className="mx-auto w-full max-w-2xl space-y-4">
+    return (
+        <ForumPageShell
+            onOpenCreate={() => feedRef.current?.openCreate()}
+            rightSidebar={searchTopicSidebar}
+        >
                         {mine && user && (
                             <section
                                 aria-label="Thông tin trang cá nhân"
@@ -184,7 +165,7 @@ function ForumListPage() {
                                     )}
                                 </div>
 
-                                <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                                <div className="mt-4 flex items-center justify-between gap-3 pt-4">
                                     <button
                                         type="button"
                                         onClick={() => feedRef.current?.openCreate()}
@@ -411,44 +392,7 @@ function ForumListPage() {
                                 />
                             </section>
                         )}
-                    </div>
-                </main>
-
-                {isSearchTab ? (
-                    <aside className="hidden xl:block w-80 shrink-0 pr-6 py-6">
-                        <div className="sticky top-20 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-                            <h2 className="text-sm font-bold text-slate-900">
-                                Chủ đề dành cho bạn
-                            </h2>
-                            <div className="mt-3 flex flex-wrap gap-2">
-                                {taggableEvents.slice(0, 12).map((ev) => (
-                                    <button
-                                        key={ev.id}
-                                        type="button"
-                                        onClick={() =>
-                                            updateFilters({
-                                                eventId: eventId === ev.id ? "" : ev.id,
-                                                tab: "search",
-                                            })
-                                        }
-                                        className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors ${eventId === ev.id
-                                                ? "border-blue-600 bg-blue-50 text-blue-700"
-                                                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
-                                            }`}
-                                    >
-                                        {ev.name}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </aside>
-                ) : (
-                    <ForumRightSearch />
-                )}
-            </div>
-
-            <Footer />
-        </div>
+        </ForumPageShell>
     );
 }
 

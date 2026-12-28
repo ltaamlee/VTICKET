@@ -63,10 +63,13 @@ class AdminDashboardService {
             totalOrders,
             ordersPaid,
             ordersPending,
+            ordersCancelled,
+            ordersRefunded,
             orderStatusGroups,
             revenuePayments,
             prevRevenuePayments,
             resalePaid,
+            prevResalePaid,
             prevPaymentsByDay,
             paymentFailed,
             paymentReview,
@@ -148,6 +151,7 @@ class AdminDashboardService {
         const asArray = (value) => (Array.isArray(value) ? value : []);
         const payments = asArray(revenuePayments);
         const resaleRows = asArray(resalePaid);
+        const prevResaleRows = asArray(prevResalePaid);
         const prevPaymentRows = asArray(prevPaymentsByDay);
 
         const sales = summarizeTicketSales(
@@ -160,8 +164,9 @@ class AdminDashboardService {
 
         const ticketRevenue = sales.net;
         const resaleRevenue = resaleRows.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
-        const totalRevenue = ticketRevenue;
-        const prevRevenue = prevRevenuePayments?._sum?.amount || 0;
+        const prevResaleRevenue = prevResaleRows.reduce((sum, r) => sum + (r.totalAmount || 0), 0);
+        const totalRevenue = ticketRevenue + resaleRevenue;
+        const prevRevenue = (prevRevenuePayments?._sum?.amount || 0) + prevResaleRevenue;
 
         // Doanh thu theo ngày
         const revenueByDay = range.days.map((date) => ({ date, value: 0, count: 0 }));

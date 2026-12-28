@@ -1,8 +1,5 @@
 /**
  * Xuất báo cáo doanh thu ra file (Excel .xlsx hoặc CSV).
- *
- * Chỉ định dạng dữ liệu đã có từ RevenueService - không truy vấn lại, không
- * thay đổi số liệu. Số tiền giữ nguyên dạng số để mở bằng Excel vẫn tính tổng được.
  */
 
 const { BadRequestException } = require("../../exceptions");
@@ -12,7 +9,6 @@ const EXPORT_FORMATS = ["xlsx", "csv"];
 
 const num = (value) => Number(value) || 0;
 
-/** Dựng các bảng (sheet) từ báo cáo doanh thu dùng chung cho Admin và Organizer. */
 function buildRevenueTables(report, { isAdmin = false } = {}) {
     const summary = report.summary || {};
     const reconciliation = report.reconciliation || {};
@@ -28,22 +24,16 @@ function buildRevenueTables(report, { isAdmin = false } = {}) {
                 ["Doanh thu gộp", num(summary.grossRevenue)],
                 ["Hoàn trả", num(summary.refundedRevenue)],
                 ["Doanh thu thuần", num(summary.netRevenue)],
-                ["Tỷ lệ phí nền tảng (%)", num(summary.platformFeeRate)],
-                ["Phí nền tảng (dự kiến)", num(summary.platformFeeExpected)],
-                ["Phí nền tảng (thực ghi nhận)", num(summary.platformFeeActual)],
-                ["Phí nền tảng từ resale", num(summary.resalePlatformFee)],
-                ["Ban tổ chức được hưởng (dự kiến)", num(summary.organizerExpectedShare)],
-                ["Ban tổ chức đã ghi có ví", num(summary.organizerCredited)],
+                ["Phí sàn vé gốc (ORDER)", num(summary.orderPlatformFee)],
+                ["Phí sàn bán lại (RESALE_ORDER)", num(summary.resalePlatformFee)],
+                ["Tổng doanh thu sàn", num(summary.totalPlatformFee)],
+                ["Ban tổ chức đã ghi có ví", num(summary.organizerRevenue)],
                 ["Người bán resale đã nhận", num(summary.resaleSellerCredited)],
                 ["Đơn đã thanh toán", num(summary.paidOrders)],
                 ["Vé đã bán", num(summary.ticketsSold)],
                 ["Giá trị giao dịch resale", num(summary.resaleVolume)],
                 ["Số giao dịch resale", num(summary.resaleTransactions)],
                 ["Resale đã hoàn tiền", num(summary.resaleRefunded)],
-                ["Chênh lệch đối soát", num(reconciliation.difference)],
-                ["Phí nền tảng chênh lệch", num(reconciliation.platformFeeDifference)],
-                ["Đơn đã ghi có ví", num(reconciliation.ordersWithCredit)],
-                ["Đơn chưa ghi có ví", num(reconciliation.ordersMissingCredit)],
                 ["Đơn hoàn tiền chưa trừ ví", num(reconciliation.ordersMissingReversal)],
             ],
         },
@@ -56,8 +46,8 @@ function buildRevenueTables(report, { isAdmin = false } = {}) {
                 "Doanh thu gộp",
                 "Hoàn trả",
                 "Doanh thu thuần",
-                "Phí nền tảng",
-                "Ban tổ chức nhận",
+                "Phí sàn",
+                "BTC nhận",
             ],
             rows: (report.byEvent || []).map((row) => [
                 row.eventName || "",
@@ -67,7 +57,7 @@ function buildRevenueTables(report, { isAdmin = false } = {}) {
                 num(row.refundedRevenue),
                 num(row.netRevenue),
                 num(row.platformFee),
-                num(row.organizerCredited),
+                num(row.organizerRevenue),
             ]),
         },
         {
@@ -103,8 +93,8 @@ function buildRevenueTables(report, { isAdmin = false } = {}) {
                 "Doanh thu gộp",
                 "Hoàn trả",
                 "Doanh thu thuần",
-                "Phí nền tảng",
-                "Ban tổ chức nhận",
+                "Phí sàn",
+                "BTC nhận",
             ],
             rows: report.byOrganizer.map((row) => [
                 row.organizerName || "",
@@ -115,7 +105,7 @@ function buildRevenueTables(report, { isAdmin = false } = {}) {
                 num(row.refundedRevenue),
                 num(row.netRevenue),
                 num(row.platformFee),
-                num(row.organizerCredited),
+                num(row.organizerRevenue),
             ]),
         });
     }
@@ -128,7 +118,7 @@ const csvCell = (value) => {
     return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 };
 
-/** CSV dùng dấu ';' để Excel mở đúng cột với thiết lập vùng Việt Nam. */
+/** CSV dùng dấu ';'*/
 function toCsv(tables) {
     const blocks = tables.map((table) => {
         const lines = [table.columns, ...table.rows].map((row) => row.map(csvCell).join(";"));
