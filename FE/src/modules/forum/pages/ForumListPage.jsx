@@ -248,10 +248,22 @@ function ForumListPage() {
                                     </div>
                                 ) : (
                                     <div className="divide-y divide-slate-100">
-                                        {activityItems.map((item) => (
+                                        {activityItems.map((item) => {
+                                            const activityLink = item.commentId
+                                                ? `/forum/${item.post?.id}?commentId=${item.commentId}#comment-${item.commentId}`
+                                                : `/forum/${item.post?.id}`;
+
+                                            const activityText =
+                                                item.activityType === "REACTION"
+                                                    ? "Đã thích bài viết của bạn"
+                                                    : item.activityType === "COMMENT_REPLY"
+                                                        ? "Đã phản hồi bình luận của bạn"
+                                                        : "Đã bình luận trong bài viết của bạn";
+
+                                            return (
                                             <Link
                                                 key={item.id}
-                                                to={`/forum/${item.post?.id}`}
+                                                to={activityLink}
                                                 className="flex items-start gap-3.5 px-5 py-4 transition-colors hover:bg-slate-50"
                                             >
                                                 <div className="relative shrink-0">
@@ -290,18 +302,12 @@ function ForumListPage() {
                                                         </span>
                                                     </div>
                                                     <p className="mt-0.5 text-sm text-slate-600">
-                                                        {item.activityType === "REACTION"
-                                                            ? "Đã thích bài viết của bạn"
-                                                            : `Đã bình luận: "${item.commentContent}"`}
+                                                        {activityText}
                                                     </p>
-                                                    {item.post?.content && (
-                                                        <p className="mt-1 line-clamp-1 text-xs text-slate-400">
-                                                            {item.post.content}
-                                                        </p>
-                                                    )}
                                                 </div>
                                             </Link>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 )}
                             </section>
