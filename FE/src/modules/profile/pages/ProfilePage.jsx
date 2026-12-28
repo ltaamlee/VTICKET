@@ -190,16 +190,18 @@ function ProfilePage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (username.trim()) {
-            const trimmedUsername = username.trim();
-            if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
-                showAlert("error", "Tên tài khoản phải có từ 3 đến 30 ký tự");
-                return;
-            }
-            if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-                showAlert("error", "Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
-                return;
-            }
+        const trimmedUsername = username.trim();
+        if (!trimmedUsername) {
+            showAlert("error", "Vui lòng nhập tên tài khoản (username)");
+            return;
+        }
+        if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
+            showAlert("error", "Tên tài khoản phải có từ 3 đến 30 ký tự");
+            return;
+        }
+        if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+            showAlert("error", "Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
+            return;
         }
 
         if (!fullName.trim() || fullName.trim().length < 2) {

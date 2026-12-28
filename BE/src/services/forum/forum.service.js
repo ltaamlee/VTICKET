@@ -836,7 +836,7 @@ class ForumService {
             reactionType: r.type,
             actor: {
                 id: r.user?.id,
-                name: r.user?.profile?.fullName || r.user?.username || "Thành viên",
+                name: r.user?.username || r.user?.profile?.fullName || "Thành viên",
                 username: r.user?.username || null,
                 avatar: r.user?.profile?.avatar || null,
             },
@@ -851,7 +851,7 @@ class ForumService {
             reactionType: null,
             actor: {
                 id: c.author?.id,
-                name: c.author?.profile?.fullName || c.author?.username || "Thành viên",
+                name: c.author?.username || c.author?.profile?.fullName || "Thành viên",
                 username: c.author?.username || null,
                 avatar: c.author?.profile?.avatar || null,
             },

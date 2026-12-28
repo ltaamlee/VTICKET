@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-
 
 import ProtectedRoute from "../routes/ProtectedRoute";
 import HomePage from "../modules/home/pages/HomePage";
+import CompleteProfileModal from "../modules/profile/components/CompleteProfileModal";
 
 /**
  * Tách mã theo route: mỗi trang được tải lúc truy cập (dynamic import) thay vì
@@ -86,6 +87,7 @@ function ResaleEntryRoute() {
 function AppRoutes() {
   return (
     <BrowserRouter>
+      <CompleteProfileModal />
       <Suspense>
         <Routes>
           <Route path="/" element={<HomePage />} />

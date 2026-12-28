@@ -49,28 +49,30 @@ class UserService {
 
         // Validate and set username
         if (username !== undefined) {
-            if (username !== null && username !== '') {
-                const trimmedUsername = typeof username === 'string' ? username.trim() : '';
-                if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
-                    throw new BadRequestException('Tên tài khoản phải có từ 3 đến 30 ký tự');
-                }
-                if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-                    throw new BadRequestException('Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)');
-                }
-                const existingUser = await prisma.user.findFirst({
-                    where: {
-                        username: trimmedUsername,
-                        id: { not: userId },
-                    },
-                    select: { id: true },
-                });
-                if (existingUser) {
-                    throw new BadRequestException('Tên tài khoản đã được sử dụng');
-                }
-                userData.username = trimmedUsername;
-            } else {
-                userData.username = null;
+            const trimmedUsername = typeof username === 'string' ? username.trim() : '';
+            if (!trimmedUsername) {
+                throw new BadRequestException('Tên tài khoản (username) không được để trống');
             }
+            if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
+                throw new BadRequestException('Tên tài khoản phải có từ 3 đến 30 ký tự');
+            }
+            if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+                throw new BadRequestException('Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)');
+            }
+            const existingUser = await prisma.user.findFirst({
+                where: {
+                    username: {
+                        equals: trimmedUsername,
+                        mode: 'insensitive',
+                    },
+                    id: { not: userId },
+                },
+                select: { id: true },
+            });
+            if (existingUser) {
+                throw new BadRequestException('Tên tài khoản đã được sử dụng, vui lòng chọn tên khác');
+            }
+            userData.username = trimmedUsername;
         }
 
         // Validate and set fullName
