@@ -2,6 +2,8 @@ import { MapPin, Video, Globe, Building } from "lucide-react";
 
 import { inputClass, labelClass } from "../../modals/formStyles";
 import TextEditor from "../../../../../components/common/editor/TextEditor";
+import LocationLink from "../../../../../components/common/LocationLink";
+import { extractLocationUrl } from "../../../../../utils/eventLocation";
 
 const ONLINE_PLATFORMS = [
     "Google Meet",
@@ -212,6 +214,16 @@ export default function EventBasicInfoSection({
 
                 {isOnline && (
                     <div className="mt-2 space-y-1.5">
+                        {extractLocationUrl(formData.location) && (
+                            <div>
+                                <LocationLink
+                                    location={formData.location}
+                                    label="Mở thử đường link"
+                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
+                                    iconSize={13}
+                                />
+                            </div>
+                        )}
                         <div className="flex flex-wrap items-center gap-1.5">
                             <span className="text-[11px] text-gray-400">Gợi ý nhanh:</span>
                             {ONLINE_PLATFORMS.map((platform) => (

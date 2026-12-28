@@ -11,6 +11,8 @@ import {
     ArrowLeft,
     Ticket,
 } from "lucide-react";
+import LocationLink from "../../../../components/common/LocationLink";
+import { extractLocationUrl } from "../../../../utils/eventLocation";
 
 import EventBadge from "../common/EventBadge";
 
@@ -200,14 +202,23 @@ export default function EventDetailHeader({
                                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
 
                                     <div className="min-w-0 space-y-0.5">
-                                        <span className="block font-bold text-slate-900">
-                                            {getLocationTitle(event.location)}
-                                        </span>
+                                        {extractLocationUrl(event.location) ? (
+                                            <LocationLink
+                                                location={event.location}
+                                                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:underline break-all"
+                                            />
+                                        ) : (
+                                            <>
+                                                <span className="block font-bold text-slate-900">
+                                                    {getLocationTitle(event.location)}
+                                                </span>
 
-                                        {getLocationSubtitle(event.location) && (
-                                            <span className="block text-xs leading-relaxed text-slate-500">
-                                                {getLocationSubtitle(event.location)}
-                                            </span>
+                                                {getLocationSubtitle(event.location) && (
+                                                    <span className="block text-xs leading-relaxed text-slate-500">
+                                                        {getLocationSubtitle(event.location)}
+                                                    </span>
+                                                )}
+                                            </>
                                         )}
                                     </div>
                                 </div>

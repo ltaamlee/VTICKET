@@ -18,6 +18,7 @@ import {
     getSeatMapDetail as getAdminSeatMapDetail,
 } from "../../../admin/services/eventService";
 
+import LocationLink from "../../../../components/common/LocationLink";
 import EventSeatMapTab from "./EventSeatMapTab";
 
 const TAB_INFO = "info";
@@ -531,7 +532,7 @@ function EventDetailModal({
                                         ? "Hình thức tổ chức"
                                         : "Địa điểm tổ chức"
                                 }
-                                value={event.location}
+                                value={<LocationLink location={event.location} />}
                             />
                         </div>
                     </div>
