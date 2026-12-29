@@ -13,6 +13,7 @@ import {
 
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 import Badge from "../../../components/common/badge/Badge";
 import { DetailField, DetailSection } from "../../../components/common/detail/DetailSection";
 import Button from "../../../components/common/button/Button";
@@ -26,7 +27,7 @@ import {
     reconcileWithdrawal,
 } from "../services/walletService";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WITHDRAW_STATUS_META,
     WITHDRAW_ACTIVE_STATUSES,
@@ -37,21 +38,17 @@ const RECONCILABLE_STATUSES = RECONCILABLE_WITHDRAW_STATUSES;
 
 /**
  * Chi tiết yêu cầu rút tiền (admin - giám sát & đối soát).
- *
- * Bố cục gọn theo 3 khu vực: thông tin yêu cầu, người nhận và tài khoản ngân hàng
- * (ảnh chụp). Sổ cái giao dịch xem riêng ở trang Ví & giao dịch. Thao tác duyệt /
- * từ chối / đối soát chỉ hiện theo trạng thái thực tế; không sửa số dư hay trạng thái tay.
  */
 export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
     const [detail, setDetail] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-    const [notice, setNotice] = useState(null);
     const [copied, setCopied] = useState("");
     const [processing, setProcessing] = useState(false);
     const [approveOpen, setApproveOpen] = useState(false);
     const [rejectOpen, setRejectOpen] = useState(false);
     const [rejectReason, setRejectReason] = useState("");
+    const { showAlert } = useAlert();
 
     const load = useCallback(async () => {
         try {
@@ -105,15 +102,14 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
             setError("");
             const res = await approveWithdrawal(requestId);
             const payoutStatus = res.data?.payout?.status || res.data?.request?.status;
-            setNotice({
-                variant: payoutStatus === "FAILED" ? "warning" : "success",
-                message:
-                    payoutStatus === "PAID"
-                        ? "Đã duyệt và chi trả thành công."
-                        : payoutStatus === "FAILED"
-                          ? "Đã duyệt nhưng chi trả thất bại - tiền đã hoàn lại ví."
-                          : "Đã duyệt và gửi lệnh chi trả.",
-            });
+            showAlert(
+                payoutStatus === "FAILED" ? "warning" : "success",
+                payoutStatus === "PAID"
+                    ? "Đã duyệt và chi trả thành công."
+                    : payoutStatus === "FAILED"
+                      ? "Đã duyệt nhưng chi trả thất bại - tiền đã hoàn lại ví."
+                      : "Đã duyệt và gửi lệnh chi trả."
+            );
             setApproveOpen(false);
             await load();
             onChanged?.();
@@ -130,10 +126,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
             setProcessing(true);
             setError("");
             await rejectWithdrawal(requestId, rejectReason.trim());
-            setNotice({
-                variant: "warning",
-                message: "Đã từ chối yêu cầu và hoàn tiền giữ về ví.",
-            });
+            showAlert("warning", "Đã từ chối yêu cầu và hoàn tiền giữ về ví.");
             setRejectOpen(false);
             setRejectReason("");
             await load();
@@ -150,7 +143,6 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
         try {
             setProcessing(true);
             setError("");
-            setNotice(null);
             const res = await reconcileWithdrawal(requestId);
             const outcome = res.data?.outcome;
             const message =
@@ -161,10 +153,10 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                       : outcome === "already_settled"
                         ? "Yêu cầu đã có kết quả cuối cùng."
                         : "Provider chưa trả kết quả cuối cùng. Vui lòng thử lại sau.";
-            setNotice({
-                variant: outcome === "FAILED" ? "warning" : "success",
-                message,
-            });
+            showAlert(
+                outcome === "FAILED" ? "warning" : "success",
+                message
+            );
             await load();
             onChanged?.();
         } catch (err) {
@@ -218,9 +210,6 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
         <>
             <DetailPanel
                 title="Yêu cầu rút tiền"
-                subtitle={
-                    request?.requestCode ? <span className="font-mono">{request.requestCode}</span> : null
-                }
                 icon={Banknote}
                 size="xl"
                 onClose={onClose}
@@ -241,11 +230,6 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                                 {error}
                             </Alert>
                         )}
-                        {notice && (
-                            <Alert variant={notice.variant} onClose={() => setNotice(null)}>
-                                {notice.message}
-                            </Alert>
-                        )}
                         {isStuck && (
                             <Alert variant="warning">
                                 Yêu cầu đang chờ đối soát: lần gọi cổng chi trả trước có thể đã timeout. Không
@@ -261,7 +245,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                                         Số tiền yêu cầu
                                     </p>
                                     <p className="mt-1 text-2xl font-semibold tabular-nums text-green-700">
-                                        {formatVnd(request.amount)}
+                                        {formatVND(request.amount)}
                                     </p>
                                 </div>
                                 <div className="flex flex-col items-start gap-1.5 sm:items-end">
@@ -331,7 +315,7 @@ export default function WithdrawDetailPanel({ requestId, onClose, onChanged }) {
                 onClose={() => !processing && setApproveOpen(false)}
                 onConfirm={handleApprove}
                 title="Duyệt yêu cầu rút tiền"
-                message={`Duyệt và chi trả ${formatVnd(request?.amount)}?`}
+                message={`Duyệt và chi trả ${formatVND(request?.amount)}?`}
                 description="Hệ thống sẽ gửi lệnh chi trả tới cổng thanh toán. Tiền chỉ bị trừ khỏi ví khi cổng xác nhận đã chuyển."
                 confirmText="Duyệt & chi trả"
                 variant="success"

@@ -3,6 +3,7 @@ const { EventType } = require("@prisma/client");
 const generateSlug = require("../../utils/generateSlug");
 const { EventStatus, isValidEventStatus, getEventStatus, syncEndedEvents } = require("../../shared/eventStatus");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { assertNoVenueTimeConflict } = require("../../shared/venueConflict");
 const BaseService = require("../public/base.service");
 const organizerZoneService = require("./zone/organizerZone.service");
 
@@ -43,6 +44,14 @@ class OrganizerEventService extends BaseService {
         }
     }
 
+    isOnlineEvent(event) {
+        if (event?.eventType) return event.eventType === EventType.ONLINE;
+        const location = String(event?.location || "").toLowerCase();
+        return ["online", "trực tuyến", "zoom", "meet"].some((keyword) =>
+            location.includes(keyword)
+        );
+    }
+
     validateMaxTicketsPerOrder(value) {
         if (value !== null && (!Number.isInteger(value) || value < 1 || value > 10)) {
             this.throwError("Số vé tối đa mỗi lượt mua phải từ 1 đến 10");
@@ -57,9 +66,9 @@ class OrganizerEventService extends BaseService {
 
     /**
      * Kiểm tra & chuẩn hoá cấu hình resale của sự kiện.
-     * @returns {{resaleEnabled?: boolean, resaleEndAt?: Date|null, maxResalePrice?: number|null}}
+     * @returns {{resaleEnabled?: boolean, resaleEndAt?: Date|null}}
      */
-    validateResaleConfig({ resaleEnabled, resaleEndAt, maxResalePrice }, { startAt, endAt } = {}) {
+    validateResaleConfig({ resaleEnabled, resaleEndAt }, { startAt, endAt } = {}) {
         const data = {};
 
         if (resaleEnabled !== undefined) {
@@ -91,22 +100,6 @@ class OrganizerEventService extends BaseService {
                 }
 
                 data.resaleEndAt = deadline;
-            }
-        }
-
-        if (maxResalePrice !== undefined) {
-            if (maxResalePrice === null || maxResalePrice === "") {
-                data.maxResalePrice = null;
-            } else {
-                const price = Number(maxResalePrice);
-
-                if (!Number.isInteger(price) || price <= 0 || price > 1_000_000_000) {
-                    this.throwError(
-                        "Giá bán lại tối đa phải là số nguyên từ 1 đến 1.000.000.000"
-                    );
-                }
-
-                data.maxResalePrice = price;
             }
         }
 
@@ -400,7 +393,6 @@ class OrganizerEventService extends BaseService {
         seatMapId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
         this.validateMaxTicketsPerOrder(maxTicketsPerOrder);
@@ -424,10 +416,12 @@ class OrganizerEventService extends BaseService {
 
         await this.validateSlug(eventSlug);
 
-        const seatMap = await this.validateSeatMap(
-            seatMapId,
-            organizerId
-        );
+        const seatMap = this.isOnlineEvent({ eventType, location })
+            ? null
+            : await this.validateSeatMap(
+                seatMapId,
+                organizerId
+            );
 
         const startDate = this.parseDate(
             startAt,
@@ -464,9 +458,17 @@ class OrganizerEventService extends BaseService {
         }
 
         const resaleConfig = this.validateResaleConfig(
-            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { resaleEnabled, resaleEndAt },
             { startAt: startDate, endAt: endDate }
         );
+
+        // Chặn 2 sự kiện cùng địa điểm + khung giờ dù thuộc organizer khác nhau
+        // và dùng 2 sơ đồ ghế khác id (cùng một nhà hát / cùng một sân khấu).
+        await assertNoVenueTimeConflict({
+            location: location.trim(),
+            startAt: startDate,
+            endAt: endDate,
+        });
 
         try {
             return await prisma.$transaction(async (tx) => {
@@ -522,7 +524,6 @@ class OrganizerEventService extends BaseService {
         organizerId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
 
@@ -535,7 +536,6 @@ class OrganizerEventService extends BaseService {
                 endAt: true,
                 resaleEnabled: true,
                 resaleEndAt: true,
-                maxResalePrice: true,
             },
         });
 
@@ -545,14 +545,13 @@ class OrganizerEventService extends BaseService {
 
         if (
             resaleEnabled === undefined &&
-            resaleEndAt === undefined &&
-            maxResalePrice === undefined
+            resaleEndAt === undefined
         ) {
             this.throwError("Vui lòng cung cấp cấu hình bán lại vé");
         }
 
         const data = this.validateResaleConfig(
-            { resaleEnabled, resaleEndAt, maxResalePrice },
+            { resaleEnabled, resaleEndAt },
             { startAt: event.startAt, endAt: event.endAt }
         );
 
@@ -563,7 +562,6 @@ class OrganizerEventService extends BaseService {
                 id: true,
                 resaleEnabled: true,
                 resaleEndAt: true,
-                maxResalePrice: true,
             },
         });
     }
@@ -588,7 +586,6 @@ class OrganizerEventService extends BaseService {
         seatMapId,
         resaleEnabled,
         resaleEndAt,
-        maxResalePrice,
     }) {
         this.validateOrganizer(organizerId);
         const existingEvent = await prisma.event.findFirst({
@@ -675,13 +672,20 @@ class OrganizerEventService extends BaseService {
 
         // Gắn hoặc tháo sơ đồ ghế khỏi sự kiện.
         if (seatMapId !== undefined) {
-            const seatMap = await this.validateSeatMap(
-                seatMapId,
-                organizerId,
-                existingEvent.id
-            );
+            const finalEventType = data.eventType ?? existingEvent.eventType;
+            const finalLocation = data.location ?? existingEvent.location;
 
-            data.seatMapId = seatMap ? seatMap.id : null;
+            if (this.isOnlineEvent({ eventType: finalEventType, location: finalLocation })) {
+                data.seatMapId = null;
+            } else {
+                const seatMap = await this.validateSeatMap(
+                    seatMapId,
+                    organizerId,
+                    existingEvent.id
+                );
+
+                data.seatMapId = seatMap ? seatMap.id : null;
+            }
         }
 
         if (saleStartAt !== undefined) {
@@ -725,13 +729,12 @@ class OrganizerEventService extends BaseService {
         // Cấu hình resale: kiểm tra theo thời gian cuối cùng của sự kiện.
         if (
             resaleEnabled !== undefined ||
-            resaleEndAt !== undefined ||
-            maxResalePrice !== undefined
+            resaleEndAt !== undefined
         ) {
             Object.assign(
                 data,
                 this.validateResaleConfig(
-                    { resaleEnabled, resaleEndAt, maxResalePrice },
+                    { resaleEnabled, resaleEndAt },
                     { startAt: finalStartAt, endAt: finalEndAt }
                 )
             );
@@ -772,6 +775,20 @@ class OrganizerEventService extends BaseService {
             this.throwError(
                 "Thời gian kết thúc bán vé phải sau thời gian mở bán"
             );
+        }
+
+        // Kiểm tra xung đột địa điểm + khung giờ khi đổi địa điểm hoặc lịch sự kiện.
+        if (
+            data.location !== undefined ||
+            data.startAt !== undefined ||
+            data.endAt !== undefined
+        ) {
+            await assertNoVenueTimeConflict({
+                location: data.location ?? existingEvent.location,
+                startAt: finalStartAt,
+                endAt: finalEndAt,
+                excludeEventId: existingEvent.id,
+            });
         }
 
         try {
@@ -839,6 +856,14 @@ class OrganizerEventService extends BaseService {
         if (event.startAt >= event.endAt) {
             this.throwError("Thời gian sự kiện không hợp lệ");
         }
+
+        // Kiểm tra lại tại thời điểm gửi duyệt (sự kiện khác có thể đã được tạo/gửi sau lúc lưu nháp).
+        await assertNoVenueTimeConflict({
+            location: event.location,
+            startAt: event.startAt,
+            endAt: event.endAt,
+            excludeEventId: event.id,
+        });
 
         if (event.seatMapId) {
             await prisma.seatMap.updateMany({

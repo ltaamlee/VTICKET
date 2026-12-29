@@ -8,8 +8,10 @@ import {
     UserRound,
 } from "lucide-react";
 
+import PageHeader from "../../../components/common/PageHeader";
 import DateRangeFilter, { getDefaultDateRange } from "../../../components/common/DateRangeFilter";
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { EVENT_STATUS_META, getEventStatusMeta } from "../../../constants/eventStatus";
 import { getDashboardData, getRecentActivities } from "../services/dashboardService";
 import DashboardPanel, { PanelEmpty, PanelSkeleton } from "../dashboard/DashboardPanel";
@@ -19,12 +21,7 @@ import {
     RevenueChart,
 } from "../dashboard/DashboardCharts";
 import { ActivityItem } from "../dashboard/DashboardFeed";
-
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
+import { formatVND } from "../../../utils/formatCurrency";
 
 function mapStatusCounts(rows, labels) {
     return (rows || []).map((row) => ({
@@ -131,23 +128,23 @@ function AdminDashboardPage() {
     return (
         <div className="space-y-6">
             {/* Header */}
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold text-slate-900">Tổng quan</h1>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <DateRangeFilter value={dateRange} onChange={setDateRange} />
-                    <button
-                        type="button"
-                        onClick={refresh}
-                        disabled={loading}
-                        title="Làm mới"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:text-blue-600 disabled:opacity-50"
-                    >
-                        <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-                    </button>
-                </div>
-            </div>
+            <PageHeader
+                title="Tổng quan"
+                actions={
+                    <>
+                        <DateRangeFilter value={dateRange} onChange={setDateRange} />
+                        <button
+                            type="button"
+                            onClick={refresh}
+                            disabled={loading}
+                            title="Làm mới"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-blue-200 hover:text-blue-600 disabled:opacity-50"
+                        >
+                            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+                        </button>
+                    </>
+                }
+            />
 
             {error && (
                 <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
@@ -156,7 +153,7 @@ function AdminDashboardPage() {
             )}
 
             {/* KPI Cards */}
-            <section aria-label="Chỉ số chính" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatsGrid columns={4} gap="gap-4" aria-label="Chỉ số chính">
                 <StatCard
                     label="Tổng người dùng"
                     value={kpis.users?.total}
@@ -184,11 +181,11 @@ function AdminDashboardPage() {
                     value={kpis.revenue?.total}
                     icon={DollarSign}
                     iconBg="bg-emerald-600"
-                    formatValue={currency.format}
+                    formatValue={formatVND}
                     growth={kpis.revenue?.growth}
                     loading={loading}
                 />
-            </section>
+            </StatsGrid>
 
             {/* Analytics */}
             <section className="grid gap-4 lg:grid-cols-3">

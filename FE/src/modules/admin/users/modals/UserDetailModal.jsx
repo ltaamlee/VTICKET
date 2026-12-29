@@ -26,7 +26,12 @@ function UserDetailModal({ user, onClose }) {
     const roleName = user.role?.roleName || user.role || "Chưa xác định";
     const roleBadge = getRoleBadge(roleName);
     const statusBadge = getStatusBadge(user.status);
-    const displayName = user.profile?.fullName || user.username || "Chưa cập nhật tên";
+    const displayName =
+        user.profile?.fullName ||
+        user.organizerProfile?.organizationName ||
+        user.username ||
+        "Chưa cập nhật tên";
+    const usernameText = user.username || "Chưa cập nhật";
 
     // Avatar cá nhân, nếu chưa có thì dùng logo Ban tổ chức.
     const avatarUrl =
@@ -37,7 +42,6 @@ function UserDetailModal({ user, onClose }) {
             <FormPanel
                 icon={User}
                 title="Chi tiết tài khoản"
-                subtitle={user.email}
                 onClose={onClose}
                 onSubmit={onClose}
                 footer={
@@ -83,8 +87,27 @@ function UserDetailModal({ user, onClose }) {
                 </div>
 
                 <div>
-                    <label className={FORM_PANEL_LABEL_CLASS}>Tên tài khoản</label>
-                    <input value={displayName} readOnly className={READONLY_INPUT_CLASS} />
+                    <label className={FORM_PANEL_LABEL_CLASS}>Họ tên</label>
+                    <input
+                        value={
+                            user.profile?.fullName ||
+                            user.organizerProfile?.organizationName ||
+                            "Chưa cập nhật"
+                        }
+                        readOnly
+                        className={READONLY_INPUT_CLASS}
+                    />
+                </div>
+
+                <div>
+                    <label className={FORM_PANEL_LABEL_CLASS}>
+                        Tên tài khoản (Username)
+                    </label>
+                    <input
+                        value={usernameText}
+                        readOnly
+                        className={READONLY_INPUT_CLASS}
+                    />
                 </div>
 
                 <div>

@@ -62,10 +62,10 @@ export default function DateRangeFilter({ value, onChange }) {
         }`;
 
     return (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-xs">
-            <div className="flex items-center gap-1.5 pr-1 text-xs font-semibold text-slate-500">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-xs">
+            <div className="flex shrink-0 items-center gap-1.5 pr-1 text-xs font-semibold text-slate-500">
                 <CalendarDays className="h-4 w-4 text-indigo-600" />
-                <span>Khoảng ngày</span>
+                <span className="whitespace-nowrap">Khoảng ngày</span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
@@ -102,7 +102,7 @@ export default function DateRangeFilter({ value, onChange }) {
                 </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-l border-slate-200 pl-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 border-l border-slate-200 pl-2">
                 <input
                     type="date"
                     aria-label="Từ ngày"
@@ -117,7 +117,7 @@ export default function DateRangeFilter({ value, onChange }) {
                             endDate: endDate && date > endDate ? date : endDate,
                         });
                     }}
-                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-indigo-500"
+                    className="w-[7.5rem] shrink-0 rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-indigo-500"
                 />
 
                 <span className="text-xs text-slate-400">→</span>
@@ -136,7 +136,7 @@ export default function DateRangeFilter({ value, onChange }) {
                             endDate: date,
                         });
                     }}
-                    className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-indigo-500"
+                    className="w-[7.5rem] shrink-0 rounded-lg border border-slate-300 px-2.5 py-1 text-xs text-slate-700 outline-none focus:border-indigo-500"
                 />
             </div>
         </div>

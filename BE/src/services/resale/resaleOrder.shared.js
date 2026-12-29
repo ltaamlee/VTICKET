@@ -11,32 +11,12 @@ const paymentService = require("../payment/payment.service");
 
 const { createAssertId, OBJECT_ID_PATTERN: OBJECT_ID } = require("../../utils/objectId");
 const assertId = createAssertId(BadRequestException);
-const {
-    ORDER_HOLD_MS: HOLD_MS,
-    RESALE_PLATFORM_FEE_RATE: DEFAULT_PLATFORM_FEE_RATE,
-} = require("../../shared/constants");
+const { ORDER_HOLD_MS: HOLD_MS } = require("../../shared/constants");
+const { getPlatformFeeRate } = require("../../shared/platformFee");
 const { ABSOLUTE_MAX_PRICE: MAX_PRICE } = require("../../shared/resalePolicy");
 
 /**
- * Lấy tỷ lệ phí sàn đang cấu hình trong SystemSetting (payment.platformFeeRate).
- */
-async function getPlatformFeeRate() {
-    try {
-        const setting = await prisma.systemSetting.findUnique({
-            where: { key: "payment" },
-        });
-        const rate = Number(setting?.value?.platformFeeRate);
-        if (Number.isFinite(rate) && rate >= 0 && rate <= 100) {
-            return rate;
-        }
-    } catch {
-        // Bỏ qua, dùng giá trị mặc định
-    }
-    return DEFAULT_PLATFORM_FEE_RATE;
-}
-
-/**
- * Chi tiết vé công khai (không có mã vé / qrToken) cho sàn bán lại.
+ * Chi tiết vé công khai
  */
 const publicTicketDetails = {
     select: {
@@ -134,7 +114,6 @@ const ticketDetails = {
 module.exports = {
     OBJECT_ID,
     HOLD_MS,
-    DEFAULT_PLATFORM_FEE_RATE,
     MAX_PRICE,
     assertId,
     getPlatformFeeRate,

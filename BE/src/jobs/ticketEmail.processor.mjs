@@ -5,7 +5,7 @@ import emailTemplates from "../shared/emailTemplates.js";
 const {
     BRAND,
     escapeHtml,
-    formatMoney,
+    formatVND,
     renderEmailLayout,
     renderButton,
     renderTicketCard,
@@ -92,7 +92,7 @@ async function prepareEmail(prisma, orderId) {
     const payment = order.payments?.find((item) => item.status === "SUCCESS") || order.payments?.[0] || null;
 const METHOD_LABEL = {
     MOMO: "Ví MoMo", VNPAY: "VNPAY", ZALOPAY: "ZaloPay", CASH: "Tiền mặt",
-    SEPAY: "Chuyển khoản ngân hàng (SePay)", PAYOS: "Cổng PayOS", WALLET: "Ví điện tử VTicket",
+    SEPAY: "Chuyển khoản ngân hàng (SePay)", WALLET: "Ví điện tử VTicket",
 };
     const paidAt = payment?.paidAt || order.updatedAt;
 
@@ -144,7 +144,7 @@ const METHOD_LABEL = {
                 <td style="vertical-align:top;">
                   <div style="font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:${BRAND.muted};">Thanh toán</div>
                 </td>
-                <td align="right" style="vertical-align:top;font-size:18px;font-weight:700;color:${BRAND.ink};">${formatMoney(totalAmount)}</td>
+                <td align="right" style="vertical-align:top;font-size:18px;font-weight:700;color:${BRAND.ink};">${formatVND(totalAmount)}</td>
               </tr>
             </table>
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;padding-top:6px;border-top:1px solid ${BRAND.border};">

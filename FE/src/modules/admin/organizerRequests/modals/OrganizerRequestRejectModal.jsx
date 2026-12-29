@@ -21,7 +21,6 @@ export default function OrganizerRequestRejectModal({
         <FormPanel
             icon={XCircle}
             title="Từ chối đơn đăng ký Ban Tổ Chức"
-            subtitle={`Đơn vị: ${targetRequest.organizationName}`}
             onClose={onClose}
             onSubmit={onConfirmReject}
             loading={rejecting}

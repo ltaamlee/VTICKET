@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
 import { ShieldCheck, Calendar, Clock, XCircle, RotateCcw, } from "lucide-react";
 
+import { Alert } from "../../../components/common/Arlet";
+
 export default function OrganizerStatusCards({
     isApproved,
     isPending,
@@ -134,9 +136,11 @@ export default function OrganizerStatusCards({
                                     Từ chối
                                 </span>
                             </div>
-                            <div className="mt-3 rounded-xl border border-red-200 bg-red-50/70 p-3.5 text-sm text-red-800">
-                                <p className="font-semibold">Lý do từ chối:</p>
-                                <p className="mt-1">{latestReq.rejectReason || "Hồ sơ chưa đáp ứng tiêu chuẩn đối tác của VTicket."}</p>
+                            <div className="mt-3">
+                                <Alert variant="error" title="Hồ sơ bị từ chối">
+                                    <p className="font-semibold">Lý do từ chối:</p>
+                                    <p className="mt-1">{latestReq.rejectReason || "Hồ sơ chưa đáp ứng tiêu chuẩn đối tác của VTicket."}</p>
+                                </Alert>
                             </div>
                             <div className="mt-4">
                                 <button

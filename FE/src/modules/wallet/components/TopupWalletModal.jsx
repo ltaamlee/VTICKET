@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { X, Wallet, ArrowRight } from "lucide-react";
 
-import { Alert } from "../../../components/common/Arlet";
-import { createTopup, createTopupPayos } from "../services/walletService";
-import { formatVnd } from "../constants/walletConstants";
+import { useAlert } from "../../../contexts/AlertContext";
+import { createTopup } from "../services/walletService";
+import { formatVND } from "../constants/walletConstants";
 
 const MIN_AMOUNT = 10000;
 const QUICK_AMOUNTS = [50000, 100000, 200000, 500000, 1000000];
@@ -23,47 +23,46 @@ function isTrustedGateway(url) {
 
 /**
  * Modal nạp tiền vào ví qua cổng thanh toán.
- * Sau khi thanh toán, cổng chuyển về /wallet?topup=<reference> để ví tự đối soát.
  */
 export default function TopupWalletModal({
     onClose,
     onSuccess,
     sepayEnabled = true,
-    payosEnabled = false,
 }) {
     const [amount, setAmount] = useState("");
-    const [method, setMethod] = useState(sepayEnabled ? "SEPAY" : payosEnabled ? "PAYOS" : "");
+    const [method, setMethod] = useState(sepayEnabled ? "SEPAY" : "");
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
+    const { notifyError } = useAlert();
+    const noGatewayAvailable = !sepayEnabled;
+    const isValidAmount = /^\d+$/.test(amount);
+    const numericAmount = isValidAmount ? Number(amount) : 0;
 
-    const noGatewayAvailable = !sepayEnabled && !payosEnabled;
-    const numericAmount = Number(String(amount).replace(/[^\d]/g, "")) || 0;
+    const handleAmountChange = (value) => {
+        if (/^\d*$/.test(value)) {
+            setAmount(value);
+        }
+    };
 
     const handleSubmit = async (event) => {
         event.preventDefault();
-        setError("");
 
         if (noGatewayAvailable || !method) {
-            setError("Hiện chưa có cổng thanh toán nào khả dụng");
+            notifyError("Hiện chưa có cổng thanh toán nào khả dụng");
+            return;
+        }
+
+        if (!isValidAmount || !Number.isSafeInteger(numericAmount) || numericAmount <= 0) {
+            notifyError("Số tiền nạp phải là số lớn hơn 0");
             return;
         }
 
         if (numericAmount < MIN_AMOUNT) {
-            setError(`Số tiền nạp tối thiểu là ${formatVnd(MIN_AMOUNT)}`);
+            notifyError(`Số tiền nạp tối thiểu là ${formatVND(MIN_AMOUNT)}`);
             return;
         }
 
         try {
             setSubmitting(true);
-
-            if (method === "PAYOS") {
-                const res = await createTopupPayos({ amount: numericAmount });
-                const data = res.data || {};
-                if (!data.checkoutUrl) throw new Error("Không nhận được link thanh toán PayOS");
-                onSuccess?.(`Đang chuyển tới PayOS cho lượt nạp ${data.topup?.reference || ""}`.trim());
-                window.location.href = data.checkoutUrl;
-                return;
-            }
 
             const res = await createTopup({ amount: numericAmount });
             const { checkout, topup } = res.data || {};
@@ -71,7 +70,6 @@ export default function TopupWalletModal({
                 throw new Error("Địa chỉ cổng thanh toán không hợp lệ");
             }
 
-            // Dựng form ẩn và submit sang cổng thanh toán SePay.
             const form = document.createElement("form");
             form.method = "POST";
             form.action = new URL(checkout.url).href;
@@ -88,7 +86,7 @@ export default function TopupWalletModal({
 
             onSuccess?.(`Đang chuyển tới cổng thanh toán cho lượt nạp ${topup?.reference || ""}`.trim());
         } catch (err) {
-            setError(err.message || "Không thể tạo lượt nạp tiền");
+            notifyError(err.message || "Không thể tạo lượt nạp tiền");
         } finally {
             setSubmitting(false);
         }
@@ -123,37 +121,33 @@ export default function TopupWalletModal({
                             inputMode="numeric"
                             autoFocus
                             value={amount}
-                            onChange={(e) => setAmount(e.target.value)}
+                            onChange={(e) => handleAmountChange(e.target.value)}
                             placeholder="Tối thiểu 10.000"
                             className="w-full rounded-lg border border-gray-300 px-3.5 py-2.5 text-sm focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500/20"
                         />
-                        {numericAmount > 0 && (
-                            <p className="mt-1 text-xs text-gray-500">{formatVnd(numericAmount)}</p>
-                        )}
                     </div>
 
                     <div className="flex flex-wrap gap-2">
-                        {QUICK_AMOUNTS.map((value) => (                            <button
-                                key={value}
-                                type="button"
-                                onClick={() => setAmount(String(value))}
-                                className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
-                                    numericAmount === value
-                                        ? "border-emerald-500 bg-emerald-50 text-emerald-700"
-                                        : "border-gray-200 text-gray-600 hover:bg-gray-50"
+                        {QUICK_AMOUNTS.map((value) => (<button
+                            key={value}
+                            type="button"
+                            onClick={() => setAmount(String(value))}
+                            className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${numericAmount === value
+                                ? "border-emerald-500 bg-emerald-50 text-emerald-700"
+                                : "border-gray-200 text-gray-600 hover:bg-gray-50"
                                 }`}
-                            >
-                                {formatVnd(value)}
-                            </button>
+                        >
+                            {formatVND(value)}
+                        </button>
                         ))}
                     </div>
 
                     <div>
                         <label className="mb-1.5 block text-sm font-medium text-gray-700">Cổng thanh toán</label>
                         {noGatewayAvailable ? (
-                            <Alert variant="warning">
+                            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                                 Tất cả cổng thanh toán hiện đang tạm khóa. Vui lòng thử lại sau.
-                            </Alert>
+                            </p>
                         ) : (
                             <div className="grid gap-2">
                                 {sepayEnabled && (
@@ -168,23 +162,9 @@ export default function TopupWalletModal({
                                         Chuyển khoản ngân hàng (SePay)
                                     </label>
                                 )}
-                                {payosEnabled && (
-                                    <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm text-gray-700 has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
-                                        <input
-                                            type="radio"
-                                            name="topupMethod"
-                                            checked={method === "PAYOS"}
-                                            onChange={() => setMethod("PAYOS")}
-                                            className="h-4 w-4 accent-emerald-600"
-                                        />
-                                        Cổng PayOS (QR / thẻ)
-                                    </label>
-                                )}
                             </div>
                         )}
                     </div>
-
-                    {error && <Alert variant="error">{error}</Alert>}
 
                     <p className="text-xs text-gray-500">
                         Bạn sẽ được chuyển sang cổng thanh toán để hoàn tất. Tiền được cộng vào ví ngay khi thanh toán thành công.

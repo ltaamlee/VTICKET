@@ -7,7 +7,13 @@ const ROLE_OPTIONS = [
     { value: "ORGANIZER", label: "Ban tổ chức" },
 ];
 
-function UserToolbar({ keyword, setKeyword, role, setRole, onReset }) {
+const STATUS_OPTIONS = [
+    { value: "ACTIVE", label: "Đã kích hoạt" },
+    { value: "INACTIVE", label: "Chưa kích hoạt" },
+    { value: "BANNED", label: "Bị khóa" },
+];
+
+function UserToolbar({ keyword, setKeyword, role, setRole, status, setStatus, onReset }) {
     return (
         <Toolbar onReset={onReset}>
             <SearchInput
@@ -21,6 +27,13 @@ function UserToolbar({ keyword, setKeyword, role, setRole, onReset }) {
                 onChange={setRole}
                 options={ROLE_OPTIONS}
                 placeholder="Tất cả vai trò"
+            />
+
+            <SelectFilter
+                value={status}
+                onChange={setStatus}
+                options={STATUS_OPTIONS}
+                placeholder="Tất cả trạng thái"
             />
         </Toolbar>
     );

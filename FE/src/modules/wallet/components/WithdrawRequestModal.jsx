@@ -13,7 +13,7 @@ import {
     listBankAccounts,
     getWithdrawPolicy,
 } from "../services/walletService";
-import { formatVnd } from "../constants/walletConstants";
+import { formatVND } from "../constants/walletConstants";
 
 // Khoá idempotency cho mỗi lần mở form: gửi lại cùng khoá không tạo yêu cầu mới.
 function newIdempotencyKey() {
@@ -65,7 +65,7 @@ export default function WithdrawRequestModal({
             .catch(() => setPolicy(null));
     }, [loadAccounts]);
 
-    // Xem trước phí - chỉ để hiển thị; backend luôn tính lại từ cấu hình.
+    // Xem trước phí - chỉ để hiển thị
     const preview = useMemo(() => {
         const value = Math.max(0, Number(amount) || 0);
         let fee = 0;
@@ -77,6 +77,20 @@ export default function WithdrawRequestModal({
         return { amount: value, fee, net: value - fee };
     }, [amount, policy]);
 
+    // Validate trực tiếp khi người dùng nhập số tiền, không đợi bấm "Gửi yêu cầu rút".
+    const validationError = useMemo(() => {
+        if (preview.amount <= 0) return "";
+        if (preview.amount > availableBalance) return "Số tiền rút vượt quá số dư khả dụng";
+        if (policy?.minAmount && preview.amount < policy.minAmount) {
+            return `Số tiền rút tối thiểu là ${formatVND(policy.minAmount)}`;
+        }
+        if (policy?.maxAmount && preview.amount > policy.maxAmount) {
+            return `Số tiền rút tối đa là ${formatVND(policy.maxAmount)}`;
+        }
+        if (preview.net <= 0) return "Số tiền sau khi trừ phí phải lớn hơn 0";
+        return "";
+    }, [preview, availableBalance, policy]);
+
     const handleSubmit = async () => {
         setError("");
 
@@ -84,24 +98,8 @@ export default function WithdrawRequestModal({
             setError("Vui lòng chọn tài khoản ngân hàng nhận tiền");
             return;
         }
-        if (preview.amount <= 0) {
-            setError("Vui lòng nhập số tiền muốn rút");
-            return;
-        }
-        if (policy?.minAmount && preview.amount < policy.minAmount) {
-            setError(`Số tiền rút tối thiểu là ${formatVnd(policy.minAmount)}`);
-            return;
-        }
-        if (policy?.maxAmount && preview.amount > policy.maxAmount) {
-            setError(`Số tiền rút tối đa là ${formatVnd(policy.maxAmount)}`);
-            return;
-        }
-        if (preview.amount > availableBalance) {
-            setError("Số tiền rút vượt quá số dư khả dụng");
-            return;
-        }
-        if (preview.net <= 0) {
-            setError("Số tiền sau khi trừ phí phải lớn hơn 0");
+        if (validationError) {
+            setError(validationError);
             return;
         }
 
@@ -115,7 +113,7 @@ export default function WithdrawRequestModal({
                 note: note.trim() || undefined,
                 idempotencyKey,
             });
-            // Đã gửi xong: lần bấm sau (nếu có) là một yêu cầu mới.
+            // Đã gửi
             idempotencyRef.current = newIdempotencyKey();
 
             const status = res?.data?.request?.status;
@@ -139,17 +137,16 @@ export default function WithdrawRequestModal({
         <>
             <FormPanel
                 title="Rút tiền về ngân hàng"
-                subtitle="Tiền được chi trả tự động về tài khoản đã xác minh của bạn"
                 icon={Banknote}
                 onClose={onClose}
                 onSubmit={handleSubmit}
                 loading={submitting}
-                error={error}
+                error={error || validationError}
                 submitText="Gửi yêu cầu rút"
             >
                 <div className="px-4 py-3 text-xl text-blue-700">
                     Số dư khả dụng:{" "}
-                    <span className="font-semibold">{formatVnd(availableBalance)}</span>
+                    <span className="font-semibold">{formatVND(availableBalance)}</span>
                     {platform && <span className="ml-1">(ví hệ thống)</span>}
                 </div>
 
@@ -236,19 +233,32 @@ export default function WithdrawRequestModal({
                     <label className={FORM_PANEL_LABEL_CLASS}>Số tiền muốn rút</label>
                     <CurrencyInput
                         value={amount}
-                        onChange={setAmount}
+                        onChange={(next) => {
+                            setAmount(next);
+                            setError("");
+                        }}
                         disabled={submitting}
                         placeholder={
                             policy?.minAmount
-                                ? `Tối thiểu ${policy.minAmount.toLocaleString("vi-VN")}`
+                                ? `Tối thiểu ${formatVND(policy.minAmount)}`
                                 : "0"
                         }
-                        className={FORM_PANEL_INPUT_CLASS}
+                        className={`${FORM_PANEL_INPUT_CLASS} ${
+                            validationError
+                                ? "border-red-400 focus:border-red-500 focus:ring-red-100"
+                                : ""
+                        }`}
                     />
-                    {policy && (
-                        <p className="mt-1.5 text-xs text-gray-500">
-                            Hạn mức: {formatVnd(policy.minAmount)} – {formatVnd(policy.maxAmount)}
+                    {validationError ? (
+                        <p role="alert" className="mt-1.5 text-xs font-medium text-red-600">
+                            {validationError}
                         </p>
+                    ) : (
+                        policy && (
+                            <p className="mt-1.5 text-xs text-gray-500">
+                                Hạn mức: {formatVND(policy.minAmount)} – {formatVND(policy.maxAmount)}
+                            </p>
+                        )
                     )}
                 </div>
                 <div>

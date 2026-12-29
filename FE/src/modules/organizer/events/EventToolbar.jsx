@@ -28,7 +28,18 @@ function EventToolbar({
     }));
 
     return (
-        <Toolbar onReset={onReset}>
+        <Toolbar
+            onReset={onReset}
+            activeAdvancedCount={categoryId ? 1 : 0}
+            advanced={
+                <SelectFilter
+                    value={categoryId}
+                    onChange={setCategoryId}
+                    options={categoryOptions}
+                    placeholder="Tất cả danh mục"
+                />
+            }
+        >
             <SearchInput
                 value={keyword}
                 onChange={setKeyword}
@@ -40,13 +51,6 @@ function EventToolbar({
                 onChange={setStatus}
                 options={STATUS_OPTIONS}
                 placeholder="Tất cả trạng thái"
-            />
-
-            <SelectFilter
-                value={categoryId}
-                onChange={setCategoryId}
-                options={categoryOptions}
-                placeholder="Tất cả danh mục"
             />
         </Toolbar>
     );

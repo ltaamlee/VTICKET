@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Calendar, MapPin, Building2, CheckCircle2 } from "lucide-react";
 import EventBadge from "./EventBadge";
+import { formatVND } from "../../../../utils/formatCurrency";
 
 /**
  * EventCard - Thẻ sự kiện dùng trong danh sách, kết quả tìm kiếm và trang chủ
@@ -10,7 +11,7 @@ export default function EventCard({ event }) {
 
     const eventUrl = `/events/${event.slug || event.id}`;
 
-    // Điện thoại dùng thumbnail, máy tính dùng banner (fallback chéo nếu thiếu).
+    // Responsive
     const mobileImage = event.thumbnailUrl || event.bannerUrl;
     const desktopImage = event.bannerUrl || event.thumbnailUrl;
 
@@ -27,14 +28,14 @@ export default function EventCard({ event }) {
     };
 
     // Format giá tiền hiển thị
-    const formatPrice = (priceRange) => {
+    const formatEventPrice = (priceRange) => {
         if (!priceRange || priceRange.isFree) {
             return "Miễn phí";
         }
         if (priceRange.minPrice === priceRange.maxPrice) {
-            return `${Number(priceRange.minPrice).toLocaleString("vi-VN")} đ`;
+            return formatVND(priceRange.minPrice, false);
         }
-        return `Từ ${Number(priceRange.minPrice).toLocaleString("vi-VN")} đ`;
+        return `Từ ${formatVND(priceRange.minPrice, false)}`;
     };
 
     return (
@@ -105,7 +106,7 @@ export default function EventCard({ event }) {
                     <div>
                         <span className="block text-[11px] text-gray-400 font-medium">Giá vé</span>
                         <span className="text-sm font-bold text-gray-900">
-                            {formatPrice(event.priceRange)}
+                            {formatEventPrice(event.priceRange)}
                         </span>
                     </div>
 

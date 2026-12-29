@@ -1,3 +1,5 @@
+import { formatVND } from "../../../utils/formatCurrency";
+
 export default function OrderSummaryCard({ order, totalTickets, children }) {
     return (
         <div className="lg:sticky lg:top-24">
@@ -22,7 +24,7 @@ export default function OrderSummaryCard({ order, totalTickets, children }) {
                 <div className="flex items-baseline justify-between border-t border-slate-100 pt-3 text-base font-bold text-slate-900">
                     <dt>Tổng thanh toán</dt>
                     <dd className="text-lg text-blue-600">
-                        {Number(order.totalAmount || 0).toLocaleString("vi-VN")} đ
+                        {formatVND(order.totalAmount)}
                     </dd>
                 </div>
             </dl>

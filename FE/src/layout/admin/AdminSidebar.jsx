@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { UserRound, Repeat2 } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, UserRound, Repeat2 } from "lucide-react";
 import { useSystemSettings } from "../../contexts/SystemSettingsContext";
 import { usePendingCounts } from "../../contexts/PendingCountsContext";
 
@@ -119,6 +119,39 @@ const menuItems = [
         ),
     },
     {
+        label: "Quản lý doanh thu",
+        path: "/admin/revenue",
+        group: "Tài chính",
+        icon: (
+            <svg className="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                <path
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 17l5-6 4 3 5-7 4 4M21 7v5h-5"
+                />
+            </svg>
+        ),
+    },
+    {
+        label: "Ví & Giao dịch",
+        path: "/admin/withdrawals",
+        group: "Tài chính",
+        badgeKey: "withdrawals",
+        icon: (
+            <svg className="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
+                <path
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1H5a2 2 0 0 0-2 2V7Zm0 3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7Zm14 3h.01"
+                />
+            </svg>
+        ),
+    },
+    {
         label: "Quản lý sàn Resale",
         path: "/admin/resales",
         icon: <Repeat2 className="h-5 w-5" aria-hidden="true" />,
@@ -176,22 +209,6 @@ const menuItems = [
         ),
     },
     {
-        label: "Ví & rút tiền",
-        path: "/admin/withdrawals",
-        badgeKey: "withdrawals",
-        icon: (
-            <svg className="h-5 w-5" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="none" viewBox="0 0 24 24">
-                <path
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M3 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1H5a2 2 0 0 0-2 2V7Zm0 3a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7Zm14 3h.01"
-                />
-            </svg>
-        ),
-    },
-    {
         label: "Email Support",
         path: "/admin/support",
         badgeKey: "supportTickets",
@@ -231,7 +248,7 @@ const menuItems = [
     },
 ];
 
-function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
+function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout, collapsed = false, onToggleCollapse }) {
     const { settings } = useSystemSettings();
     const { counts } = usePendingCounts();
     return (
@@ -272,33 +289,38 @@ function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
             <aside
                 id="admin-sidebar"
                 aria-label="Sidebar quản trị"
-                className={`fixed left-0 top-0 z-50 h-screen w-64 border-r border-gray-200 bg-white transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full"
+                data-collapsed={collapsed || undefined}
+                className={`fixed left-0 top-0 z-50 h-screen border-r border-gray-200 bg-white transition-all duration-300 ${
+                    collapsed ? "w-20" : "w-64"
+                } ${sidebarOpen ? "translate-x-0" : "-translate-x-full"
                     } sm:translate-x-0`}
             >
                 <div className="flex h-full flex-col overflow-y-auto px-3 py-4">
                     {/* Logo */}
-                    <div className="mb-8 flex items-center gap-3 px-2 py-2">
+                    <div className={`mb-8 flex items-center gap-3 py-2 ${collapsed ? "justify-center px-0" : "px-2"}`}>
                         {settings?.logoUrl ? (
                             <img
                                 src={settings.logoUrl}
                                 alt={settings.title || "Logo"}
-                                className="h-10 w-10 rounded-xl object-contain bg-white border border-gray-200 p-0.5"
+                                className="h-10 w-10 shrink-0 rounded-xl object-contain bg-white border border-gray-200 p-0.5"
                             />
                         ) : (
                             <div
-                                className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white"
+                                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-xl font-bold text-white"
                                 style={{ backgroundColor: settings?.primaryColor || undefined }}
                             >
                                 {(settings?.title || "V").charAt(0).toUpperCase()}
                             </div>
                         )}
 
-                        <div>
-                            <h1 className="text-lg font-bold text-gray-900">
-                                {settings?.title || "VTICKET"}
-                            </h1>
-                            <p className="text-xs text-gray-500">Admin Panel</p>
-                        </div>
+                        {!collapsed && (
+                            <div className="min-w-0">
+                                <h1 className="truncate text-lg font-bold text-gray-900">
+                                    {settings?.title || "VTICKET"}
+                                </h1>
+                                <p className="text-xs text-gray-500">Admin Panel</p>
+                            </div>
+                        )}
 
                         <button
                             type="button"
@@ -326,28 +348,41 @@ function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
                     {/* Menu */}
 
                     <ul className="flex-1 space-y-2 font-medium">
-                        {menuItems.map((item) => {
+                        {menuItems.map((item, index) => {
                             const badgeCount = item.badgeKey ? counts[item.badgeKey] : 0;
+                            const prevGroup = index > 0 ? menuItems[index - 1].group : null;
                             return (
                                 <li key={item.path}>
+                                    {item.group && item.group !== prevGroup && !collapsed && (
+                                        <p className="px-3 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wide text-gray-400">
+                                            {item.group}
+                                        </p>
+                                    )}
+                                    {item.group && item.group !== prevGroup && collapsed && (
+                                        <div className="mx-auto my-2 h-px w-8 bg-gray-200" />
+                                    )}
                                     <NavLink
                                         to={item.path}
                                         end
+                                        title={collapsed ? item.label : undefined}
                                         onClick={() => setSidebarOpen(false)}
                                         className={({ isActive }) =>
-                                            `group flex items-center rounded-lg px-3 py-3 transition-colors ${isActive
+                                            `group flex items-center rounded-lg py-3 transition-colors ${collapsed ? "justify-center px-0" : "px-3"} ${isActive
                                                 ? "bg-indigo-50 text-indigo-700"
                                                 : "text-gray-600 hover:bg-gray-100 hover:text-gray-900"
                                             }`
                                         }
                                     >
-                                        <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                                        <span className="relative flex h-6 w-6 shrink-0 items-center justify-center">
                                             {item.icon}
+                                            {collapsed && badgeCount > 0 && (
+                                                <span className="absolute -right-1.5 -top-1.5 h-2.5 w-2.5 rounded-full bg-[#e11d48] ring-2 ring-white" />
+                                            )}
                                         </span>
 
-                                        <span className="ml-3 text-sm">{item.label}</span>
+                                        {!collapsed && <span className="ml-3 text-sm">{item.label}</span>}
 
-                                        {badgeCount > 0 && (
+                                        {!collapsed && badgeCount > 0 && (
                                             <span
                                                 className="ml-auto inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#e11d48] text-[10px] font-bold leading-none text-white shadow-sm"
                                                 title={`${badgeCount} hồ sơ chờ xử lý`}
@@ -361,12 +396,13 @@ function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
                         })}
                     </ul>
 
-                    {/* Đăng xuất */}
-                    <div className="mt-6 border-t border-gray-200 pt-4">
+                    {/* Đăng xuất + thu gọn sidebar */}
+                    <div className="mt-6 space-y-2 border-t border-gray-200 pt-4">
                         <button
                             type="button"
                             onClick={onLogout}
-                            className="group flex w-full items-center rounded-lg px-3 py-3 text-sm font-medium text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600"
+                            title={collapsed ? "Đăng xuất" : undefined}
+                            className={`group flex w-full items-center rounded-lg py-3 text-sm font-medium text-gray-600 transition-colors hover:bg-red-50 hover:text-red-600 ${collapsed ? "justify-center px-0" : "px-3"}`}
                         >
                             <span className="flex h-6 w-6 shrink-0 items-center justify-center">
                                 <svg
@@ -388,8 +424,29 @@ function AdminSidebar({ sidebarOpen, setSidebarOpen, onLogout }) {
                                 </svg>
                             </span>
 
-                            <span className="ml-3">Đăng xuất</span>
+                            {!collapsed && <span className="ml-3">Đăng xuất</span>}
                         </button>
+
+                        {/* Bật/tắt mở rộng - thu gọn (chỉ desktop) */}
+                        {onToggleCollapse && (
+                            <button
+                                type="button"
+                                onClick={onToggleCollapse}
+                                title={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+                                aria-label={collapsed ? "Mở rộng sidebar" : "Thu gọn sidebar"}
+                                aria-pressed={collapsed}
+                                className={`hidden w-full items-center rounded-lg py-3 text-sm font-medium text-gray-600 transition-colors hover:bg-gray-100 hover:text-gray-900 sm:flex ${collapsed ? "justify-center px-0" : "px-3"}`}
+                            >
+                                <span className="flex h-6 w-6 shrink-0 items-center justify-center">
+                                    {collapsed ? (
+                                        <ChevronsRight className="h-5 w-5" aria-hidden="true" />
+                                    ) : (
+                                        <ChevronsLeft className="h-5 w-5" aria-hidden="true" />
+                                    )}
+                                </span>
+                                {!collapsed && <span className="ml-3">Thu gọn</span>}
+                            </button>
+                        )}
                     </div>
                 </div>
             </aside>

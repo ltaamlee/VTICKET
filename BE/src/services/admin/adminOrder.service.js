@@ -180,6 +180,13 @@ class AdminOrderService extends BaseService {
                                 status: true,
                                 issuedAt: true,
                                 checkInAt: true,
+                                resale: {
+                                    select: {
+                                        id: true,
+                                        status: true,
+                                        price: true,
+                                    },
+                                },
                                 seat: {
                                     select: {
                                         rowLabel: true,

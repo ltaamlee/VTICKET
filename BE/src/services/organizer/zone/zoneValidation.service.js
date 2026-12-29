@@ -213,7 +213,7 @@ class ZoneValidationService extends BaseService {
 
                 price: type === "STAGE"
                     ? 0
-                    : Math.max(0, this.normalizeNumber(zone?.price)),
+                    : Math.max(0, Math.round(this.normalizeNumber(zone?.price))),
 
                 rowCount,
                 seatPerRow,

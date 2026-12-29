@@ -1,5 +1,8 @@
 const prisma = require("../../config/prisma");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { createAssertId } = require("../../utils/objectId");
+
+const assertId = createAssertId(Error);
 
 const notAdmin = {
     role: {
@@ -42,7 +45,7 @@ class AdminUserService {
     }
 
     // Lấy danh sách tài khoản, tìm kiếm, lọc vai trò và phân trang
-    async getUsers({ page = 1, pageSize: requestedPageSize, keyword = "", role = "" } = {}) {        const currentPage = Math.max(1, Number(page) || 1);
+    async getUsers({ page = 1, pageSize: requestedPageSize, keyword = "", role = "", status = "" } = {}) {        const currentPage = Math.max(1, Number(page) || 1);
         const pageSize = await resolvePageSize(requestedPageSize);
         const skip = (currentPage - 1) * pageSize;
 
@@ -78,6 +81,11 @@ class AdminUserService {
                     roleName: role,
                 },
             });
+        }
+
+        // Lọc theo trạng thái tài khoản
+        if (status && ["ACTIVE", "INACTIVE", "BANNED"].includes(status)) {
+            conditions.push({ status });
         }
 
         const where = {
@@ -155,6 +163,7 @@ class AdminUserService {
 
     // Lấy chi tiết tài khoản theo ID
     async getUserDetail({ userId }) {
+        assertId(userId, "ID người dùng");
         const user = await prisma.user.findFirst({
             where: {
                 id: userId,
@@ -174,6 +183,18 @@ class AdminUserService {
                         roleName: true,
                     },
                 },
+                profile: {
+                    select: {
+                        fullName: true,
+                        avatar: true,
+                    },
+                },
+                organizerProfile: {
+                    select: {
+                        organizationName: true,
+                        logo: true,
+                    },
+                },
             },
         });
 
@@ -187,6 +208,7 @@ class AdminUserService {
     }
 
     async updateUser({ userId, username, email, role, status }) {
+        assertId(userId, "ID người dùng");
         const existingUser = await prisma.user.findFirst({
             where: {
                 id: userId,
@@ -200,78 +222,98 @@ class AdminUserService {
             throw error;
         }
 
-        // Kiểm tra dữ liệu đầu vào
-        if (!username?.trim() || !email?.trim()) {
-            const error = new Error("Nhập username và email");
+        const data = {};
+
+        // Chỉ validate và cập nhật những field được gửi lên: admin có thể
+        // chỉ đổi trạng thái (khoá/mở khoá) mà không cần nhập username/email.
+        if (username !== undefined) {
+            const normalizedUsername = username?.trim() || null;
+            if (normalizedUsername === null) {
+                const error = new Error("Tên tài khoản không được để trống");
+                error.statusCode = 400;
+                throw error;
+            }
+            data.username = normalizedUsername;
+        }
+
+        if (email !== undefined) {
+            const normalizedEmail = email?.trim().toLowerCase() || "";
+            if (!normalizedEmail) {
+                const error = new Error("Email không được để trống");
+                error.statusCode = 400;
+                throw error;
+            }
+            data.email = normalizedEmail;
+        }
+
+        if (role !== undefined) {
+            if (!["USER", "ORGANIZER"].includes(role)) {
+                const error = new Error("Vai trò không hợp lệ");
+                error.statusCode = 400;
+                throw error;
+            }
+
+            const roleRecord = await prisma.role.findFirst({
+                where: { roleName: role },
+                select: { id: true },
+            });
+
+            if (!roleRecord) {
+                const error = new Error("Vai trò không hợp lệ");
+                error.statusCode = 404;
+                throw error;
+            }
+            data.roleId = roleRecord.id;
+        }
+
+        if (status !== undefined) {
+            if (!["ACTIVE", "INACTIVE", "BANNED"].includes(status)) {
+                const error = new Error("Trạng thái không hợp lệ");
+                error.statusCode = 400;
+                throw error;
+            }
+            data.status = status;
+        }
+
+        if (Object.keys(data).length === 0) {
+            const error = new Error("Không có thay đổi nào để cập nhật");
             error.statusCode = 400;
             throw error;
         }
 
-        if (!["USER", "ORGANIZER"].includes(role)) {
-            const error = new Error("Invalid role");
-            error.statusCode = 400;
-            throw error;
-        }
+        // Kiểm tra trùng chỉ khi thực sự đổi username hoặc email.
+        if (data.username || data.email) {
+            const orConditions = [];
+            if (data.username) orConditions.push({ username: data.username });
+            if (data.email) orConditions.push({ email: data.email });
 
-        if (!["ACTIVE", "INACTIVE", "BANNED"].includes(status)) {
-            const error = new Error("Trạng thái không hợp lệ");
-            error.statusCode = 400;
-            throw error;
-        }
+            const duplicateUser = await prisma.user.findFirst({
+                where: {
+                    id: { not: userId },
+                    OR: orConditions,
+                },
+                select: {
+                    username: true,
+                    email: true,
+                },
+            });
 
-        const normalizedUsername = username.trim();
-        const normalizedEmail = email.trim().toLowerCase();
-
-        const duplicateUser = await prisma.user.findFirst({
-            where: {
-                id: { not: userId },
-                OR: [
-                    { username: normalizedUsername },
-                    { email: normalizedEmail },
-                ],
-            },
-            select: {
-                username: true,
-                email: true,
-            },
-        });
-
-        if (duplicateUser) {
-            const error = new Error(
-                duplicateUser.username === normalizedUsername
-                    ? "Username đã tồn tại trên hệ thống"
-                    : "Email đã tồn tại trên hệ thống"
-            );
-            error.statusCode = 409;
-            throw error;
-        }
-
-        
-        const roleRecord = await prisma.role.findFirst({
-            where: {
-                roleName: role,
-            },
-            select: {
-                id: true,
-            },
-        });
-
-        if (!roleRecord) {
-            const error = new Error("Role không hợp lệ");
-            error.statusCode = 404;
-            throw error;
+            if (duplicateUser) {
+                const error = new Error(
+                    data.username && duplicateUser.username === data.username
+                        ? "Username đã tồn tại trên hệ thống"
+                        : "Email đã tồn tại trên hệ thống"
+                );
+                error.statusCode = 409;
+                throw error;
+            }
         }
 
         return prisma.user.update({
             where: {
                 id: userId,
             },
-            data: {
-                username: normalizedUsername,
-                email: normalizedEmail,
-                roleId: roleRecord.id,
-                status,
-            },
+            data,
             select: {
                 id: true,
                 username: true,
@@ -286,17 +328,24 @@ class AdminUserService {
                         roleName: true,
                     },
                 },
+                profile: {
+                    select: {
+                        fullName: true,
+                        avatar: true,
+                    },
+                },
+                organizerProfile: {
+                    select: {
+                        organizationName: true,
+                        logo: true,
+                    },
+                },
             },
         });
     }
 
     async deleteUser({ userId }) {
-        if (typeof userId !== "string" || !/^[a-f\d]{24}$/i.test(userId)) {
-            const error = new Error("ID người dùng không hợp lệ");
-            error.statusCode = 400;
-            throw error;
-        }
-
+        assertId(userId, "ID người dùng");
         const user = await prisma.user.findUnique({
             where: { id: userId },
             select: {

@@ -20,6 +20,7 @@ import EventStats from "../events/EventStats";
 import EventToolbar from "../events/EventToolbar";
 import EventTable from "../events/EventTable";
 import ConfirmModal from "../../../components/common/ConfirmModal";
+import PageHeader from "../../../components/common/PageHeader";
 import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
     FORM_PANEL_LABEL_CLASS,
@@ -282,12 +283,10 @@ function AdminEventPage() {
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div>
-                <h1 className="text-2xl font-semibold text-gray-900">
-                    Quản lý sự kiện
-                </h1>
-            </div>
+            <PageHeader
+                title="Quản lý sự kiện"
+                description="Duyệt, tạm ngưng và theo dõi toàn bộ sự kiện trên hệ thống."
+            />
 
             {/* Statistics */}
             <EventStats stats={stats} />
@@ -335,7 +334,6 @@ function AdminEventPage() {
                 <FormPanel
                     icon={XCircle}
                     title="Từ chối sự kiện"
-                    subtitle={selectedEvent.name}
                     onClose={closeModal}
                     onSubmit={handleAction}
                     loading={processing}

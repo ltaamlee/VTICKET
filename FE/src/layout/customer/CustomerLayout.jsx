@@ -29,7 +29,7 @@ function CustomerLayout() {
     const handleLogout = () => {
         logout();
         setShowUserMenu(false);
-        navigate("/login", { replace: true });
+        navigate("/login", { replace: true, state: null });
     };
 
     const displayName =

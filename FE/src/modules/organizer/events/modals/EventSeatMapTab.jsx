@@ -4,8 +4,9 @@ import { Armchair } from "lucide-react";
 import SeatMapPreview from "../../seatmaps/components/SeatMapPreview";
 import { ZONE_TYPE_LABEL } from "../../../../constants/seatmapConstants";
 import Pagination from "../../../../components/common/Pagination";
-
-const ZONES_PAGE_SIZE = 10;
+import { formatVND } from "../../../../utils/formatCurrency";
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
+import { isOnlineEvent } from "../../../../utils/eventType";
 
 const SEAT_MAP_STATUS = {
     DRAFT: {
@@ -22,20 +23,29 @@ const SEAT_MAP_STATUS = {
     },
 };
 
-export default function EventSeatMapTab({ seatMap }) {
+export default function EventSeatMapTab({ event, seatMap, isAdmin = false }) {
+    const ZONES_PAGE_SIZE = useDefaultPageSize();
     const [page, setPage] = useState(1);
     const zones = seatMap?.zones || [];
     const totalPages = Math.max(1, Math.ceil(zones.length / ZONES_PAGE_SIZE));
     const currentPage = Math.min(page, totalPages);
     const visibleZones = zones.slice((currentPage - 1) * ZONES_PAGE_SIZE, currentPage * ZONES_PAGE_SIZE);
 
+    if (isOnlineEvent(event)) {
+        return (
+            <p className="text-sm text-gray-500">
+                Sự kiện trực tuyến không cần gắn sơ đồ ghế.
+            </p>
+        );
+    }
+
     if (!seatMap) {
         return (
-            <div className="rounded-xl bg-gray-50/80 p-5">
-                <p className="text-sm text-gray-500">
-                    Sự kiện này chưa được gắn sơ đồ ghế. Bạn có thể chọn sơ đồ ở tab Quản lý sơ đồ ghế.
-                </p>
-            </div>
+            <p className="text-sm text-gray-500">
+                {isAdmin
+                    ? "Sự kiện này chưa được gắn sơ đồ ghế."
+                    : "Sự kiện này chưa được gắn sơ đồ ghế. Bạn có thể chọn sơ đồ ở tab Quản lý sơ đồ ghế."}
+            </p>
         );
     }
     const seatMapStatus = SEAT_MAP_STATUS[seatMap.status] || {
@@ -56,11 +66,9 @@ export default function EventSeatMapTab({ seatMap }) {
     return (
         <div className="space-y-5">
             {/* Tổng quan */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gray-50/80 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4">
                 <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white">
-                        <Armchair size={18} className="text-blue-600" />
-                    </div>
+                    <Armchair size={18} className="text-blue-600" />
 
                     <div>
                         <p className="text-xs text-gray-400">Sơ đồ đang dùng</p>
@@ -89,7 +97,7 @@ export default function EventSeatMapTab({ seatMap }) {
             {/* Bảng giá vé theo khu vực */}
             {zones.length > 0 && (
                 <>
-                    <div className="hidden overflow-x-auto rounded-xl border border-gray-200 bg-white md:block">
+                    <div className="hidden overflow-x-auto rounded-xl md:block">
                         <table className="data-table w-full min-w-[520px] table-fixed text-left text-xs">
                             <thead className="text-xs">
                                 <tr>
@@ -143,7 +151,7 @@ export default function EventSeatMapTab({ seatMap }) {
                                                 {isStage ? (
                                                     <span className="text-gray-300">—</span>
                                                 ) : (
-                                                    (Number(zone.price) || 0).toLocaleString("vi-VN") + " đ"
+                                                    formatVND(zone.price)
                                                 )}
                                             </td>
                                         </tr>

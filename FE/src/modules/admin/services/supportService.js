@@ -7,7 +7,7 @@ export function getSupportStats() {
 }
 
 // Lịch sử email hỗ trợ đã gửi
-export function listSupportEmails({ page = 1, pageSize = 10, keyword = "", status = "" } = {}) {
+export function listSupportEmails({ page = 1, pageSize, keyword = "", status = "" } = {}) {
     return apiRequest(
         `/admin/support/emails${buildQuery({ page, pageSize, keyword: keyword.trim(), status })}`,
         { method: "GET" }
@@ -32,7 +32,7 @@ export function sendSupportEmail({ recipientId, subject, contentHtml }) {
 // ===== Hộp thư đến: yêu cầu hỗ trợ do người dùng gửi =====
 
 // Danh sách phiếu hỗ trợ người dùng gửi lên (folder: INBOX | UNREAD | SENT | TRASH)
-export function listSupportTickets({ page = 1, pageSize = 10, keyword = "", status = "", folder = "INBOX" } = {}) {
+export function listSupportTickets({ page = 1, pageSize, keyword = "", status = "", folder = "INBOX" } = {}) {
     return apiRequest(
         `/admin/support/tickets${buildQuery({ page, pageSize, keyword: keyword.trim(), status, folder })}`,
         { method: "GET" }

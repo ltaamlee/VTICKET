@@ -9,18 +9,23 @@ import EventDetailModal from "./modals/EventDetailModal";
 import EventFormModal from "./modals/EventFormModal";
 import EventDeleteModal from "./modals/EventDeleteModal";
 import { getEventDetail } from "../services/eventService";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
+
+import { isOnlineEvent } from "../../../utils/eventType";
 
 function EventTable({
     events = [],
     categories = [],
     loading = false,
     currentPage = 1,
-    pageSize = 10,
+    pageSize,
     onRefresh,
     onAlert,
     onManageSeatMaps,
     seatMapRefreshKey = 0,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [modalType, setModalType] = useState(null);
 
@@ -127,11 +132,12 @@ function EventTable({
                         ) : (
                             events.map((event, index) => {
                                 const status = getStatus(event.status);
+                                const isOnline = isOnlineEvent(event);
 
                                 return (
                                     <tr key={event.id} className="hover:bg-gray-50">
                                         <td className="px-3 py-4 sm:px-4">
-                                            {(currentPage - 1) * pageSize + index + 1}
+                                            {(currentPage - 1) * size + index + 1}
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">
@@ -156,7 +162,11 @@ function EventTable({
                                         </td>
 
                                         <td className="hidden px-3 py-4 lg:table-cell lg:px-4">
-                                            {event.seatMap ? (
+                                            {isOnline ? (
+                                                <span className="inline-flex items-center gap-1.5 rounded-md bg-purple-50 px-2 py-1 text-xs font-medium text-purple-700">
+                                                    Online
+                                                </span>
+                                            ) : event.seatMap ? (
                                                 <span className="inline-flex max-w-full items-center gap-1.5 truncate rounded-md bg-blue-50 px-2 py-1 text-xs font-medium text-blue-700">
                                                     {event.seatMap.name}
                                                 </span>

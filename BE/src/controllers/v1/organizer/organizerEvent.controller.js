@@ -66,7 +66,6 @@ class OrganizerEventController {
             organizerId: req.user.id,
             resaleEnabled: req.body.resaleEnabled,
             resaleEndAt: req.body.resaleEndAt,
-            maxResalePrice: req.body.maxResalePrice,
         });
 
         return sendResponse( res, 200, "Cập nhật cấu hình bán lại vé thành công", result );

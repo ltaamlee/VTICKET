@@ -109,3 +109,62 @@ export async function apiRequest(endpoint, options = {}) {
 
     return data;
 }
+
+/**
+ * Tải file từ API (báo cáo Excel/CSV) rồi lưu về máy.
+ * Khác apiRequest: response là file nhị phân, không phải JSON.
+ */
+export async function apiDownload(endpoint, options = {}) {
+    const { _retried = false, fallbackFilename = "bao-cao", ...fetchOptions } = options;
+    const token = localStorage.getItem("token");
+
+    const response = await fetch(`${API_URL}${endpoint}`, {
+        ...fetchOptions,
+        credentials: "include",
+        headers: {
+            ...fetchOptions.headers,
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+    });
+
+    if (response.status === 401) {
+        if (!_retried) {
+            try {
+                await refreshAccessToken();
+                return apiDownload(endpoint, { ...fetchOptions, _retried: true, fallbackFilename });
+            } catch {
+                handleSessionExpired();
+                throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+            }
+        }
+        handleSessionExpired();
+        throw new Error("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
+    }
+
+    if (!response.ok) {
+        let message = "Không thể tải file";
+        try {
+            const payload = await response.json();
+            if (payload?.message) message = payload.message;
+        } catch {
+            // Body không phải JSON - giữ thông báo mặc định.
+        }
+        throw new Error(message);
+    }
+
+    const disposition = response.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i);
+    const filename = match ? decodeURIComponent(match[1]) : fallbackFilename;
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+
+    return filename;
+}

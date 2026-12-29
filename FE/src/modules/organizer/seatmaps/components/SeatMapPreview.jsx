@@ -22,6 +22,7 @@ export default function SeatMapPreview({
     className = "",
     showCapacity = true,
     bookingInteraction,
+    bordered = false,
 }) {
     const canvasWidth = Number(seatMap?.canvasWidth) || 900;
     const canvasHeight = Number(seatMap?.canvasHeight) || 600;
@@ -87,7 +88,11 @@ export default function SeatMapPreview({
 
     if (zones.length === 0) {
         return (
-            <div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 py-16 text-gray-400">
+            <div
+                className={`flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50 py-16 text-gray-400 ${
+                    bordered ? "" : "border-transparent border-none bg-transparent"
+                }`}
+            >
                 <p className="text-sm font-medium text-gray-500">
                     Sơ đồ ghế chưa có khu vực nào
                 </p>
@@ -97,7 +102,9 @@ export default function SeatMapPreview({
 
     return (
         <div
-            className={`overflow-hidden rounded-xl border border-gray-200 bg-white ${className}`}
+            className={`overflow-hidden rounded-xl bg-white ${
+                bordered ? "border border-gray-200" : ""
+            } ${className}`}
         >
             <svg
                 viewBox={viewBox}
@@ -149,15 +156,7 @@ export default function SeatMapPreview({
                                   )
                                 : Number(zone.capacity) || 0
                             : null;
-
-                        /**
-                         * Lưới ghế + khung bao của các ô CÒN LẠI.
-                         * Xoá ghế ở rìa ngoài cùng -> đường bao ngoài của
-                         * khu vực co lại đúng chỗ; khôi phục ghế -> nở lại.
-                         *
-                         * Dùng chung hàm lõi với canvas Konva để hai
-                         * nơi luôn hiển thị giống nhau.
-                         */
+s
                         const seatLayout =
                             zone.type === "SEATED"
                                 ? buildSeatCells({

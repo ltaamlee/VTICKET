@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Send, Save, ChevronLeft, ChevronRight } from "lucide-react";
+import { Send, Save, ChevronLeft, ChevronRight, CalendarPlus } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
 import FormPanel from "../../../../components/common/form/FormPanel";
@@ -18,6 +18,7 @@ import EventSeatMapSection from "../form/steps/EventSeatMapSection";
 import EventSessionSection from "../form/steps/EventSessionSection";
 
 import { EVENT_DESCRIPTION_TEMPLATE } from "../../../../utils/eventDescriptionTemplate";
+import { isOnlineEvent } from "../../../../utils/eventType";
 
 function toLocalDateTime(date) {
     if (!date) return "";
@@ -62,20 +63,13 @@ function createInitialFormData(event, isEdit, categories) {
             seatSelectionMode: "AUTO",
             resaleEnabled: true,
             resaleEndAt: "",
-            maxResalePrice: "",
             bannerUrl: "",
             thumbnailUrl: "",
             seatMapId: "",
         };
     }
 
-    const isOnline =
-        event.eventType === "ONLINE" ||
-        (!event.eventType &&
-            (event.location?.toLowerCase().includes("online") ||
-                event.location?.toLowerCase().includes("trực tuyến") ||
-                event.location?.toLowerCase().includes("zoom") ||
-                event.location?.toLowerCase().includes("meet")));
+    const isOnline = isOnlineEvent(event);
 
     return {
         name: event.name || "",
@@ -92,10 +86,9 @@ function createInitialFormData(event, isEdit, categories) {
         seatSelectionMode: event.seatSelectionMode || "AUTO",
         resaleEnabled: event.resaleEnabled !== false,
         resaleEndAt: toLocalDateTime(event.resaleEndAt),
-        maxResalePrice: event.maxResalePrice ?? "",
         bannerUrl: event.bannerUrl || "",
         thumbnailUrl: event.thumbnailUrl || "",
-        seatMapId: event.seatMapId || event.seatMap?.id || "",
+        seatMapId: isOnline ? "" : (event.seatMapId || event.seatMap?.id || ""),
     };
 }
 
@@ -265,15 +258,6 @@ function EventFormModal({
         }
 
         if (
-            formData.resaleEnabled !== false &&
-            formData.maxResalePrice !== "" &&
-            (!Number.isInteger(Number(formData.maxResalePrice)) ||
-                Number(formData.maxResalePrice) < 1)
-        ) {
-            return showStepError(1, "Giá bán lại tối đa phải là số nguyên dương.");
-        }
-
-        if (
             draftSessions.some(
                 (session) =>
                     new Date(session.startAt) < new Date(formData.startAt) ||
@@ -348,13 +332,10 @@ function EventFormModal({
                 resaleEndAt: formData.resaleEnabled !== false && formData.resaleEndAt
                     ? new Date(formData.resaleEndAt).toISOString()
                     : null,
-                maxResalePrice: formData.resaleEnabled !== false && formData.maxResalePrice !== ""
-                    ? Number(formData.maxResalePrice)
-                    : null,
 
                 bannerUrl,
                 thumbnailUrl,
-                seatMapId: formData.seatMapId || null,
+                seatMapId: isOnlineEvent(formData) ? null : (formData.seatMapId || null),
             };
 
             let eventId = event?.id;
@@ -489,6 +470,7 @@ function EventFormModal({
 
     return (
         <FormPanel
+            icon={CalendarPlus}
             title={isEdit ? "Chỉnh sửa sự kiện" : "Tạo sự kiện mới"}
             onClose={onClose}
             loading={loading}
@@ -692,19 +674,21 @@ function EventFormModal({
                         setBannerFile={setBannerFile}
                         onAlert={onAlert}
                         seatMapSection={
-                            <EventSeatMapSection
-                                value={formData.seatMapId}
-                                eventId={isEdit ? event.id : undefined}
-                                onChange={(value) =>
-                                    setFormData((prev) => ({
-                                        ...prev,
-                                        seatMapId: value,
-                                    }))
-                                }
-                                onAlert={onAlert}
-                                onManageSeatMaps={onManageSeatMaps}
-                                refreshKey={seatMapRefreshKey}
-                            />
+                            !isOnlineEvent(formData) ? (
+                                <EventSeatMapSection
+                                    value={formData.seatMapId}
+                                    eventId={isEdit ? event.id : undefined}
+                                    onChange={(value) =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            seatMapId: value,
+                                        }))
+                                    }
+                                    onAlert={onAlert}
+                                    onManageSeatMaps={onManageSeatMaps}
+                                    refreshKey={seatMapRefreshKey}
+                                />
+                            ) : null
                         }
                     />
                 </section>

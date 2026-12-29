@@ -8,10 +8,7 @@ import FormPanel, {
 import CurrencyInput from "../../../components/common/form/CurrencyInput";
 import { createResaleListing } from "../services/resaleService";
 import { useAlert } from "../../../contexts/AlertContext";
-import {
-    RESALE_MAX_PRICE,
-    formatResalePrice,
-} from "../constants/resaleConstants";
+import { RESALE_MAX_PRICE } from "../constants/resaleConstants";
 
 export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
     const { notifyError } = useAlert();
@@ -51,16 +48,14 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
     const handleSubmit = async (e) => {
         e?.preventDefault();
 
-        if (!price || price <= 0) {
-            setError("Vui lòng nhập giá bán lại lớn hơn 0.");
+        if (price < 0 || price > RESALE_MAX_PRICE) {
+            setError("Vui lòng nhập giá bán lại lớn hơn hoặc bằng 0.");
             return;
         }
 
         if (isOverMax) {
             setError(
-                `Giá bán không được vượt quá ${RESALE_MAX_PRICE.toLocaleString(
-                    "vi-VN"
-                )} đ.`
+                `Giá bán không được vượt quá ${formatVND(RESALE_MAX_PRICE)}.`
             );
             return;
         }
@@ -89,7 +84,6 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
         <FormPanel
             icon={Repeat2}
             title="Đăng bán lại vé"
-            subtitle="Chọn mức giá bán cho vé này của bạn"
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={loading}
@@ -149,7 +143,7 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
                             Giá vé gốc
                         </span>
                         <span className="font-semibold text-blue-700">
-                            {formatResalePrice(originalPrice)}
+                            {formatVND(originalPrice)}
                         </span>
                     </div>
 
@@ -166,7 +160,7 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
                                         : "border-blue-200 bg-white text-blue-700 hover:border-blue-400 hover:bg-blue-50"
                                 }`}
                             >
-                                {item.label} · {formatResalePrice(item.value)}
+                                {item.label} · {formatVND(item.value)}
                             </button>
                         ))}
                     </div>

@@ -1,5 +1,5 @@
 const express = require("express");
-const { authenticate } = require("../../middlewares/auth.middleware");
+const { authenticate, authorize } = require("../../middlewares/auth.middleware");
 const controller = require("../../controllers/v1/wallet/wallet.controller");
 const bankAccountController = require("../../controllers/v1/wallet/bankAccount.controller");
 
@@ -10,11 +10,10 @@ const router = express.Router();
 router.use(authenticate);
 
 router.get("/", controller.overview);
-router.post("/topups", controller.createTopup);
-router.post("/topups/payos", controller.createTopupPayos);
-router.get("/topups/:reference", controller.getTopup);
-router.post("/topups/:reference/sync", controller.syncTopup);
-router.post("/topups/:reference/payos/sync", controller.syncTopupPayos);
+// Chỉ khách hàng (USER) nạp tiền vào ví; ORGANIZER/ADMIN chỉ có thể rút tiền.
+router.post("/topups", authorize("USER"), controller.createTopup);
+router.get("/topups/:reference", authorize("USER"), controller.getTopup);
+router.post("/topups/:reference/sync", authorize("USER"), controller.syncTopup);
 router.get("/withdrawals", controller.withdrawals);
 router.get("/withdrawals/:id", controller.withdrawalDetail);
 router.post("/withdrawals", controller.createWithdrawal);

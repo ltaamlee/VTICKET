@@ -186,46 +186,23 @@ export default function EventScheduleSection({ formData, handleChange }) {
                     />
                 </label>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                        <label className={labelClass} htmlFor="resaleEndAt">
-                            Hạn chót bán lại
-                        </label>
-                        <input
-                            id="resaleEndAt"
-                            type="datetime-local"
-                            name="resaleEndAt"
-                            value={formData.resaleEndAt}
-                            max={formData.startAt || undefined}
-                            onChange={handleChange}
-                            disabled={formData.resaleEnabled === false}
-                            className={inputClass}
-                        />
-                        <p className="mt-1.5 text-xs text-gray-400">
-                            Để trống = hết hạn khi sự kiện bắt đầu.
-                        </p>
-                    </div>
-
-                    <div>
-                        <label className={labelClass} htmlFor="maxResalePrice">
-                            Giá bán lại tối đa (đ)
-                        </label>
-                        <input
-                            id="maxResalePrice"
-                            type="number"
-                            name="maxResalePrice"
-                            min="1"
-                            step="1000"
-                            value={formData.maxResalePrice}
-                            onChange={handleChange}
-                            disabled={formData.resaleEnabled === false}
-                            placeholder="Theo cấu hình hệ thống"
-                            className={inputClass}
-                        />
-                        <p className="mt-1.5 text-xs text-gray-400">
-                            Để trống = áp dụng giới hạn chung của sàn.
-                        </p>
-                    </div>
+                <div>
+                    <label className={labelClass} htmlFor="resaleEndAt">
+                        Hạn chót bán lại
+                    </label>
+                    <input
+                        id="resaleEndAt"
+                        type="datetime-local"
+                        name="resaleEndAt"
+                        value={formData.resaleEndAt}
+                        max={formData.startAt || undefined}
+                        onChange={handleChange}
+                        disabled={formData.resaleEnabled === false}
+                        className={inputClass}
+                    />
+                    <p className="mt-1.5 text-xs text-gray-400">
+                        Để trống = hết hạn khi sự kiện bắt đầu.
+                    </p>
                 </div>
             </section>
         </div>

@@ -27,12 +27,12 @@ export function getMyActivity({ limit = 30 } = {}) {
 }
 
 export function uploadForumImage(file) {
-    return uploadImage(file, "forum");
+    return uploadImage(file, "vticket/forum");
 }
 
 export function getPosts({
     page = 1,
-    pageSize = 10,
+    pageSize,
     keyword = "",
     eventId = "",
     mine = false,

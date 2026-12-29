@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useForumNotice } from "../../forum/hooks/useForumNotice";
+import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import {
     getForumComments,
     getForumPostDetail,
@@ -10,6 +11,7 @@ import {
 } from "../services/forumService";
 
 export function useAdminForumModeration() {
+    const pageSize = useDefaultPageSize();
     const { notify } = useForumNotice();
 
     const [activeTab, setActiveTab] = useState("posts");
@@ -28,7 +30,6 @@ export function useAdminForumModeration() {
         currentPage: 1,
         totalPages: 1,
         totalItems: 0,
-        pageSize: null,
     });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -37,7 +38,6 @@ export function useAdminForumModeration() {
     const [processing, setProcessing] = useState(false);
 
     const [detailPostId, setDetailPostId] = useState(null);
-    const [focusCommentId, setFocusCommentId] = useState(null);
     const [detailPost, setDetailPost] = useState(null);
     const [detailLoading, setDetailLoading] = useState(false);
     const [detailError, setDetailError] = useState("");
@@ -78,6 +78,7 @@ export function useAdminForumModeration() {
         if (activeTab === "comments") {
             return getForumComments({
                 page,
+                pageSize,
                 keyword,
                 status,
                 postId: postIdFilter?.id || "",
@@ -86,11 +87,12 @@ export function useAdminForumModeration() {
 
         return getForumPosts({
             page,
+            pageSize,
             keyword,
             status,
             eventId,
         });
-    }, [activeTab, page, keyword, status, eventId, postIdFilter]);
+    }, [activeTab, page, keyword, status, eventId, postIdFilter, pageSize]);
 
     const applyListResponse = useCallback(
         (data) => {
@@ -101,7 +103,6 @@ export function useAdminForumModeration() {
                     currentPage: pg.currentPage || page,
                     totalPages: pg.totalPages || 1,
                     totalItems: pg.totalComments ?? 0,
-                    pageSize: pg.pageSize || null,
                 });
             } else {
                 setPosts(data?.posts || []);
@@ -109,7 +110,6 @@ export function useAdminForumModeration() {
                     currentPage: pg.currentPage || page,
                     totalPages: pg.totalPages || 1,
                     totalItems: pg.totalPosts ?? 0,
-                    pageSize: pg.pageSize || null,
                 });
             }
         },
@@ -160,51 +160,46 @@ export function useAdminForumModeration() {
 
     const handleTabChange = useCallback((tabId) => {
         setActiveTab(tabId);
-        setPage(1);
         setKeyword("");
         setStatus("");
         setPostIdFilter(null);
-    }, []);
-
-    const handlePageChange = useCallback((nextPage) => {
-        setPage(nextPage);
+        setPage(1);
     }, []);
 
     const handleKeywordSubmit = useCallback((nextKeyword) => {
-        setPage(1);
         setKeyword(nextKeyword);
+        setPage(1);
     }, []);
 
     const handleStatusChange = useCallback((nextStatus) => {
-        setPage(1);
         setStatus(nextStatus);
+        setPage(1);
     }, []);
 
     const handleEventIdChange = useCallback((nextEventId) => {
-        setPage(1);
         setEventId(nextEventId);
+        setPage(1);
     }, []);
 
     const handleClearPostFilter = useCallback(() => {
-        setPage(1);
         setPostIdFilter(null);
     }, []);
 
     const handleResetFilters = useCallback(() => {
-        setPage(1);
         setKeyword("");
         setStatus("");
         setEventId("");
         setPostIdFilter(null);
+        setPage(1);
     }, []);
 
     const filterCommentsByPost = useCallback((post) => {
         if (!post?.id) return;
-        setPage(1);
         setKeyword("");
         setStatus("");
         setPostIdFilter({ id: post.id, title: post.title });
         setActiveTab("comments");
+        setPage(1);
     }, []);
 
     const loadPostDetail = useCallback(async (postId, { silent = false } = {}) => {
@@ -225,9 +220,8 @@ export function useAdminForumModeration() {
     }, []);
 
     const openPostDetail = useCallback(
-        (postId, commentId = null) => {
+        (postId) => {
             setDetailPostId(postId);
-            setFocusCommentId(commentId);
             loadPostDetail(postId);
         },
         [loadPostDetail]
@@ -235,7 +229,6 @@ export function useAdminForumModeration() {
 
     const closePostDetail = useCallback(() => {
         setDetailPostId(null);
-        setFocusCommentId(null);
         setDetailPost(null);
         setDetailError("");
     }, []);
@@ -288,8 +281,6 @@ export function useAdminForumModeration() {
     return {
         activeTab,
         handleTabChange,
-        pagination,
-        handlePageChange,
         keyword,
         status,
         eventId,
@@ -302,13 +293,14 @@ export function useAdminForumModeration() {
         filterCommentsByPost,
         stats,
         statsLoading,
+        pagination,
+        setPage,
         posts,
         comments,
         loading,
         error,
         refreshList,
         detailPostId,
-        focusCommentId,
         detailPost,
         detailLoading,
         detailError,

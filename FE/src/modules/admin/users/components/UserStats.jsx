@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Users, UserCheck, Building2 } from "lucide-react";
 import { getUserStats } from "../../services/userService";
 import StatCard from "../../../../components/common/stats/StatCard";
+import StatsGrid from "../../../../components/common/stats/StatsGrid";
 
 function UserStats() {
     const [stats, setStats] = useState({
@@ -32,7 +33,7 @@ function UserStats() {
     }, []);
 
     return (
-        <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatsGrid columns={3} gap="gap-4" className="mb-6">
             <StatCard
                 label="Tổng tài khoản"
                 value={stats.totalUsers}
@@ -57,7 +58,7 @@ function UserStats() {
                 iconBg="bg-indigo-600"
                 loading={loading}
             />
-        </div>
+        </StatsGrid>
     );
 }
 

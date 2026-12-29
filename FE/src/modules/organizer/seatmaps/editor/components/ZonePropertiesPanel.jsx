@@ -24,7 +24,10 @@ import {
     ZONE_TYPES,
 } from "../../../../../constants/seatmapConstants";
 import { formatVND } from "../../../../../utils/formatCurrency";
-import { generateSlug } from "../../../../../utils/generateSlug";
+import {
+    allocateNewZoneIdentities,
+    parseZoneCode,
+} from "../../../../../utils/seats/zoneIdentity";
 
 const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50";
@@ -36,6 +39,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-gray-600";
  */
 export default function ZonePropertiesPanel({
     zone,
+    allZones = [],
     selectedCount = 1,
     onChange,
     onClose,
@@ -54,23 +58,38 @@ export default function ZonePropertiesPanel({
     );
 
     /**
-     * Đổi tên khu vực -> tự tạo mã slug nếu mã đang trống hoặc
-     * vẫn đang ăn theo tên cũ. Cho phép chỉnh tay sau đó.
+     * Đổi tên khu vực -> tự tạo mã hiển thị có đánh số theo chỗ còn trống
+     * nếu mã đang trống hoặc vẫn ăn theo tên cũ. Cho phép chỉnh tay sau đó.
      */
     const handleNameChange = useCallback(
         (value) => {
-            const nextCode = generateSlug(value);
             const currentCode = String(zone.code || "").trim();
             const previousSlug = generateSlug(zone.name || "");
+            const autoCode = !currentCode || currentCode === previousSlug;
+
+            let nextCode;
+            if (autoCode) {
+                const otherZones = allZones.filter(
+                    (item) => item.id !== zone.id
+                );
+                const parsed = parseZoneCode(currentCode);
+                const prefix =
+                    parsed?.prefix ||
+                    generateSlug(value) ||
+                    "khuvuc";
+
+                [nextCode] = allocateNewZoneIdentities(
+                    otherZones,
+                    [{ code: `${prefix}1` }]
+                ).map((item) => item.code);
+            }
 
             onChange(zone.id, {
                 name: value,
-                ...((!currentCode || currentCode === previousSlug) && {
-                    code: nextCode,
-                }),
+                ...(autoCode && { code: nextCode }),
             });
         },
-        [zone.id, zone.name, zone.code, onChange]
+        [zone.id, zone.name, zone.code, allZones, onChange]
     );
 
     if (!zone) return null;

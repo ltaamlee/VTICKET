@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Ticket } from "lucide-react";
 
 import Modal from "../../../components/common/Modal";
 import ResalePurchaseConfirmModal from "./ResalePurchaseConfirmModal";
 import { useAuth } from "../../../contexts/AuthContext";
-import { formatResaleDateTime, formatResalePrice, getResaleQuantity, getResaleStatus } from "../constants/resaleConstants";
+import { formatResaleDateTime, formatVND, getResaleQuantity, getResaleStatus } from "../constants/resaleConstants";
 import { getResaleListing, purchaseResaleListing } from "../services/resaleService";
 import { useAlert } from "../../../contexts/AlertContext";
 
@@ -67,18 +68,18 @@ export default function ResaleListingModal({ listing, onClose }) {
 
     return (
         <>
-        <Modal
-            isOpen
-            onClose={onClose}
-            title={event.name || "Chi tiết vé bán lại"}
-            subtitle="Thông tin tin đăng bán lại"
-            size="lg"
+            <Modal
+                isOpen
+                onClose={onClose}
+                title={event.name || "Chi tiết vé bán lại"}
+                icon={Ticket}
+                size="lg"
             footer={
                 <div className="flex items-center justify-between gap-3">
                     <div>
                         <p className="text-xs text-slate-500">Giá bán lại</p>
                         <p className="text-xl font-black text-rose-600">
-                            {formatResalePrice(listing.price)}
+                            {formatVND(listing.price)}
                         </p>
                     </div>
                     <button

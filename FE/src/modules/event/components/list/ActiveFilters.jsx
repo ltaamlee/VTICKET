@@ -1,3 +1,4 @@
+import { formatVND } from "../../../../utils/formatCurrency";
 import { X } from "lucide-react";
 
 /**
@@ -60,8 +61,8 @@ export default function ActiveFilters({
 
     // Khoảng giá
     if (filters.minPrice || filters.maxPrice) {
-        const minStr = filters.minPrice ? `${Number(filters.minPrice).toLocaleString("vi-VN")} đ` : "0 đ";
-        const maxStr = filters.maxPrice ? `${Number(filters.maxPrice).toLocaleString("vi-VN")} đ` : "∞";
+        const minStr = filters.minPrice ? formatVND(filters.minPrice) : "0 đ";
+        const maxStr = filters.maxPrice ? formatVND(filters.maxPrice) : "∞";
         tags.push({
             key: "priceRange",
             label: `Giá: ${minStr} - ${maxStr}`,

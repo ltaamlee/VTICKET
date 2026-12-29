@@ -31,12 +31,14 @@ function UserEditModal({ user, onClose, onSuccess }) {
         setError("");
 
         try {
-            await updateUser(user.id, {
-                username: username.trim(),
-                email: user.email,
+            const payload = {
                 role,
                 status,
-            });
+            };
+            if (username.trim()) {
+                payload.username = username.trim();
+            }
+            await updateUser(user.id, payload);
             onSuccess?.("Cập nhật thông tin người dùng thành công!");
             onClose();
         } catch (err) {
@@ -50,7 +52,6 @@ function UserEditModal({ user, onClose, onSuccess }) {
         <FormPanel
             icon={UserCog}
             title="Chỉnh sửa tài khoản"
-            subtitle={`Cập nhật vai trò và trạng thái cho ${user.email}`}
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={loading}

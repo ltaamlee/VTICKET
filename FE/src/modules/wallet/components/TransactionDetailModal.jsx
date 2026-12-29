@@ -3,11 +3,10 @@ import { ArrowDownLeft, ArrowUpRight, Receipt } from "lucide-react";
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import Badge from "../../../components/common/badge/Badge";
 import {
-    formatVnd,
+    formatVND,
     formatDateTime,
     WALLET_TX_LABELS,
     WALLET_TX_STATUS_META,
-    WALLET_REFERENCE_TYPE_LABELS,
 } from "../constants/walletConstants";
 
 const TX_STATUS_META = WALLET_TX_STATUS_META;
@@ -29,6 +28,8 @@ function InfoRow({ label, children, mono = false }) {
 
 /**
  * Modal xem chi tiết một giao dịch ví.
+ * Mỗi thông tin chỉ hiển thị một lần: nguồn doanh thu nằm ở khối "Liên quan",
+ * bảng dưới chỉ giữ thông tin giao dịch.
  */
 export default function TransactionDetailModal({ transaction, onClose }) {
     if (!transaction) return null;
@@ -39,12 +40,15 @@ export default function TransactionDetailModal({ transaction, onClose }) {
             label: "Không xác định",
             tone: "neutral",
         };
+    const isEventRevenue = transaction.type === "EVENT_REVENUE";
+    const eventName = transaction.eventName || null;
+    const orderCode = transaction.orderCode || null;
+    const hasRelated = Boolean(eventName || orderCode);
 
     return (
         <DetailPanel
             icon={Receipt}
             title="Chi tiết giao dịch"
-            subtitle={WALLET_TX_LABELS[transaction.type] || "Giao dịch khác"}
             onClose={onClose}
             footer={
                 <button
@@ -86,7 +90,7 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                             }`}
                         >
                             {positive ? "+" : ""}
-                            {formatVnd(transaction.amount)}
+                            {formatVND(transaction.amount)}
                         </p>
                     </div>
                     <Badge tone={statusMeta.tone} className="ml-auto shrink-0">
@@ -94,37 +98,41 @@ export default function TransactionDetailModal({ transaction, onClose }) {
                     </Badge>
                 </div>
 
-                {/* Thông tin chi tiết */}
+                {/* Thông tin liên quan — chỉ hiện khi có dữ liệu, mỗi thông tin một lần */}
+                {hasRelated && (
+                    <div className="rounded-xl border border-gray-100 px-4">
+                        {eventName && (
+                            <InfoRow label={isEventRevenue ? "Sự kiện" : "Liên quan"}>
+                                {eventName}
+                            </InfoRow>
+                        )}
+                        {orderCode && (
+                            <InfoRow label="Mã đơn hàng" mono>
+                                {orderCode}
+                            </InfoRow>
+                        )}
+                    </div>
+                )}
+
+                {/* Thông tin giao dịch */}
                 <div className="rounded-xl border border-gray-100 px-4">
                     <InfoRow label="Loại giao dịch">
                         {WALLET_TX_LABELS[transaction.type] || "Giao dịch khác"}
                     </InfoRow>
-                    <InfoRow label="Mã giao dịch" mono>
-                        {transaction.id}
-                    </InfoRow>
                     <InfoRow label="Số dư sau giao dịch">
                         {transaction.balanceAfter !== null &&
                         transaction.balanceAfter !== undefined
-                            ? formatVnd(transaction.balanceAfter)
+                            ? formatVND(transaction.balanceAfter)
                             : "—"}
                     </InfoRow>
                     <InfoRow label="Nội dung">
                         {transaction.description || "—"}
                     </InfoRow>
-                    <InfoRow label="Nguồn phát sinh">
-                        {transaction.referenceType
-                            ? `${WALLET_REFERENCE_TYPE_LABELS[transaction.referenceType] || "Không xác định"}${
-                                  transaction.referenceId
-                                      ? ` · ${transaction.referenceId}`
-                                      : ""
-                              }`
-                            : "—"}
-                    </InfoRow>
-                    <InfoRow label="Mã đối soát" mono>
-                        {transaction.idempotencyKey || "—"}
-                    </InfoRow>
                     <InfoRow label="Thời gian">
                         {formatDateTime(transaction.createdAt)}
+                    </InfoRow>
+                    <InfoRow label="Mã giao dịch" mono>
+                        {transaction.id}
                     </InfoRow>
                 </div>
             </div>

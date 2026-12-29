@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { getDefaultRoleDashboard } from "../modules/auth/utils/authRedirect";
 import { logoutApi } from "../modules/auth/services/authService";
 
 const AuthContext = createContext(null);
@@ -58,6 +59,8 @@ export function AuthProvider({ children }) {
 
         setToken(null);
         setUser(null);
+
+        window.history.replaceState(null, "", getDefaultRoleDashboard());
     }
 
     const updateUser = (updatedFields) => {

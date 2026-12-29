@@ -6,14 +6,14 @@ const prisma = require("../config/prisma");
  * Có 2 tầng cấu hình:
  * - Toàn hệ thống (Admin): SystemSetting key "resale"
  *     { enabled, maxPriceMultiplier, allowOrganizerControl }
- * - Từng sự kiện (Ban tổ chức): Event.resaleEnabled / resaleEndAt / maxResalePrice
+ * - Từng sự kiện (Ban tổ chức): Event.resaleEnabled / resaleEndAt
  *
  * Quy tắc hiệu lực:
  * - Admin tắt  -> không ai được bán/mua lại, bất kể cấu hình sự kiện.
  * - Admin bật + allowOrganizerControl = false -> bỏ qua cấu hình sự kiện.
  * - Admin bật + allowOrganizerControl = true  -> BTC được bật/tắt cho sự kiện.
  * - Hạn chót đăng bán = min(resaleEndAt ?? startAt, endAt).
- * - Giá tối đa = min(giá gốc * maxPriceMultiplier, maxResalePrice sự kiện, trần tuyệt đối).
+ * - Giá tối đa = min(giá gốc * maxPriceMultiplier, trần tuyệt đối).
  */
 
 const DEFAULT_RESALE_SETTING = {
@@ -169,39 +169,28 @@ async function resolveEventResale(event, { setting = null, now = new Date() } = 
         };
     }
 
-    const configuredMax = Number(event.maxResalePrice);
-    const maxPrice =
-        Number.isFinite(configuredMax) && configuredMax > 0
-            ? Math.min(configuredMax, ABSOLUTE_MAX_PRICE)
-            : ABSOLUTE_MAX_PRICE;
-
     return {
         enabled: true,
         reason: null,
         deadline,
-        maxPrice,
+        maxPrice: ABSOLUTE_MAX_PRICE,
     };
 }
 
 /**
  * Giá bán lại tối đa cho một vé.
  *
- * = min(giá gốc * maxPriceMultiplier, giới hạn giá của sự kiện, trần tuyệt đối)
- * Nếu vé không có giá gốc (vé mời, giá 0) thì chỉ áp giới hạn sự kiện.
+ * = min(giá gốc * maxPriceMultiplier, trần tuyệt đối)
+ * Nếu vé không có giá gốc (vé mời, giá 0) thì dùng trần tuyệt đối.
  */
-function computeMaxResalePrice({ ticketTypePrice, eventMaxPrice, setting }) {
+function computeMaxResalePrice({ ticketTypePrice, setting }) {
     const multiplier = normalizeMultiplier(setting?.maxPriceMultiplier);
     const originalPrice = Number(ticketTypePrice);
-    const eventMax = Number(eventMaxPrice);
 
     let max = ABSOLUTE_MAX_PRICE;
 
     if (Number.isFinite(originalPrice) && originalPrice > 0) {
         max = Math.min(max, Math.round(originalPrice * multiplier));
-    }
-
-    if (Number.isFinite(eventMax) && eventMax > 0) {
-        max = Math.min(max, Math.round(eventMax));
     }
 
     return max;

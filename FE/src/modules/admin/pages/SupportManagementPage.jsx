@@ -17,6 +17,7 @@ import Pagination from "../../../components/common/Pagination";
 import { Alert } from "../../../components/common/Arlet";
 import { Badge } from "../../../components/common/badge/Badge";
 import TextEditor from "../../../components/common/editor/TextEditor";
+import PageHeader from "../../../components/common/PageHeader";
 import { usePendingCounts } from "../../../contexts/PendingCountsContext";
 import {
     getSupportStats,
@@ -335,37 +336,38 @@ export default function SupportManagementPage() {
 
     return (
         <div className="space-y-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900">Hỗ trợ khách hàng</h1>
-                </div>
-                <div className="relative w-full max-w-sm">
-                    <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                    <input
-                        type="text"
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                                setKeyword(searchTerm.trim());
-                                setPage(1);
-                            }
-                        }}
-                        placeholder="Tìm theo tên, email, mã yêu cầu, tiêu đề..."
-                        className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                    />
-                    {searchTerm && (
-                        <button
-                            type="button"
-                            onClick={() => { setSearchTerm(""); setKeyword(""); setPage(1); }}
-                            className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
-                            aria-label="Xóa tìm kiếm"
-                        >
-                            <X size={14} />
-                        </button>
-                    )}
-                </div>
-            </div>
+            <PageHeader
+                title="Hỗ trợ khách hàng"
+                description="Tiếp nhận, phản hồi và quản lý các yêu cầu hỗ trợ từ người dùng và Ban tổ chức."
+                actions={
+                    <div className="relative w-full max-w-sm">
+                        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                        <input
+                            type="text"
+                            value={searchTerm}
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    setKeyword(searchTerm.trim());
+                                    setPage(1);
+                                }
+                            }}
+                            placeholder="Tìm theo tên, email, mã yêu cầu, tiêu đề..."
+                            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-8 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={() => { setSearchTerm(""); setKeyword(""); setPage(1); }}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-gray-400 hover:text-gray-600"
+                                aria-label="Xóa tìm kiếm"
+                            >
+                                <X size={14} />
+                            </button>
+                        )}
+                    </div>
+                }
+            />
 
             {notice && (
                 <Alert variant={notice.variant} onClose={() => setNotice(null)}>

@@ -4,16 +4,19 @@ import IconButton from "../../../../components/common/button/IconButton";
 import { TableStateRow } from "../../../../components/common/table/TableState";
 import { StatusBadge } from "../../../../components/common/badge/Badge";
 import { ORGANIZER_REQUEST_STATUS_META } from "../constants/organizerRequestStatus";
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
 
 export default function OrganizerRequestTable({
     requests,
     loading,
     currentPage = 1,
-    pageSize = 10,
+    pageSize,
     onViewDetail,
     onOpenApprove,
     onOpenReject,
 }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     return (
         <>
             <div className="table-shell">
@@ -50,7 +53,7 @@ export default function OrganizerRequestTable({
                             requests.map((item, index) => (
                                 <tr key={item.id} className="hover:bg-gray-50/60 transition">
                                     <td className="px-3 py-4 sm:px-4">
-                                        {(currentPage - 1) * pageSize + index + 1}
+                                        {(currentPage - 1) * size + index + 1}
                                     </td>
                                     {/* Tên tổ chức */}
                                     <td className="px-3 py-4 sm:px-4">

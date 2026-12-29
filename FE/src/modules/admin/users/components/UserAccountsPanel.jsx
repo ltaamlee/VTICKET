@@ -12,6 +12,7 @@ function UserAccountsPanel() {
     const pageSize = useDefaultPageSize();
     const [keyword, setKeyword] = useState("");
     const [role, setRole] = useState("");
+    const [status, setStatus] = useState("");
     const [users, setUsers] = useState([]);
 
     const [page, setPage] = useState(1);
@@ -35,9 +36,15 @@ function UserAccountsPanel() {
         setPage(1);
     };
 
+    const handleStatusChange = (value) => {
+        setStatus(value);
+        setPage(1);
+    };
+
     const handleReset = () => {
         setKeyword("");
         setRole("");
+        setStatus("");
         setPage(1);
     };
 
@@ -65,8 +72,10 @@ function UserAccountsPanel() {
             try {
                 const result = await getUsers({
                     page,
+                    pageSize,
                     keyword,
                     role,
+                    status,
                 });
 
                 if (cancelled) return;
@@ -96,7 +105,7 @@ function UserAccountsPanel() {
         return () => {
             cancelled = true;
         };
-    }, [page, keyword, role, refreshKey, pageSize]);
+    }, [page, keyword, role, status, refreshKey, pageSize]);
 
     return (
         <div className="space-y-6">
@@ -106,6 +115,8 @@ function UserAccountsPanel() {
                     setKeyword={handleKeywordChange}
                     role={role}
                     setRole={handleRoleChange}
+                    status={status}
+                    setStatus={handleStatusChange}
                     onReset={handleReset}
                 />
 

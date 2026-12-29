@@ -5,7 +5,6 @@ import Footer from "../../../layout/Footer";
 import EventDetailHeader from "../components/detail/EventDetailHeader";
 import EventInfoTabs from "../components/detail/EventInfoTabs";
 import EventSeatMapPreview from "../components/detail/EventSeatMapPreview";
-import EventDescription from "../components/detail/EventDescription";
 import EventTicketList from "../components/detail/EventTicketList";
 import EventSessionList from "../components/detail/EventSessionList";
 import EventBookingWorkspace from "../components/detail/EventBookingWorkspace";
@@ -390,11 +389,6 @@ export default function EventDetailPage({ booking = false }) {
                 <div className="w-full">
                     {activeTab === "overview" && (
                         <div className="w-full space-y-6">
-                            <EventDescription
-                                description={event.description}
-                                contactEmail={event.contactEmail}
-                                contactPhone={event.contactPhone}
-                            />
                             <EventOrganizerCard organizer={event.organizer} />
                         </div>
                     )}

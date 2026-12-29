@@ -1,29 +1,30 @@
-/**
- * Xác định đường dẫn điều hướng sau khi đăng nhập thành công,
- * đảm bảo nhất quán giữa đăng nhập thường và đăng nhập Google.
- */
+export function getDefaultRoleDashboard(role) {
+    if (role === "ADMIN") return "/admin/dashboard";
+    if (role === "ORGANIZER") return "/organizer/dashboard";
+    return "/";
+}
+
 export function getPostLoginRedirect(user, from) {
+    const role = user?.role;
     const isSafeFrom =
         typeof from === "string" &&
         from.startsWith("/") &&
         !from.startsWith("//") &&
-        (!from.startsWith("/admin") || user?.role === "ADMIN") &&
+        !from.startsWith("/403") &&
+        !from.startsWith("/admin") &&
         (!from.startsWith("/organizer") ||
             from === "/organizer/register" ||
-            user?.role === "ORGANIZER");
+            role === "ORGANIZER") &&
+        (role === "USER" ||
+            (role === "ORGANIZER" &&
+                (from.startsWith("/organizer/register") ||
+                    from.startsWith("/resales") ||
+                    from.startsWith("/events") ||
+                    from === "/")));
 
     if (isSafeFrom) {
         return from;
     }
 
-    if (user?.role === "ADMIN") {
-        return "/admin/dashboard";
-    }
-
-    if (user?.role === "ORGANIZER") {
-        return "/organizer/dashboard";
-    }
-
-    return "/";
+    return getDefaultRoleDashboard(role);
 }
-

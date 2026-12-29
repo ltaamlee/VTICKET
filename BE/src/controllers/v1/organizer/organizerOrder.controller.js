@@ -4,7 +4,7 @@ const organizerOrderService = require("../../../services/organizer/organizerOrde
 
 class OrganizerOrderController {
     getOrders = asyncHandler(async (req, res) => {
-        const result = await organizerOrderService.listOrders({
+        const result = await organizerOrderService.getOrders({
             organizerId: req.user.id,
             page: req.query.page,
             pageSize: req.query.pageSize,

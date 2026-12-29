@@ -8,12 +8,8 @@ import {
 } from "lucide-react";
 
 import StatCard from "../../../components/common/stats/StatCard";
+import StatsGrid from "../../../components/common/stats/StatsGrid";
 
-/**
- * Thống kê sự kiện phía Ban tổ chức.
- *
- * BTC cần thấy đủ vòng đời sự kiện của mình nên hiển thị cả 6 trạng thái.
- */
 const statItems = [
     {
         key: "totalEvents",
@@ -64,7 +60,7 @@ export default function OrganizerEventStats({
     loading = false,
 }) {
     return (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(120px,1fr))] gap-3">
+        <StatsGrid columns={statItems.length}>
             {statItems.map((item) => (
                 <StatCard
                     key={item.key}
@@ -76,6 +72,6 @@ export default function OrganizerEventStats({
                     loading={loading}
                 />
             ))}
-        </div>
+        </StatsGrid>
     );
 }

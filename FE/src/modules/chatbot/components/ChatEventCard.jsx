@@ -1,10 +1,12 @@
+import { formatVND } from "../../../utils/formatCurrency";
+
 import { Calendar, MapPin } from "lucide-react";
 
 export default function ChatEventCard({ event }) {
   const href = `/events/${event.slug || event.id}`;
   const priceText =
     event.minPrice != null
-      ? `${Number(event.minPrice).toLocaleString("vi-VN")}đ`
+      ? formatVND(event.minPrice).trim()
       : "Xem chi tiết";
 
   return (

@@ -45,18 +45,6 @@ class OrderController {
         return sendResponse(res, 200, "Thanh toán bằng ví thành công", result);
     });
 
-    payosCheckout = asyncHandler(async (req, res) => {
-        const payosService = require("../../services/payment/payos.service");
-        const result = await payosService.createPayosCheckout({ userId: req.user.id, orderId: req.params.id });
-        return sendResponse(res, 200, "Tạo link thanh toán PayOS thành công", result);
-    });
-
-    payosSync = asyncHandler(async (req, res) => {
-        const payosService = require("../../services/payment/payos.service");
-        const result = await payosService.syncPayosOrder({ userId: req.user.id, orderId: req.params.id });
-        return sendResponse(res, 200, "Đối soát PayOS", result);
-    });
-
 }
 
 const instance = new OrderController();

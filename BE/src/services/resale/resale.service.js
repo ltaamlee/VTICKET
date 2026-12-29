@@ -8,6 +8,7 @@ const {
 } = require("../../exceptions");
 const BaseService = require("../public/base.service");
 const { resolvePageSize } = require("../../shared/pageSize");
+const { formatVND } = require("../../utils/money");
 const {
     getResaleSetting,
     resolveEventResale,
@@ -52,7 +53,7 @@ class ResaleService extends BaseService{
     activeResaleTicketWhere(now = new Date()) {
         return {
             status: "RESERVED",
-            checkInAt: undefined,
+            checkInAt: { isSet: false },
             resale: { status: "AVAILABLE" },
             ticketType: {
                 OR: [
@@ -86,7 +87,6 @@ class ResaleService extends BaseService{
                         // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
                         resaleEnabled: true,
                         resaleEndAt: true,
-                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -143,7 +143,6 @@ class ResaleService extends BaseService{
                         // Cấu hình resale để FE hiển thị hạn chót / giới hạn giá.
                         resaleEnabled: true,
                         resaleEndAt: true,
-                        maxResalePrice: true,
                     },
                 },
                 ticketType: {
@@ -429,7 +428,7 @@ class ResaleService extends BaseService{
                     }
                     : { event: { endAt: { gt: new Date() } } }),
                 status: "RESERVED",
-                checkInAt: undefined,
+                checkInAt: { isSet: false },
                 ...(eventId ? { eventId } : {}),
                 ticketType: {
                     OR: [
@@ -475,7 +474,7 @@ class ResaleService extends BaseService{
                 status: "AVAILABLE",
                 ticket: {
                     status: "RESERVED",
-                    checkInAt: undefined,
+                    checkInAt: { isSet: false },
                     event: { endAt: { gt: new Date() } },
                     ticketType: {
                         OR: [
@@ -551,7 +550,6 @@ class ResaleService extends BaseService{
                                 organizerId: true,
                                 resaleEnabled: true,
                                 resaleEndAt: true,
-                                maxResalePrice: true,
                             },
                         },
                         ticketType: {
@@ -923,10 +921,8 @@ class ResaleService extends BaseService{
         const where = {
             userId,
             status: "ISSUED",
-            // Prisma + MongoDB: filter "checkInAt: null" chỉ match field ĐÃ TỒN TẠI
-            // và bằng null. Field chưa từng được set sẽ bị bỏ qua -> dùng undefined.
-            checkInAt: undefined,
-            resale: null,
+            checkInAt: { isSet: false },
+            OR: [{ resale: null }, { resale: { status: "CANCELLED" } }],
             event: {
                 status: "APPROVED",
                 endAt: { gt: now },
@@ -1084,8 +1080,9 @@ class ResaleService extends BaseService{
             const resale = ticket.resale;
             const policy = await resolvePolicy(event);
 
+            const hasActiveResale = Boolean(resale && resale.status !== "CANCELLED");
             const canResell =
-                !resale &&
+                !hasActiveResale &&
                 ticket.status === "ISSUED" &&
                 !ticket.checkInAt &&
                 policy.enabled;
@@ -1093,13 +1090,12 @@ class ResaleService extends BaseService{
             decorated.push({
                 ...ticket,
                 canResell,
-                resaleBlockedReason: canResell || resale ? null : policy.reason,
+                resaleBlockedReason: canResell || hasActiveResale ? null : policy.reason,
                 resaleDeadline: policy.deadline,
                 // Giá bán lại tối đa cho vé này (null khi không thể bán lại).
                 maxResalePrice: canResell
                     ? computeMaxResalePrice({
                         ticketTypePrice: ticket.ticketType?.price,
-                        eventMaxPrice: policy.maxPrice,
                         setting: resaleSetting,
                     })
                     : null,
@@ -1159,7 +1155,7 @@ class ResaleService extends BaseService{
             price > MAX_PRICE
         ) {
             throw new BadRequestException(
-                `Giá bán phải từ 0 đến ${MAX_PRICE.toLocaleString("vi-VN")} VND`
+                `Giá bán phải từ 0 đến ${formatVND(MAX_PRICE, false)} VND`
             );
         }
 
@@ -1211,7 +1207,7 @@ class ResaleService extends BaseService{
                 if (
                     ticket.status !== "ISSUED" ||
                     ticket.checkInAt ||
-                    ticket.resale ||
+                    (ticket.resale && ticket.resale.status !== "CANCELLED") ||
                     ticket.event.status !== "APPROVED" ||
                     ticket.event.endAt <= now
                 ) {
@@ -1230,16 +1226,15 @@ class ResaleService extends BaseService{
                     throw new ConflictException(policy.reason);
                 }
 
-                // Giới hạn giá: không vượt giá gốc * hệ số, giới hạn sự kiện.
+                // Giới hạn giá: không vượt giá gốc * hệ số của Admin.
                 const maxPrice = computeMaxResalePrice({
                     ticketTypePrice: ticket.ticketType?.price,
-                    eventMaxPrice: policy.maxPrice,
                     setting: resaleSetting,
                 });
 
                 if (normalizedPrice > maxPrice) {
                     throw new BadRequestException(
-                        `Giá bán lại tối đa cho vé này là ${maxPrice.toLocaleString("vi-VN")} đ`
+                        `Giá bán lại tối đa cho vé này là ${formatVND(maxPrice)}`
                     );
                 }
 
@@ -1248,8 +1243,7 @@ class ResaleService extends BaseService{
                         id: ticketId,
                         userId,
                         status: "ISSUED",
-                        // undefined: bỏ qua điều kiện check-in (xem giải thích ở listMyTickets)
-                        checkInAt: undefined,
+                        checkInAt: { isSet: false },
                     },
                     data: {
                         status: "RESERVED",
@@ -1262,11 +1256,18 @@ class ResaleService extends BaseService{
                     );
                 }
 
-                return tx.reSale.create({
-                    data: {
+                return tx.reSale.upsert({
+                    where: { ticketId },
+                    create: {
                         ticketId,
                         sellerId: userId,
                         price: normalizedPrice,
+                    },
+                    update: {
+                        sellerId: userId,
+                        price: normalizedPrice,
+                        status: "AVAILABLE",
+                        buyerId: null,
                     },
                     include: {
                         ticket: this.ticketDetails,
@@ -1332,8 +1333,7 @@ class ResaleService extends BaseService{
                         id: listing.ticketId,
                         userId,
                         status: "RESERVED",
-                        // undefined: bỏ qua điều kiện check-in (xem giải thích ở listMyTickets)
-                        checkInAt: undefined,
+                        checkInAt: { isSet: false },
                     },
                     data: {
                         status: "ISSUED",

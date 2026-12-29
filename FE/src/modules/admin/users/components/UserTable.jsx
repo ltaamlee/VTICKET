@@ -5,8 +5,11 @@ import { TableStateRow } from "../../../../components/common/table/TableState";
 import UserDetailModal from "../modals/UserDetailModal";
 import UserEditModal from "../modals/UserEditModal";
 import UserDeleteModal from "../modals/UserDeleteModal";
+import { useDefaultPageSize } from "../../../../hooks/useDefaultPageSize";
 
-function UserTable({ users = [], loading = false, currentPage = 1, pageSize = 10, onRefresh, onAlert }) {
+function UserTable({ users = [], loading = false, currentPage = 1, pageSize, onRefresh, onAlert }) {
+    const defaultPageSize = useDefaultPageSize();
+    const size = pageSize ?? defaultPageSize;
     const [selectedUser, setSelectedUser] = useState(null);
     const [modalType, setModalType] = useState(null);
 
@@ -124,7 +127,7 @@ function UserTable({ users = [], loading = false, currentPage = 1, pageSize = 10
                                 return (
                                     <tr key={user.id} className="hover:bg-gray-50">
                                         <td className="px-3 py-4 sm:px-4">
-                                            {(currentPage - 1) * pageSize + index + 1}
+                                            {(currentPage - 1) * size + index + 1}
                                         </td>
 
                                         <td className="px-3 py-4 sm:px-4">

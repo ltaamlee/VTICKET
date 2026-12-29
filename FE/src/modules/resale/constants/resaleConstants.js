@@ -74,11 +74,10 @@ export function getResalePriceDiff(listing) {
     return { diff, percent, isCheaper: diff < 0 };
 }
 
-export { formatPrice as formatResalePrice } from "../../../utils/formatCurrency";
+export { formatVND } from "../../../utils/formatCurrency";
 
 /**
  * Mỗi tin đăng bán lại gắn với đúng 1 vé (ReSale.ticketId là unique).
- * Vẫn ưu tiên field quantity nếu BE sau này trả về, để FE không phải sửa lại.
  */
 export function getResaleQuantity(listing) {
     const value = Number(listing?.quantity ?? listing?.ticket?.quantity);

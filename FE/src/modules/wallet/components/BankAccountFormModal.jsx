@@ -61,9 +61,8 @@ export default function BankAccountFormModal({ account = null, onClose, onSucces
 
     return (
         <FormPanel
-            title={editing ? "Sửa tài khoản ngân hàng" : "Thêm tài khoản ngân hàng"}
-            subtitle="Thông tin nhận tiền khi rút từ ví"
             icon={Landmark}
+            title={editing ? "Sửa tài khoản ngân hàng" : "Thêm tài khoản ngân hàng"}
             onClose={onClose}
             onSubmit={handleSubmit}
             loading={submitting}

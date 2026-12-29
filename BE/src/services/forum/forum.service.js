@@ -954,4 +954,3 @@ class ForumService {
 }
 
 module.exports = new ForumService();
-

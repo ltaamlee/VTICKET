@@ -1,5 +1,5 @@
 /*
-    Cấu hình cổng thanh toán: Môi trường, các cổng thanh toán: Momo, VNPay, PayOS
+    Cấu hình cổng thanh toán: Môi trường, các cổng thanh toán: Momo, VNPay, SePay
     Tỷ lệ phí sàn: Default 2%
     Phân trang
     Roll Base Access

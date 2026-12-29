@@ -11,6 +11,7 @@ import { Settings, ShieldCheck, Bell, CreditCard } from "lucide-react";
 
 import { useAlert } from "../../../contexts/AlertContext";
 import Tabs from "../../../components/common/Tabs";
+import PageHeader from "../../../components/common/PageHeader";
 
 import General from "../system/General";
 import Security from "../system/Security";
@@ -45,11 +46,10 @@ function SystemPage() {
     return (
 
         <div className="space-y-5">
-            <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                    Quản lý hệ thống
-                </h1>
-            </div>
+            <PageHeader
+                title="Quản lý hệ thống"
+                description="Cấu hình thông tin chung, bảo mật, thông báo, thanh toán và nhật ký hệ thống."
+            />
 
             <Tabs
                 tabs={tabs}

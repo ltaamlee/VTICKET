@@ -15,6 +15,7 @@ import LocationLink from "../../../../components/common/LocationLink";
 import { extractLocationUrl } from "../../../../utils/eventLocation";
 
 import EventBadge from "../common/EventBadge";
+import { formatVND } from "../../../../utils/formatCurrency";
 
 function formatDateRange(start, end) {
     if (!start) return "";
@@ -62,7 +63,7 @@ function getLocationSubtitle(location) {
         : "";
 }
 
-function formatPrice(priceRange) {
+function formatEventPrice(priceRange) {
     if (
         !priceRange ||
         priceRange.isFree ||
@@ -71,7 +72,7 @@ function formatPrice(priceRange) {
         return "Miễn phí";
     }
 
-    return `${Number(priceRange.minPrice).toLocaleString("vi-VN")} đ`;
+    return formatVND(priceRange.minPrice, false);
 }
 
 export default function EventDetailHeader({
@@ -255,7 +256,7 @@ export default function EventDetailHeader({
                                 </span>
 
                                 <span className="text-2xl font-black tracking-tight text-rose-500 sm:text-3xl">
-                                    {formatPrice(event.priceRange)}
+                                    {formatEventPrice(event.priceRange)}
                                 </span>
                             </div>
 

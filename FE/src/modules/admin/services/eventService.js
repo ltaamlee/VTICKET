@@ -8,7 +8,7 @@ export function getEventStats() {
 
 export function getEvents({
     page = 1,
-    pageSize = 10,
+    pageSize,
     keyword = "",
     status = "",
     categoryId = "",
@@ -16,12 +16,14 @@ export function getEvents({
 } = {}) {
     const params = new URLSearchParams({
         page,
-        pageSize,
         keyword,
         status,
         categoryId,
         organizerId,
     });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        params.set("pageSize", String(pageSize));
+    }
 
     return apiRequest(`/admin/events?${params.toString()}`, {
         method: "GET",

@@ -1,14 +1,16 @@
 import { apiRequest } from "../../../services/api";
 import { uploadImage } from "../../../services/upload";
 
-export function getEvents({ page = 1, pageSize = 10, keyword = "", status = "", categoryId = "", approvedOnly = false } = {}) {
+export function getEvents({ page = 1, pageSize, keyword = "", status = "", categoryId = "", approvedOnly = false } = {}) {
     const params = new URLSearchParams({
         page: String(page),
-        pageSize: String(pageSize),
         keyword,
         status,
         categoryId,
     });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        params.set("pageSize", String(pageSize));
+    }
     if (approvedOnly) params.set("approvedOnly", "true");
 
     return apiRequest(`/organizer/events?${params.toString()}`, {
@@ -55,7 +57,7 @@ export function deleteEvent(id) {
     });
 }
 
-export function uploadEventImage(file, folder = "events") {
+export function uploadEventImage(file, folder = "vticket/events") {
     return uploadImage(file, folder);
 }
 

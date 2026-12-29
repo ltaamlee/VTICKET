@@ -5,11 +5,78 @@ import {
     AlertCircle,
     Check,
     Loader2,
+    CalendarClock,
+    UserRound,
+    FileBadge,
+    Globe,
+    MapPin,
+    Mail,
+    Phone,
+    IdCard,
+    ReceiptText,
 } from "lucide-react";
 
 import DetailPanel from "../../../../components/common/form/DetailPanel";
 import { StatusBadge } from "../../../../components/common/badge/Badge";
 import { ORGANIZER_REQUEST_STATUS_META } from "../constants/organizerRequestStatus";
+
+const formatDateTime = (value) =>
+    value ? new Date(value).toLocaleString("vi-VN") : "—";
+
+function Section({ icon: Icon, title, children }) {
+    return (
+        <section className="overflow-hidden rounded-2xl border border-gray-200 bg-white">
+            <header className="flex items-center gap-2 border-b border-gray-100 bg-gray-50 px-4 py-3">
+                <Icon className="h-4 w-4 shrink-0 text-blue-600" />
+                <h4 className="text-sm font-semibold text-gray-900">{title}</h4>
+            </header>
+            <div className="p-4">{children}</div>
+        </section>
+    );
+}
+
+function Field({ label, icon: Icon, children, className = "" }) {
+    return (
+        <div className={`min-w-0 ${className}`}>
+            <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                {Icon && <Icon className="h-3.5 w-3.5 text-gray-400" />}
+                {label}
+            </p>
+            <div className="mt-1 break-words text-sm font-semibold text-gray-900">
+                {children || <span className="font-normal text-gray-400">Chưa cập nhật</span>}
+            </div>
+        </div>
+    );
+}
+
+function DocumentPreview({ label, src, onZoom }) {
+    return (
+        <div>
+            <p className="mb-2 text-xs font-medium text-gray-500">{label}</p>
+            {src ? (
+                <button
+                    type="button"
+                    onClick={() => onZoom?.(src)}
+                    className="group relative block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+                    title="Nhấn để xem ảnh"
+                >
+                    <img
+                        src={src}
+                        alt={label}
+                        className="max-h-52 w-full object-contain transition group-hover:scale-[1.02]"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-xs font-medium text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                        Bấm để phóng to
+                    </span>
+                </button>
+            ) : (
+                <div className="flex h-28 items-center justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 text-xs text-gray-400">
+                    Chưa tải lên
+                </div>
+            )}
+        </div>
+    );
+}
 
 export default function OrganizerRequestDetailModal({
     show,
@@ -22,24 +89,24 @@ export default function OrganizerRequestDetailModal({
 }) {
     if (!show) return null;
 
+    const isIndividual = request?.organizerType === "INDIVIDUAL";
+
     return (
         <DetailPanel
             icon={Building2}
-            title="Chi tiết hồ sơ đăng ký Ban Tổ Chức"
-            subtitle={`Mã đơn: ${request?.id || "..."}`}
+            title="Chi tiết hồ sơ Ban Tổ Chức"
             onClose={onClose}
             size="lg"
-            overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in"
             panelClassName="shadow-2xl"
-            headerClassName="border-b border-gray-100 bg-gray-50/60 px-6 py-4"
-            bodyClassName="space-y-6 p-6"
-            footerClassName="justify-between border-t border-gray-100 bg-gray-50/60 px-6 py-4"
+            headerClassName="border-b border-gray-200 px-6 py-4"
+            bodyClassName="space-y-4 bg-gray-50/60 p-6"
+            footerClassName="justify-between border-t border-gray-200 px-6 py-4"
             footer={
                 <>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
+                        className="rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
                     >
                         Đóng
                     </button>
@@ -52,7 +119,7 @@ export default function OrganizerRequestDetailModal({
                                 className="inline-flex items-center gap-1.5 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100"
                             >
                                 <X className="h-4 w-4" />
-                                Từ chối đơn
+                                Từ chối
                             </button>
                             <button
                                 type="button"
@@ -60,7 +127,7 @@ export default function OrganizerRequestDetailModal({
                                 className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition hover:bg-emerald-700"
                             >
                                 <Check className="h-4 w-4" />
-                                Phê duyệt BTC
+                                Phê duyệt
                             </button>
                         </div>
                     )}
@@ -68,224 +135,138 @@ export default function OrganizerRequestDetailModal({
             }
         >
             {loading || !request ? (
-                <div className="py-16 text-center text-gray-400">
-                    <Loader2 className="h-8 w-8 animate-spin mx-auto text-blue-600 mb-2" />
-                    <p>Đang tải chi tiết hồ sơ...</p>
+                <div className="flex flex-col items-center justify-center gap-3 py-16 text-gray-500">
+                    <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
+                    <p className="text-sm font-medium">Đang tải chi tiết hồ sơ...</p>
                 </div>
             ) : (
                 <>
-                    {/* Trạng thái hiện tại */}
-                    <div className="flex items-center justify-between rounded-2xl bg-gray-50 p-4 border border-gray-100">
-                        <div>
-                            <p className="text-xs text-gray-500 uppercase font-bold">Trạng thái xét duyệt</p>
-                            <div className="mt-1">
-                                <StatusBadge
-                                    status={request.status}
-                                    meta={ORGANIZER_REQUEST_STATUS_META}
-                                    size="md"
-                                    ring
-                                />
-                            </div>
-                        </div>
-                        <div className="text-right text-xs text-gray-500">
-                            <p>Ngày nộp: {new Date(request.createdAt).toLocaleString("vi-VN")}</p>
-                            {request.reviewedAt && (
-                                <p className="mt-0.5">
-                                    Ngày duyệt: {new Date(request.reviewedAt).toLocaleString("vi-VN")}
+                    {/* Tổng quan trạng thái */}
+                    <div className="rounded-2xl border border-gray-200 bg-white p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p className="text-xs font-medium text-gray-500">
+                                    Trạng thái xét duyệt
                                 </p>
-                            )}
+                                <div className="mt-1.5">
+                                    <StatusBadge
+                                        status={request.status}
+                                        meta={ORGANIZER_REQUEST_STATUS_META}
+                                        size="md"
+                                        ring
+                                    />
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600">
+                                <span className="flex items-center gap-1.5">
+                                    <CalendarClock className="h-3.5 w-3.5 text-gray-400" />
+                                    Nộp lúc: {formatDateTime(request.createdAt)}
+                                </span>
+                                {request.reviewedAt && (
+                                    <span className="flex items-center gap-1.5">
+                                        <Check className="h-3.5 w-3.5 text-gray-400" />
+                                        Duyệt lúc: {formatDateTime(request.reviewedAt)}
+                                    </span>
+                                )}
+                            </div>
                         </div>
                     </div>
 
-                    {/* Lý do từ chối nếu có */}
+                    {/* Lý do từ chối */}
                     {request.status === "REJECTED" && request.rejectReason && (
-                        <div className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                            <p className="font-bold flex items-center gap-1.5 mb-1">
+                        <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
+                            <p className="flex items-center gap-1.5 text-sm font-semibold text-red-800">
                                 <AlertCircle className="h-4 w-4" />
-                                Lý do từ chối:
+                                Lý do từ chối
                             </p>
-                            <p>{request.rejectReason}</p>
+                            <p className="mt-1 text-sm text-red-700">{request.rejectReason}</p>
                         </div>
                     )}
 
-                    {/* PHẦN 1: THÔNG TIN TỔ CHỨC */}
-                    <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                            1. Thông tin Đơn vị / Tổ chức
-                        </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-gray-100 p-4 bg-white shadow-sm">
-                            <div>
-                                <p className="text-xs text-gray-500">Tên tổ chức:</p>
-                                <p className="font-bold text-gray-900 text-sm mt-0.5">
-                                    {request.organizationName}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-gray-500">Loại hình:</p>
-                                <p className="font-semibold text-gray-900 text-sm mt-0.5">
-                                    {request.organizerType === "BUSINESS" ? "Doanh nghiệp / Công ty" : "Cá nhân / CLB"}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-gray-500">Địa chỉ:</p>
-                                <p className="font-medium text-gray-900 text-sm mt-0.5">
-                                    {request.address || "Chưa cập nhật"}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-gray-500">Website / Mạng xã hội:</p>
+                    {/* 1. Thông tin tổ chức */}
+                    <Section icon={Building2} title="Thông tin tổ chức">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <Field label="Tên tổ chức">{request.organizationName}</Field>
+                            <Field label="Loại hình">
+                                {isIndividual ? "Cá nhân / CLB" : "Doanh nghiệp / Công ty"}
+                            </Field>
+                            <Field label="Địa chỉ" icon={MapPin} className="sm:col-span-2">
+                                {request.address}
+                            </Field>
+                            <Field label="Website / Mạng xã hội" icon={Globe} className="sm:col-span-2">
                                 {request.website ? (
                                     <a
                                         href={request.website}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="font-medium text-blue-600 hover:underline text-sm mt-0.5 inline-flex items-center gap-1"
+                                        className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:underline"
                                     >
                                         {request.website}
-                                        <ExternalLink className="h-3 w-3" />
+                                        <ExternalLink className="h-3.5 w-3.5" />
                                     </a>
-                                ) : (
-                                    <p className="text-gray-400 text-sm mt-0.5">Chưa cập nhật</p>
-                                )}
-                            </div>
-
-                            <div className="sm:col-span-2">
-                                <p className="text-xs text-gray-500">Mô tả hoạt động:</p>
-                                <p className="text-gray-700 text-sm mt-0.5 leading-relaxed bg-gray-50 p-3 rounded-xl border border-gray-100">
+                                ) : null}
+                            </Field>
+                            <Field label="Mô tả hoạt động" className="sm:col-span-2">
+                                <p className="rounded-xl bg-gray-50 p-3 text-sm font-normal leading-relaxed text-gray-700">
                                     {request.description || "Không có mô tả"}
                                 </p>
-                            </div>
+                            </Field>
                         </div>
-                    </div>
+                    </Section>
 
-                    {/* PHẦN 2: THÔNG TIN LIÊN HỆ & TÀI KHOẢN NỘP */}
-                    <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                            2. Người đại diện & Tài khoản gửi
-                        </h4>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-2xl border border-gray-100 p-4 bg-white shadow-sm text-sm">
-                            <div>
-                                <p className="text-xs text-gray-500">Họ tên người nộp:</p>
-                                <p className="font-semibold text-gray-900 mt-0.5">
-                                    {request.user?.fullName || request.applicant?.fullName || request.user?.email || request.contactEmail}
-                                </p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-gray-500">Email liên hệ:</p>
-                                <p className="font-medium text-gray-900 mt-0.5">{request.contactEmail}</p>
-                            </div>
-
-                            <div>
-                                <p className="text-xs text-gray-500">Số điện thoại:</p>
-                                <p className="font-medium text-gray-900 mt-0.5">{request.contactPhone}</p>
-                            </div>
+                    {/* 2. Người đại diện */}
+                    <Section icon={UserRound} title="Người đại diện & tài khoản gửi">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                            <Field label="Họ tên người nộp">
+                                {request.user?.fullName ||
+                                    request.applicant?.fullName ||
+                                    request.user?.email}
+                            </Field>
+                            <Field label="Email liên hệ" icon={Mail}>
+                                {request.contactEmail}
+                            </Field>
+                            <Field label="Số điện thoại" icon={Phone}>
+                                {request.contactPhone}
+                            </Field>
                         </div>
-                    </div>
+                    </Section>
 
-                    {/* PHẦN 3: GIẤY TỜ ĐỊNH DANH & PHÁP LÝ */}
-                    <div>
-                        <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
-                            3. Giấy tờ định danh & Pháp lý
-                        </h4>
-                        <div className="rounded-2xl border border-gray-100 p-4 bg-white shadow-sm space-y-4">
-                            {request.organizerType === "INDIVIDUAL" ? (
-                                <>
-                                    <div>
-                                        <p className="text-xs text-gray-500">Số CCCD / Hộ chiếu:</p>
-                                        <p className="font-mono font-bold text-gray-900 text-base mt-0.5">
-                                            {request.idCardNumber || "Chưa cung cấp"}
-                                        </p>
-                                    </div>
-
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                                        {/* Ảnh mặt trước */}
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-600 mb-2">Ảnh CCCD Mặt trước:</p>
-                                            {request.idFrontImage ? (
-                                                <div
-                                                    className="group relative cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-gray-50 max-h-48 flex items-center justify-center"
-                                                    onClick={() => onZoomImage(request.idFrontImage)}
-                                                >
-                                                    <img
-                                                        src={request.idFrontImage}
-                                                        alt="Mặt trước CCCD"
-                                                        className="w-full object-cover transition group-hover:scale-105"
-                                                    />
-                                                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium">
-                                                        Bấm để phóng to
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">
-                                                    Chưa tải lên ảnh mặt trước
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Ảnh mặt sau */}
-                                        <div>
-                                            <p className="text-xs font-semibold text-gray-600 mb-2">Ảnh CCCD Mặt sau:</p>
-                                            {request.idBackImage ? (
-                                                <div
-                                                    className="group relative cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-gray-50 max-h-48 flex items-center justify-center"
-                                                    onClick={() => onZoomImage(request.idBackImage)}
-                                                >
-                                                    <img
-                                                        src={request.idBackImage}
-                                                        alt="Mặt sau CCCD"
-                                                        className="w-full object-cover transition group-hover:scale-105"
-                                                    />
-                                                    <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium">
-                                                        Bấm để phóng to
-                                                    </div>
-                                                </div>
-                                            ) : (
-                                                <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">
-                                                    Chưa tải lên ảnh mặt sau
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                </>
-                            ) : (
-                                <>
-                                    <div>
-                                        <p className="text-xs text-gray-500">Mã số thuế doanh nghiệp:</p>
-                                        <p className="font-mono font-bold text-gray-900 text-base mt-0.5">
-                                            {request.taxCode || "Chưa cung cấp"}
-                                        </p>
-                                    </div>
-
-                                    <div className="pt-2">
-                                        <p className="text-xs font-semibold text-gray-600 mb-2">Giấy phép ĐKKD:</p>
-                                        {request.businessLicense ? (
-                                            <div
-                                                className="group relative cursor-pointer overflow-hidden rounded-xl border border-gray-200 bg-gray-50 max-h-64 flex items-center justify-center max-w-sm"
-                                                onClick={() => onZoomImage(request.businessLicense)}
-                                            >
-                                                <img
-                                                    src={request.businessLicense}
-                                                    alt="Giấy phép kinh doanh"
-                                                    className="w-full object-cover transition group-hover:scale-105"
-                                                />
-                                                <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-white text-xs font-medium">
-                                                    Bấm để phóng to
-                                                </div>
-                                            </div>
-                                        ) : (
-                                            <div className="rounded-xl border border-dashed border-gray-200 p-6 text-center text-xs text-gray-400">
-                                                Chưa tải lên giấy phép ĐKKD
-                                            </div>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
+                    {/* 3. Giấy tờ pháp lý */}
+                    <Section icon={FileBadge} title="Giấy tờ định danh & pháp lý">
+                        {isIndividual ? (
+                            <>
+                                <Field label="Số CCCD / Hộ chiếu" icon={IdCard}>
+                                    <span className="font-mono">{request.idCardNumber}</span>
+                                </Field>
+                                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                                    <DocumentPreview
+                                        label="Ảnh CCCD mặt trước"
+                                        src={request.idFrontImage}
+                                        onZoom={onZoomImage}
+                                    />
+                                    <DocumentPreview
+                                        label="Ảnh CCCD mặt sau"
+                                        src={request.idBackImage}
+                                        onZoom={onZoomImage}
+                                    />
+                                </div>
+                            </>
+                        ) : (
+                            <>
+                                <Field label="Mã số thuế doanh nghiệp" icon={ReceiptText}>
+                                    <span className="font-mono">{request.taxCode}</span>
+                                </Field>
+                                <div className="mt-4">
+                                    <DocumentPreview
+                                        label="Giấy phép đăng ký kinh doanh"
+                                        src={request.businessLicense}
+                                        onZoom={onZoomImage}
+                                    />
+                                </div>
+                            </>
+                        )}
+                    </Section>
                 </>
             )}
         </DetailPanel>

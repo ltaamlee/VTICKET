@@ -1,3 +1,5 @@
+import { formatVND } from "../../../utils/formatCurrency";
+
 import { formatDateTime as formatDateTimeShared } from "../../../utils/date";
 
 function formatDateTime(value) {
@@ -27,7 +29,7 @@ export default function OrderTicketCard({ item }) {
                     )}
                 </div>
                 <p className="text-base font-semibold text-slate-900">
-                    {Number(item.subtotal || 0).toLocaleString("vi-VN")} đ
+                    {formatVND(item.subtotal)}
                 </p>
             </div>
 

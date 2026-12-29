@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { formatVNDNumber, parseVND } from "../../../utils/formatCurrency";
+import { formatVND, parseVND } from "../../../utils/formatCurrency";
 
 function CurrencyInput({
     value = 0,
@@ -15,7 +15,7 @@ function CurrencyInput({
     ...props
 }) {
     const [display, setDisplay] = useState(() =>
-        formatVNDNumber(value)
+        formatVND(value, false)
     );
     const [focused, setFocused] = useState(false);
 
@@ -23,7 +23,7 @@ function CurrencyInput({
     useEffect(() => {
         if (focused) return;
 
-        setDisplay(formatVNDNumber(value));
+        setDisplay(formatVND(value, false));
     }, [value, focused]);
 
     const handleChange = (event) => {
@@ -38,7 +38,7 @@ function CurrencyInput({
 
         const parsed = parseVND(raw);
 
-        setDisplay(formatVNDNumber(parsed));
+        setDisplay(formatVND(parsed, false));
         onChange?.(parsed);
     };
 
@@ -54,7 +54,7 @@ function CurrencyInput({
 
         const parsed = parseVND(display);
 
-        setDisplay(formatVNDNumber(parsed));
+        setDisplay(formatVND(parsed, false));
         onChange?.(parsed);
     };
 

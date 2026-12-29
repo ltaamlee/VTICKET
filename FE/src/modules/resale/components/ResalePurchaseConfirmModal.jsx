@@ -1,5 +1,5 @@
 import ConfirmModal from "../../../components/common/ConfirmModal";
-import { formatResalePrice } from "../constants/resaleConstants";
+import { formatVND } from "../constants/resaleConstants";
 
 /**
  * Xác nhận mua vé bán lại trước khi tạo đơn hàng.
@@ -30,7 +30,7 @@ export default function ResalePurchaseConfirmModal({
             onClose={onClose}
             onConfirm={onConfirm}
             title="Xác nhận mua vé"
-            message={`Mua vé này với giá ${formatResalePrice(listing.price)}?`}
+            message={`Mua vé này với giá ${formatVND(listing.price)}?`}
             description={
                 <div className="space-y-2">
                     <p className="font-semibold text-slate-800">

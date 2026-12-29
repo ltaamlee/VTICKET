@@ -6,7 +6,6 @@ function OrganizerOrderManagementPage() {
     return (
         <OrderManagementView
             title="Quản lý đơn hàng"
-            description="Đơn hàng thuộc các sự kiện bạn quản lý. Trạng thái đơn, thanh toán và vé được hiển thị riêng."
             listOrders={getOrganizerOrders}
             getOrderDetail={getOrganizerOrderDetail}
             loadEvents={() => getEvents({ page: 1, pageSize: 100 })}

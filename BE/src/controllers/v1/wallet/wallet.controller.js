@@ -22,6 +22,7 @@ class WalletController {
             type: req.query.type,
             // Admin xem ví hệ thống (ví nhận phí sàn).
             platform: req.user.role === "ADMIN",
+            role: req.user.role,
         });
         return sendResponse(res, 200, "Lấy thông tin ví thành công", result);
     });
@@ -64,7 +65,9 @@ class WalletController {
     // POST /wallet/topups
     // Tạo lượt nạp ví và trả về form thanh toán SePay (giống luồng mua vé).
     createTopup = asyncHandler(async (req, res) => {
-        const topup = await this.walletService.createTopup(req.user.id, req.body.amount);
+        const topup = await this.walletService.createTopup(req.user.id, req.body.amount, {
+            role: req.user.role,
+        });
         const paymentService = require("../../../services/payment/payment.service");
         const checkout = paymentService.checkoutFields(
             {
@@ -84,18 +87,6 @@ class WalletController {
         });
     });
 
-    // POST /wallet/topups/payos
-    // Tạo lượt nạp ví và trả về link thanh toán PayOS.
-    createTopupPayos = asyncHandler(async (req, res) => {
-        const payosService = require("../../../services/payment/payos.service");
-        const result = await payosService.createPayosTopup({
-            userId: req.user.id,
-            role: req.user.role,
-            amount: req.body.amount,
-        });
-        return sendResponse(res, 201, "Đã tạo lượt nạp tiền qua PayOS", result);
-    });
-
     // GET /wallet/topups/:reference
     getTopup = asyncHandler(async (req, res) => {
         const topup = await this.walletService.getTopup(req.user.id, req.params.reference);
@@ -109,16 +100,6 @@ class WalletController {
         return sendResponse(res, 200, "Đã đối soát lượt nạp tiền", {
             topup: { id: topup.id, reference: topup.reference, amount: topup.amount, status: topup.status },
         });
-    });
-
-    // POST /wallet/topups/:reference/payos/sync
-    syncTopupPayos = asyncHandler(async (req, res) => {
-        const payosService = require("../../../services/payment/payos.service");
-        const result = await payosService.syncPayosTopup({
-            userId: req.user.id,
-            reference: req.params.reference,
-        });
-        return sendResponse(res, 200, "Đã đối soát nạp tiền qua PayOS", result);
     });
 
     // POST /wallet/withdrawals/:id/cancel

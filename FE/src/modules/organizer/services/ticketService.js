@@ -14,14 +14,16 @@ export function getEventSessions(eventId) {
 
 export function getEventTickets(
     eventId,
-    { page = 1, pageSize = 20, keyword = "", status = "", sessionId = "" } = {}
+    { page = 1, pageSize, keyword = "", status = "", sessionId = "" } = {}
 ) {
     const params = new URLSearchParams({
         page: String(page),
-        pageSize: String(pageSize),
         keyword,
         status,
     });
+    if (pageSize !== undefined && pageSize !== null && pageSize !== "") {
+        params.set("pageSize", String(pageSize));
+    }
     if (sessionId) params.set("sessionId", sessionId);
 
     return apiRequest(

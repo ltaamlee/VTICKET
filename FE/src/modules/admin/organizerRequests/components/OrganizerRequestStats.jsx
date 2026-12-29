@@ -1,9 +1,10 @@
 import { FileText, Clock, CheckCircle2, XCircle } from "lucide-react";
 import StatCard from "../../../../components/common/stats/StatCard";
+import StatsGrid from "../../../../components/common/stats/StatsGrid";
 
 export default function OrganizerRequestStats({ stats, loading }) {
     return (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsGrid columns={4} gap="gap-4">
             <StatCard
                 label="Tổng số đơn"
                 value={stats.total}
@@ -36,6 +37,6 @@ export default function OrganizerRequestStats({ stats, loading }) {
                 iconBg="bg-rose-500"
                 loading={loading}
             />
-        </div>
+        </StatsGrid>
     );
 }

@@ -9,6 +9,8 @@ const ensurePaymentIndexes = require("../payment/paymentIndexes");
 const JwtUtils = require("../../utils/jwtUtils");
 const generateOrderCode = require("../../utils/orderCode");
 const { enterWaitingRoom } = require("./waitingRoom.service");
+const { getPlatformFeeRate, splitAmount } = require("../../shared/platformFee");
+const { roundVnd } = require("../../utils/money");
 
 const { ORDER_HOLD_MS: HOLD_MS } = require("../../shared/constants");
 const { isObjectId } = require("../../utils/objectId");
@@ -128,14 +130,67 @@ async function refundOrder({ orderId, reason = "Hoàn tiền đơn hàng" }) {
             idempotencyKey: `REFUND:${order.id}`,
         });
 
-        return { id: order.id, status: "REFUNDED", alreadyRefunded: false, amount: order.totalAmount };
+        // Đảo phần doanh thu đã ghi có cho Ban tổ chức và phí sàn đã ghi cho hệ thống.
+        // Số tiền đảo lấy đúng từ sổ cái (không tính lại theo tỷ lệ hiện tại) để khớp
+        // tuyệt đối với khoản đã cộng trước đó. allowNegative: ví có thể đã bị rút.
+        const eventRevenue = await tx.walletTransaction.findUnique({
+            where: { idempotencyKey: `EVENT_REVENUE:${order.id}` },
+        });
+        const platformFee = await tx.walletTransaction.findUnique({
+            where: { idempotencyKey: `PLATFORM_FEE:ORDER:${order.id}` },
+        });
+        const organizerId = eventRevenue?.walletId
+            ? (await tx.wallet.findUnique({ where: { id: eventRevenue.walletId }, select: { userId: true } }))?.userId
+            : null;
+
+        if (eventRevenue && organizerId) {
+            // Thông tin sự kiện/đơn được ghi trong description; sổ cái không có
+            // cột eventId/eventName/orderCode nên không truyền vào WalletTransaction.create.
+            const eventLabel = eventRevenue.description
+                ? eventRevenue.description.replace(/^Doanh thu\s+/, "").replace(/\s*·\s*đơn\s+.*$/, "")
+                : "sự kiện";
+            await walletService.debitWallet(tx, {
+                userId: organizerId,
+                amount: Math.abs(eventRevenue.amount),
+                type: "EVENT_REVENUE",
+                description: `Đảo doanh thu ${eventLabel} · đơn ${order.orderCode} (hoàn tiền)`,
+                referenceType: "ORDER",
+                referenceId: order.id,
+                idempotencyKey: `EVENT_REVENUE_REVERSAL:${order.id}`,
+                allowNegative: true,
+            });
+        }
+        if (platformFee) {
+            await walletService.debitWallet(tx, {
+                platform: true,
+                amount: Math.abs(platformFee.amount),
+                type: "PLATFORM_FEE",
+                description: `Đảo phí sàn đơn hàng ${order.orderCode} (hoàn tiền)`,
+                referenceType: "ORDER",
+                referenceId: order.id,
+                idempotencyKey: `PLATFORM_FEE_REVERSAL:${order.id}`,
+                allowNegative: true,
+            });
+        }
+
+        return {
+            id: order.id,
+            status: "REFUNDED",
+            alreadyRefunded: false,
+            amount: order.totalAmount,
+            reversed: {
+                organizer: eventRevenue ? Math.abs(eventRevenue.amount) : 0,
+                platformFee: platformFee ? Math.abs(platformFee.amount) : 0,
+            },
+        };
     }).catch((error) => {
         if (error?.code === "P2034") throw new ConflictException("Đơn hàng đang được xử lý, vui lòng thử lại");
         throw error;
     });
 }
 
-async function expireOrder(orderId) {    for (let attempt = 0; ; attempt += 1) {
+async function expireOrder(orderId) {
+    for (let attempt = 0; ; attempt += 1) {
         try {
             return await prisma.$transaction(async (tx) => {
                 const now = new Date();
@@ -148,7 +203,37 @@ async function expireOrder(orderId) {    for (let attempt = 0; ; attempt += 1) {
     }
 }
 
+async function reconcileStuckPaidTickets() {
+    const stuck = await prisma.ticket.findMany({
+        where: {
+            status: "RESERVED",
+            orderItem: { order: { status: "PAID" } },
+        },
+        select: {
+            id: true,
+            issuedAt: true,
+            resale: { select: { status: true } },
+            orderItem: { select: { order: { select: { updatedAt: true, createdAt: true } } } },
+        },
+        take: 500,
+    });
+    const ids = stuck
+        .filter((ticket) => !["AVAILABLE", "RESERVED"].includes(ticket.resale?.status))
+        .map((ticket) => ticket.id);
+    if (!ids.length) return 0;
+    const now = new Date();
+    const result = await prisma.ticket.updateMany({
+        where: { id: { in: ids }, status: "RESERVED" },
+        data: { status: "ISSUED", issuedAt: now },
+    });
+    if (result.count) {
+        console.log(`[TicketSync] Đã phát hành bù ${result.count} vé PAID còn kẹt RESERVED`);
+    }
+    return result.count;
+}
+
 async function expireDueOrders(eventId) {
+    await reconcileStuckPaidTickets();
     let expired = 0;
     for (;;) {
         const orders = await prisma.order.findMany({
@@ -393,15 +478,7 @@ async function finalizeBookingReservation(tx, reservation, now) {
     await tx.seatAllocation.updateMany({ where: { orderId: reservation.id }, data: { orderId: order.id } });
     await tx.ticketEmailDelivery.create({ data: { orderId: order.id } });
     await tx.bookingReservation.update({ where: { id: reservation.id }, data: { orderId: order.id, items: [] } });
-
-    // Ghi doanh thu vào ví Ban tổ chức + phí sàn vào ví hệ thống (Admin).
-    // IdempotencyKey theo order id nên IPN lặp lại không ghi trùng.
-    try {
-        await creditEventRevenueInTransaction(tx, { order, eventId: reservation.eventId });
-    } catch (walletError) {
-        // Không chặn luồng thanh toán đã thành công vì lỗi ví - ghi log để đối soát.
-        console.error("[Wallet] Không thể ghi doanh thu sự kiện:", walletError.code || walletError.name || walletError.message);
-    }
+    await creditEventRevenueInTransaction(tx, { order, eventId: reservation.eventId });
 
     return order;
 }
@@ -413,24 +490,23 @@ async function finalizeBookingReservation(tx, reservation, now) {
 async function creditEventRevenueInTransaction(tx, { order, eventId }) {
     const event = await tx.event.findUnique({
         where: { id: eventId },
-        select: { organizerId: true },
+        select: { organizerId: true, name: true },
     });
     if (!event?.organizerId) return;
 
     const walletService = require("../wallet/wallet.service");
-    const { getPlatformFeeRate } = require("../resale/resaleOrder.shared");
 
-    const gross = Math.round(Number(order.totalAmount) || 0);
-    const feeRate = await getPlatformFeeRate();
-    const platformFee = Math.max(0, Math.round(gross * (feeRate / 100)));
-    const organizerAmount = Math.max(0, gross - platformFee);
+    const gross = Math.max(0, roundVnd(order.totalAmount));
+    const feeRate = await getPlatformFeeRate(tx);
+    const { platformFee, netAmount: organizerAmount } = splitAmount(gross, feeRate);
+    const eventLabel = event.name ? `sự kiện "${event.name}"` : "sự kiện";
 
     if (organizerAmount > 0) {
         await walletService.creditWallet(tx, {
             userId: event.organizerId,
             amount: organizerAmount,
             type: "EVENT_REVENUE",
-            description: `Doanh thu đơn hàng ${order.orderCode}`,
+            description: `Doanh thu ${eventLabel} · đơn ${order.orderCode}`,
             referenceType: "ORDER",
             referenceId: order.id,
             idempotencyKey: `EVENT_REVENUE:${order.id}`,
@@ -442,7 +518,7 @@ async function creditEventRevenueInTransaction(tx, { order, eventId }) {
             amount: platformFee,
             referenceType: "ORDER",
             referenceId: order.id,
-            description: `Phí sàn đơn hàng ${order.orderCode}`,
+            description: `Phí sàn ${eventLabel} · đơn ${order.orderCode}`,
         });
     }
 }
@@ -650,7 +726,6 @@ async function getOrder({ userId, orderId, sync = false }) {
             status: reservation.status, expiresAt: reservation.expiresAt,
             paymentOptions: {
                 sepay: isProviderEnabled(providers, "SEPAY"),
-                payos: isProviderEnabled(providers, "PAYOS"),
                 wallet: true,
             },            totalAmount: reservation.totalAmount, createdAt: reservation.createdAt, serverTime: new Date(),
             items: reservation.items.map((item) => {
@@ -683,7 +758,6 @@ async function getOrder({ userId, orderId, sync = false }) {
     const { providers } = await getPaymentConfig();
     const paymentOptions = {
         sepay: isProviderEnabled(providers, "SEPAY"),
-        payos: isProviderEnabled(providers, "PAYOS"),
         wallet: true,
     };
 
@@ -761,7 +835,6 @@ async function listOrders({ userId, page = "1", pageSize: requestedPageSize }) {
 
 /**
  * Đọc cấu hình thanh toán do Admin đặt trong System Setting.
- * Chỉ đọc từ DB, không nhận từ Frontend.
  */
 async function getPaymentConfig() {
     const service = require("../admin/adminSystem.service");
@@ -777,10 +850,10 @@ function isProviderEnabled(providers, key) {
 }
 
 /**
- * Chặn nghiệp vụ khi cổng thanh toán đã bị Admin tắt trong System Setting.
+ * Tắt cổng thanh toán
  */
 function assertProviderEnabled(providers, key) {
-    const label = key === "PAYOS" ? "PayOS" : key === "SEPAY" ? "SePay" : key;
+    const label = key === "SEPAY" ? "SePay" : key;
     if (!isProviderEnabled(providers, key)) {
         throw new ConflictException(`Cổng thanh toán ${label} hiện đã bị tạm khoá`);
     }
@@ -822,18 +895,13 @@ async function checkout({ userId, orderId }) {
 
 /**
  * Thanh toán đơn hàng bằng số dư ví điện tử.
- *
- * Toàn bộ thao tác (trừ ví, đánh dấu đơn đã trả, phát hành vé, ghi doanh thu)
- * nằm trong MỘT transaction: hoặc thành công hết, hoặc không thay đổi gì.
- * Chống thanh toán lặp bằng:
- *  - điều kiện `status = PENDING_PAYMENT` khi chuyển trạng thái (một request thắng),
- *  - idempotencyKey của giao dịch ví theo order id.
+ * 
  */
 async function payWithWallet({ userId, orderId }) {
     assertId(orderId);
     const walletService = require("../wallet/wallet.service");
 
-    const orderCode = await prisma.$transaction(async (tx) => {
+    const paid = await prisma.$transaction(async (tx) => {
         const now = new Date();
         const order = await tx.order.findFirst({
             where: { id: orderId, userId },
@@ -842,7 +910,6 @@ async function payWithWallet({ userId, orderId }) {
             },
         });
 
-        // Đơn giữ vé chưa được chốt thành Order: trừ ví rồi chốt đơn ngay trong cùng transaction.
         if (!order) {
             const reservation = await tx.bookingReservation.findFirst({ where: { id: orderId, userId } });
             if (!reservation) throw new NotFoundException("Không tìm thấy đơn hàng");
@@ -862,13 +929,18 @@ async function payWithWallet({ userId, orderId }) {
             });
 
             const finalized = await finalizeBookingReservation(tx, reservation, now);
+            await creditEventRevenueInTransaction(tx, { order: finalized, eventId: reservation.eventId });
             await tx.payment.create({
                 data: { orderId: finalized.id, transactionCode: `WALLET-${finalized.id}`, amount: finalized.totalAmount, method: "WALLET", status: "SUCCESS", paidAt: now },
             });
-            return finalized.orderCode;
+            return { orderId: finalized.id, orderCode: finalized.orderCode };
         }
 
-        if (order.status !== "PENDING_PAYMENT" || !order.expiresAt || order.expiresAt <= now) {
+        if (order.status === "PENDING_PAYMENT" && order.expiresAt && order.expiresAt <= now) {
+            await expireOrder(order.id);
+            throw new ConflictException("Đơn hàng đã hết thời gian thanh toán");
+        }
+        if (order.status !== "PENDING_PAYMENT" || !order.expiresAt) {
             throw new ConflictException("Đơn hàng không còn trong thời gian thanh toán");
         }
         if (!await hasValidReservation(tx, order)) {
@@ -909,12 +981,11 @@ async function payWithWallet({ userId, orderId }) {
         const eventId = order.orderItems?.[0]?.ticketType?.eventId;
         if (eventId) await creditEventRevenueInTransaction(tx, { order, eventId });
 
-        return order.orderCode;
+        return { orderId: order.id, orderCode: order.orderCode };
     });
 
-    // Thông báo realtime sau khi commit (giống luồng SePay).
-    await notifyWalletPaymentSuccess({ userId, orderId, orderCode }).catch(() => {});
-    return { orderId, orderCode, status: "PAID" };
+    await notifyWalletPaymentSuccess({ userId, orderId: paid.orderId, orderCode: paid.orderCode }).catch(() => {});
+    return { orderId: paid.orderId, orderCode: paid.orderCode, status: "PAID" };
 }
 
 async function notifyWalletPaymentSuccess({ userId, orderId, orderCode }) {
@@ -929,4 +1000,4 @@ async function notifyWalletPaymentSuccess({ userId, orderId, orderCode }) {
     });
 }
 
-module.exports = { startBooking, createOrder, cancelOrder, getOrder, listOrders, checkout, payWithWallet, refundOrder, expireDueOrders, expireInTransaction, hasValidReservation, getAvailableSeats, releaseReservationInTransaction, validateBookingReservation, finalizeBookingReservation };
+module.exports = { startBooking, createOrder, cancelOrder, getOrder, listOrders, checkout, payWithWallet, refundOrder, expireDueOrders, reconcileStuckPaidTickets, expireInTransaction, hasValidReservation, getAvailableSeats, releaseReservationInTransaction, validateBookingReservation, finalizeBookingReservation, creditEventRevenueInTransaction };

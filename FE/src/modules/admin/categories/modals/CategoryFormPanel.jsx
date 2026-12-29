@@ -40,7 +40,8 @@ function CategoryFormPanel({
         if (!file) return;
         try {
             setUploading(true);
-            const res = await uploadEventImage(file, "categories");
+            setError("");
+            const res = await uploadEventImage(file, "vticket/categories");
             setThumbnailUrl(res.data?.url || "");
         } catch (err) {
             notifyError(err.message || "Không thể tải ảnh lên.");

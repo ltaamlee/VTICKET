@@ -8,7 +8,7 @@ function SearchInput({
     ...props
 }) {
     return (
-        <div className={`relative w-full sm:max-w-md ${className}`}>
+        <div className={`relative w-full min-w-0 max-w-full ${className}`}>
             <Search
                 size={17}
                 aria-hidden="true"

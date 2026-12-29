@@ -9,6 +9,7 @@ import {
     UserPlus,
     Wallet,
 } from "lucide-react";
+import { formatVND } from "../../../utils/formatCurrency";
 
 const ACTIVITY_META = {
     USER_REGISTERED: { icon: UserPlus, tone: "bg-blue-50 text-blue-600" },
@@ -24,12 +25,6 @@ const ALERT_META = {
     warning: { icon: CircleAlert, className: "border-amber-200 bg-amber-50 text-amber-700", dot: "bg-amber-500" },
     info: { icon: Info, className: "border-blue-200 bg-blue-50 text-blue-700", dot: "bg-blue-500" },
 };
-
-const currency = new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
-});
 
 const timeAgo = (() => {
     const rtf = new Intl.RelativeTimeFormat("vi", { numeric: "auto" });
@@ -79,7 +74,7 @@ export function ActivityItem({ activity }) {
             </div>
             {activity.amount != null && (
                 <span className="shrink-0 text-xs font-semibold text-slate-700">
-                    {currency.format(activity.amount)}
+                    {formatVND(activity.amount)}
                 </span>
             )}
         </div>

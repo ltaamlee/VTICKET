@@ -245,7 +245,7 @@ export default function ResaleEventTicketsPage() {
         return () => {
             isMounted = false;
         };
-    }, [page, event?.id, PAGE_SIZE]);
+    }, [page, event?.id, PAGE_SIZE, notifyError]);
 
     const handlePageChange = (nextPage) => {
         updateSearchParams({ page: nextPage > 1 ? nextPage : "" });

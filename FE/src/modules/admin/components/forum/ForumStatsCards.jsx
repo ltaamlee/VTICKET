@@ -6,6 +6,7 @@ import {
     ShieldAlert,
 } from "lucide-react";
 import StatCard from "../../../../components/common/stats/StatCard";
+import StatsGrid from "../../../../components/common/stats/StatsGrid";
 
 const statItems = [
     {
@@ -52,7 +53,7 @@ const statItems = [
 
 export default function ForumStatsCards({ stats = null, loading = false }) {
     return (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        <StatsGrid columns={5}>
             {statItems.map((item) => (
                 <StatCard
                     key={item.key}
@@ -64,7 +65,7 @@ export default function ForumStatsCards({ stats = null, loading = false }) {
                     loading={loading}
                 />
             ))}
-        </div>
+        </StatsGrid>
     );
 }
 

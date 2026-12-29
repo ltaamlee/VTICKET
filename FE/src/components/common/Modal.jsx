@@ -18,7 +18,7 @@ const SIZES = {
  * @param isOpen   Hiện/ẩn modal.
  * @param onClose  Gọi khi bấm X, click backdrop hoặc phím Escape.
  * @param title    Tiêu đề (bắt buộc để có ngữ cảnh).
- * @param subtitle Phụ đề nhỏ dưới tiêu đề.
+ * @param icon     Icon hiển thị cạnh tiêu đề.
  * @param footer   Nội dung chân modal (thường là nút hành động).
  * @param size     sm | md | lg | xl (mặc định md).
  */
@@ -26,7 +26,8 @@ export default function Modal({
     isOpen,
     onClose,
     title,
-    subtitle,
+    icon: Icon,
+    iconClassName = "bg-blue-50 text-blue-600",
     children,
     footer,
     size = "md",
@@ -62,13 +63,15 @@ export default function Modal({
                 className={`w-full overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-slate-200 ${SIZES[size] || SIZES.md} ${className}`}
             >
                 <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-5">
-                    <div className="min-w-0">
-                        <h3 className="text-xl font-bold text-slate-900">
+                    <div className="flex min-w-0 items-center gap-3">
+                        {Icon && (
+                            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconClassName}`}>
+                                <Icon size={20} />
+                            </span>
+                        )}
+                        <h3 className="truncate text-xl font-bold text-slate-900">
                             {title}
                         </h3>
-                        {subtitle && (
-                            <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
-                        )}
                     </div>
                     <button
                         type="button"
