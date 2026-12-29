@@ -4,6 +4,8 @@ import { User, Lock } from "lucide-react";
 
 import { useAuth } from "../../../contexts/AuthContext";
 import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
+import { validatePassword } from "../../../utils/passwordValidation";
 import {
     getProfile,
     updateProfile,
@@ -17,6 +19,7 @@ import ChangePasswordModal from "../components/ChangePasswordModal";
 function ProfilePage() {
     const { user: authUser, updateUser } = useAuth();
     const { showAlert } = useAlert();
+    const { settings } = useSystemSettings();
     const [searchParams, setSearchParams] = useSearchParams();
     const tabParam = searchParams.get("tab");
 
@@ -72,38 +75,22 @@ function ProfilePage() {
             return;
         }
 
-        if (!newPassword) {
-            setPwdError("Vui lòng nhập mật khẩu mới");
-            return;
-        }
-
-        if (newPassword.length < 8) {
-            setPwdError("Mật khẩu mới phải có tối thiểu 8 ký tự");
-            return;
-        }
-
-        if (!/[A-Z]/.test(newPassword)) {
-            setPwdError("Mật khẩu mới phải chứa ít nhất 1 chữ cái in hoa (A-Z)");
-            return;
-        }
-
-        if (!/[0-9]/.test(newPassword)) {
-            setPwdError("Mật khẩu mới phải chứa ít nhất 1 chữ số (0-9)");
-            return;
-        }
-
-        if (!/[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(newPassword)) {
-            setPwdError("Mật khẩu mới phải chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*...)");
+        const passwordError = validatePassword(
+            newPassword,
+            confirmPassword,
+            settings?.passwordPolicy,
+            {
+                label: "Mật khẩu mới",
+                mismatchMessage: "Mật khẩu xác nhận không khớp",
+            }
+        );
+        if (passwordError) {
+            setPwdError(passwordError);
             return;
         }
 
         if (currentPassword === newPassword) {
             setPwdError("Mật khẩu mới không được trùng với mật khẩu hiện tại");
-            return;
-        }
-
-        if (newPassword !== confirmPassword) {
-            setPwdError("Mật khẩu xác nhận không khớp");
             return;
         }
 
@@ -183,16 +170,18 @@ function ProfilePage() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (username.trim()) {
-            const trimmedUsername = username.trim();
-            if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
-                showAlert("error", "Tên tài khoản phải có từ 3 đến 30 ký tự");
-                return;
-            }
-            if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-                showAlert("error", "Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
-                return;
-            }
+        const trimmedUsername = username.trim();
+        if (!trimmedUsername) {
+            showAlert("error", "Vui lòng nhập tên tài khoản (username)");
+            return;
+        }
+        if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
+            showAlert("error", "Tên tài khoản phải có từ 3 đến 30 ký tự");
+            return;
+        }
+        if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+            showAlert("error", "Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)");
+            return;
         }
 
         if (!fullName.trim() || fullName.trim().length < 2) {

@@ -4,10 +4,8 @@ import {
     MapPin,
     Ticket as TicketIcon,
     CheckCircle2,
-    Repeat2,
     Ban,
     Armchair,
-    Info,
     Hourglass,
 } from "lucide-react";
 
@@ -102,7 +100,7 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
         : "";
 
     const resaleBlocked =
-        !ticket.canResell && !resale && !isCheckedIn && ticket.status === "ISSUED";
+        !ticket?.canResell && !resale && !isCheckedIn && ticket?.status === "ISSUED";
 
     return (
         <DetailPanel
@@ -218,68 +216,20 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                         </p>
                     )}
 
-                    {resaleBlocked && ticket.resaleBlockedReason && (
-                        <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-500">
-                            <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-                            <span>{ticket.resaleBlockedReason}</span>
-                        </p>
-                    )}
-
-                    {/* Bán lại */}
-                    {resale && (
-                        <Section title="Bán lại" icon={Repeat2}>
-                            <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                                <Field label="Trạng thái tin">{RESALE_STATUS_META[resale.status] || resale.status}</Field>
-                                {resale.price != null && (
-                                    <Field label="Giá bán lại">{formatVND(resale.price)}</Field>
-                                )}
-                                {resale.createdAt && (
-                                    <Field label="Đăng bán lúc">{formatDateTime(resale.createdAt)}</Field>
-                                )}
-                                {ticketType.price != null && resale.status !== "AVAILABLE" && (
-                                    <Field label="Giá gốc">{formatVND(ticketType.price)}</Field>
-                                )}
-                            </dl>
-                        </Section>
-                    )}
-
-                    {!resale && ticket.maxResalePrice != null && (
-                        <Section title="Bán lại" icon={Repeat2}>
-                            <dl className="grid grid-cols-2 gap-x-6 gap-y-4">
-                                <Field label="Giá bán tối đa">{formatVND(ticket.maxResalePrice)}</Field>
-                                {ticket.resaleDeadline && (
-                                    <Field label="Hạn đăng bán">{formatDateTime(ticket.resaleDeadline)}</Field>
-                                )}
-                            </dl>
-                        </Section>
-                    )}
-
-                    {/* QR */}
-                    {showQr && qrValue ? (
-                        <div className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-gray-50/60 p-4">
+                    {/* Mã QR check-in */}
+                    {showQr && (
+                        <div className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-4">
                             <img
-                                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(qrValue)}`}
+                                src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(
+                                    qrValue
+                                )}`}
                                 alt={`QR vé ${ticket.ticketCode || ""}`}
                                 className="h-44 w-44 rounded-lg bg-white object-contain p-2"
                             />
-                            <p className="text-xs font-medium text-gray-700">Xuất trình mã này tại cổng check-in</p>
-                            {ticket.ticketCode && (
-                                <p className="break-all font-mono text-[11px] text-gray-400">{ticket.ticketCode}</p>
-                            )}
+                            <p className="text-xs font-medium text-gray-700">
+                                Xuất trình mã này tại cổng check-in
+                            </p>
                         </div>
-                    ) : (
-                        <p className="flex items-start gap-2 rounded-xl bg-gray-50 px-4 py-3 text-xs leading-relaxed text-gray-500">
-                            <Info className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-                            <span>
-                                {isCheckedIn
-                                    ? "Vé này đã được check-in nên không còn mã QR để xuất trình."
-                                    : isResaleSold
-                                      ? "Vé này đã được bán lại cho người mua trên sàn bán lại."
-                                      : isLocked
-                                        ? "Vé đang bị khóa nên chưa xuất trình QR được. Vé sẽ mở lại khi tin bán lại bị hủy hoặc giao dịch bán lại hoàn tất."
-                                        : "Vé này không còn hiệu lực để xuất trình tại cổng check-in."}
-                            </span>
-                        </p>
                     )}
                 </div>
             )}

@@ -587,6 +587,7 @@ function SeatMapEditor({
                     {selectedZone ? (
                         <ZonePropertiesPanel
                             zone={selectedZone}
+                            allZones={zones}
                             selectedCount={selectedZoneIds.length}
                             onChange={updateZone}
                             onClose={() => selectZone(null)}

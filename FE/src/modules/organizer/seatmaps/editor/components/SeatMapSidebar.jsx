@@ -6,7 +6,7 @@ import {
 } from "../../../../../utils/canvas/shapeGeometry";
 import ZoneShapeIcon from "../components/ZoneShapeIcon";
 import PolygonPresetPicker from "./PolygonPresetPicker";
-import { generateSlug } from "../../../../../utils/generateSlug";
+import { allocateNewZoneIdentities } from "../../../../../utils/seats/zoneIdentity";
 import {
     DEFAULT_SHAPE,
     GRID_SIZE,
@@ -40,7 +40,6 @@ function SeatMapSidebar({
     const newShapeRef = useRef(DEFAULT_SHAPE);
     const [newPreset, setNewPreset] = useState(null);
     const newPresetRef = useRef(null);
-    const zoneCounterRef = useRef(0);
 
     const handleSelectShape = (shape) => {
         newShapeRef.current = shape;
@@ -61,13 +60,15 @@ function SeatMapSidebar({
     };
 
     const handleAdd = (type) => {
-        if (zoneCounterRef.current < zones.length) {
-            zoneCounterRef.current = zones.length;
-        }
+        const [identity] = allocateNewZoneIdentities(
+            zones,
+            [{ name: type === "STAGE" ? "Sân khấu" : "Khu vực" }]
+        );
 
-        zoneCounterRef.current += 1;
-
-        const seq = zoneCounterRef.current;
+        const seq = Number(identity.code.match(/\d+$/)?.[0]) || 1;
+        const isFirstStage =
+            type === "STAGE" &&
+            !zones.some((zone) => zone.type === "STAGE");
         const zoneShape = newShapeRef.current;
         const preset = newPresetRef.current;
 
@@ -83,17 +84,14 @@ function SeatMapSidebar({
         const width = Math.max(typeSize.width, shapeSize.width);
         const height = Math.max(typeSize.height, shapeSize.height);
 
-        const zoneName =
-            type === "STAGE"
-                ? seq === 1
-                    ? "Sân khấu"
-                    : `Sân khấu ${seq}`
-                : `Khu vực ${seq}`;
+        const zoneName = isFirstStage
+            ? "Sân khấu"
+            : identity.name;
 
         onAddZone({
             id: `new-${seq}`,
             name: zoneName,
-            code: generateSlug(zoneName),
+            code: identity.code,
             color:
                 type === "STAGE"
                     ? "#334155"

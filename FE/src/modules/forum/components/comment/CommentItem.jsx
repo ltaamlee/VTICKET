@@ -16,12 +16,20 @@ function countAllReplies(comment) {
     );
 }
 
+function containsComment(comment, targetId) {
+    if (!targetId || !Array.isArray(comment?.replies)) return false;
+    return comment.replies.some(
+        (reply) => reply.id === targetId || containsComment(reply, targetId)
+    );
+}
+
 function CommentItem({
     comment,
     postId,
     eventOrganizerId = null,
     depth = 0,
     parentAuthorName = null,
+    targetCommentId = null,
     activeReplyCommentId = null,
     onActiveReplyChange,
     isAuthenticated = false,
@@ -32,10 +40,29 @@ function CommentItem({
 }) {
     const replyFormId = useId();
     const showReplyForm = activeReplyCommentId === comment.id;
-    const [showReplies, setShowReplies] = useState(false);
+    const [showReplies, setShowReplies] = useState(() =>
+        containsComment(comment, targetCommentId)
+    );
     const [isEditing, setIsEditing] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
     const menuRef = useRef(null);
+    const commentRef = useRef(null);
+
+    const isTargetComment = Boolean(targetCommentId && comment.id === targetCommentId);
+
+    useEffect(() => {
+        if (targetCommentId && containsComment(comment, targetCommentId)) {
+            setShowReplies(true);
+        }
+    }, [targetCommentId, comment]);
+
+    useEffect(() => {
+        if (!isTargetComment || !commentRef.current) return;
+        const id = requestAnimationFrame(() => {
+            commentRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        return () => cancelAnimationFrame(id);
+    }, [isTargetComment]);
 
     useEffect(() => {
         if (!menuOpen) return;
@@ -114,7 +141,13 @@ function CommentItem({
     );
 
     return (
-        <div id={`comment-${comment.id}`} className="space-y-2">
+        <div
+            ref={commentRef}
+            id={`comment-${comment.id}`}
+            className={`space-y-2 transition-colors ${
+                isTargetComment ? "rounded-xl bg-blue-50/70 px-3 py-1 ring-1 ring-blue-200" : ""
+            }`}
+        >
             {comment.isPlaceholder ? (
                 <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm italic text-slate-500">
                     {comment.content || "Bình luận này đã bị ẩn hoặc xóa."}
@@ -267,6 +300,7 @@ function CommentItem({
                             parentAuthorName={
                                 comment.isPlaceholder ? null : comment.author?.name || null
                             }
+                            targetCommentId={targetCommentId}
                             activeReplyCommentId={activeReplyCommentId}
                             onActiveReplyChange={onActiveReplyChange}
                             isAuthenticated={isAuthenticated}

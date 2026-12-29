@@ -7,13 +7,13 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
     const [user, setUser] = useState(() => {
         try {
-        const savedUser = localStorage.getItem("user");
-        return savedUser ? JSON.parse(savedUser) : null;
+            const savedUser = localStorage.getItem("user");
+            return savedUser ? JSON.parse(savedUser) : null;
         } catch {
-        localStorage.removeItem("user");
-        return null;
+            localStorage.removeItem("user");
+            return null;
         }
-});
+    });
 
     const [token, setToken] = useState(
         () => localStorage.getItem("token") || null
@@ -53,7 +53,7 @@ export function AuthProvider({ children }) {
     }
 
     const logout = () => {
-        logoutApi().catch(() => {});
+        logoutApi().catch(() => { });
         localStorage.removeItem("token");
         localStorage.removeItem("user");
 
@@ -80,7 +80,7 @@ export function AuthProvider({ children }) {
 
     return (
         <AuthContext.Provider value={value}>
-        {children}
+            {children}
         </AuthContext.Provider>
     );
 }

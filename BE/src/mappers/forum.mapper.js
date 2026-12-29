@@ -12,9 +12,10 @@ class ForumMapper {
         return {
             id: author.id,
             name:
-                author.profile?.fullName ||
                 author.username ||
+                author.profile?.fullName ||
                 "Người dùng VTICKET",
+            username: author.username || null,
             ...(author.email ? { email: author.email } : {}),
             avatar: author.profile?.avatar || null,
             role: author.role?.roleName || null,

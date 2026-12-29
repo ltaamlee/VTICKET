@@ -97,8 +97,8 @@ export default function OrganizerStatusCards({
                         </div>
                     </div>
 
-                    <p className="mt-4 text-xs text-gray-500 text-center sm:text-left">
-                        ℹ️ Thời gian xét duyệt thường kéo dài từ 24 đến 48 giờ làm việc. Bạn sẽ nhận được email thông báo ngay khi hồ sơ được phê duyệt.
+                    <p className="mt-4 text-sm font-semibold text-gray-700 text-center sm:text-left leading-relaxed">
+                        Thời gian xét duyệt thường kéo dài từ 24 đến 48 giờ làm việc. Bạn sẽ nhận được email thông báo ngay khi hồ sơ được phê duyệt.
                     </p>
 
                     <div className="mt-6 flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-gray-100">

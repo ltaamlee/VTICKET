@@ -2,6 +2,7 @@ const prisma = require('../../config/prisma');
 const bcrypt = require('bcryptjs');
 const UserMapper = require('../../mappers/user.mapper');
 const uploadService = require('../../shared/upload.service');
+const { validatePassword } = require('../../shared/passwordPolicy');
 const { NotFoundException, BadRequestException } = require('../../exceptions');
 
 class UserService {
@@ -49,28 +50,30 @@ class UserService {
 
         // Validate and set username
         if (username !== undefined) {
-            if (username !== null && username !== '') {
-                const trimmedUsername = typeof username === 'string' ? username.trim() : '';
-                if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
-                    throw new BadRequestException('Tên tài khoản phải có từ 3 đến 30 ký tự');
-                }
-                if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
-                    throw new BadRequestException('Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)');
-                }
-                const existingUser = await prisma.user.findFirst({
-                    where: {
-                        username: trimmedUsername,
-                        id: { not: userId },
-                    },
-                    select: { id: true },
-                });
-                if (existingUser) {
-                    throw new BadRequestException('Tên tài khoản đã được sử dụng');
-                }
-                userData.username = trimmedUsername;
-            } else {
-                userData.username = null;
+            const trimmedUsername = typeof username === 'string' ? username.trim() : '';
+            if (!trimmedUsername) {
+                throw new BadRequestException('Tên tài khoản (username) không được để trống');
             }
+            if (trimmedUsername.length < 3 || trimmedUsername.length > 30) {
+                throw new BadRequestException('Tên tài khoản phải có từ 3 đến 30 ký tự');
+            }
+            if (!/^[a-zA-Z0-9._-]+$/.test(trimmedUsername)) {
+                throw new BadRequestException('Tên tài khoản chỉ được chứa chữ cái, số, dấu chấm (.), gạch dưới (_) và gạch ngang (-)');
+            }
+            const existingUser = await prisma.user.findFirst({
+                where: {
+                    username: {
+                        equals: trimmedUsername,
+                        mode: 'insensitive',
+                    },
+                    id: { not: userId },
+                },
+                select: { id: true },
+            });
+            if (existingUser) {
+                throw new BadRequestException('Tên tài khoản đã được sử dụng, vui lòng chọn tên khác');
+            }
+            userData.username = trimmedUsername;
         }
 
         // Validate and set fullName
@@ -157,25 +160,10 @@ class UserService {
             throw new BadRequestException('Vui lòng nhập mật khẩu hiện tại');
         }
 
-        if (!newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
-            throw new BadRequestException('Mật khẩu mới phải có tối thiểu 8 ký tự');
-        }
-
-        if (!/[A-Z]/.test(newPassword)) {
-            throw new BadRequestException('Mật khẩu mới phải chứa ít nhất 1 chữ cái in hoa');
-        }
-
-        if (!/[0-9]/.test(newPassword)) {
-            throw new BadRequestException('Mật khẩu mới phải chứa ít nhất 1 chữ số');
-        }
-
-        if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>\/?]/.test(newPassword)) {
-            throw new BadRequestException('Mật khẩu mới phải chứa ít nhất 1 ký tự đặc biệt (!@#$%^&*...)');
-        }
-
-        if (newPassword !== confirmPassword) {
-            throw new BadRequestException('Mật khẩu mới và xác nhận mật khẩu không khớp');
-        }
+        await validatePassword(newPassword, confirmPassword, {
+            label: 'Mật khẩu mới',
+            mismatchMessage: 'Mật khẩu mới và xác nhận mật khẩu không khớp',
+        });
 
         if (currentPassword === newPassword) {
             throw new BadRequestException('Mật khẩu mới không được trùng với mật khẩu hiện tại');

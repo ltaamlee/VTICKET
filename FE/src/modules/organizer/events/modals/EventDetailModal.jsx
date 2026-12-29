@@ -21,6 +21,7 @@ import {
     getSeatMapDetail as getAdminSeatMapDetail,
 } from "../../../admin/services/eventService";
 
+import LocationLink from "../../../../components/common/LocationLink";
 import EventSeatMapTab from "./EventSeatMapTab";
 import { isOnlineEvent } from "../../../../utils/eventType";
 

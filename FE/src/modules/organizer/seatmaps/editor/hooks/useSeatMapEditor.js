@@ -25,6 +25,7 @@ import {
 } from "../../../../../utils/canvas/canvasGeometry";
 import { combineZones, splitZones } from "../../../../../utils/canvas/booleanOperations";
 import { convertSeatKeys } from "../../../../../utils/seats/seatKeys";
+import { allocateNewZoneIdentities } from "../../../../../utils/seats/zoneIdentity";
 
 /**
  * Toàn bộ logic cho modal chỉnh sửa sơ đồ ghế:
@@ -220,7 +221,18 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
             id: nextZoneId(),
         }));
 
-        commit(newZones);
+        // Tự sinh lại tên + mã hiển thị theo thứ tự số còn trống,
+        // không giữ nguyên mã của sơ đồ nguồn (tránh trùng / bỏ sót số khi xoá).
+        const identities = allocateNewZoneIdentities(
+            [],
+            newZones
+        );
+        const renamedZones = newZones.map((zone, index) => ({
+            ...zone,
+            ...identities[index],
+        }));
+
+        commit(renamedZones);
 
         if (
             source.canvasWidth &&
@@ -490,13 +502,18 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         // Clipboard có thể chứa 1 zone hoặc nhiều zone.
         const sources = Array.isArray(source) ? source : [source];
 
+        const allocated = allocateNewZoneIdentities(
+            zonesRef.current,
+            sources
+        );
+
         const newZones = sources.map((item, index) => {
             const offset = (index + 1) * GRID_SIZE * 2;
 
             return {
                 ...item,
+                ...allocated[index],
                 id: nextZoneId(),
-                name: `${item.name} (bản sao)`,
                 // Dịch sang phải một chút cho dễ phân biệt.
                 posX: Math.min(
                     item.posX + offset,
@@ -525,10 +542,15 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
         if (selected.length === 0) return false;
 
-        const newZones = selected.map((zone) => ({
+        const allocated = allocateNewZoneIdentities(
+            zonesRef.current,
+            selected
+        );
+
+        const newZones = selected.map((zone, index) => ({
             ...zone,
+            ...allocated[index],
             id: nextZoneId(),
-            name: `${zone.name} (bản sao)`,
             posX: Math.min(
                 zone.posX + GRID_SIZE * 2,
                 Math.max(0, canvasWidth - zone.width)
@@ -561,10 +583,15 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
             if (!zone) return false;
 
+            const [allocated] = allocateNewZoneIdentities(
+                zonesRef.current,
+                [zone]
+            );
+
             const newZone = {
                 ...zone,
+                ...allocated,
                 id: nextZoneId(),
-                name: `${zone.name} (bản sao)`,
                 posX: Math.min(
                     zone.posX + GRID_SIZE * 2,
                     Math.max(0, canvasWidth - zone.width)

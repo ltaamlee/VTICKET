@@ -28,6 +28,7 @@ function FormPanel({
     footer,
     loading = false,
     error = "",
+    noValidate = false,
     size = "md",
     submitText = "Lưu",
     cancelText = "Hủy",
