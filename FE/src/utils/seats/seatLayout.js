@@ -87,6 +87,7 @@ export function buildSeatCells({
     height = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
     gap = 0,
@@ -99,6 +100,8 @@ export function buildSeatCells({
 
     const removed = createKeySet(removedSeats);
     const blocked = createKeySet(blockedSeats);
+    const types =
+        seatTypes && typeof seatTypes === "object" ? seatTypes : {};
 
     const empty = {
         rows,
@@ -169,6 +172,7 @@ export function buildSeatCells({
                     : numberMap.get(key) || String(col + 1),
 
                 blocked: blocked.has(key),
+                seatType: types[key] || "STANDARD",
                 removed: isRemoved,
 
                 // Toạ độ tương đối trong Zone.
@@ -246,6 +250,7 @@ export function buildSeatLayout({
     height = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
 }) {
@@ -256,6 +261,7 @@ export function buildSeatLayout({
         height,
         removedSeats,
         blockedSeats,
+        seatTypes,
         numberingMode,
         numberingConfig,
         gap: 0,
@@ -276,6 +282,7 @@ export function buildSeatGrid({
     seatPerRow = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
 }) {
@@ -284,6 +291,7 @@ export function buildSeatGrid({
         seatPerRow,
         removedSeats,
         blockedSeats,
+        seatTypes,
         numberingMode,
         numberingConfig,
     });

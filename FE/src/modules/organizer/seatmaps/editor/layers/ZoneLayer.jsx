@@ -2,6 +2,10 @@ import { memo, useMemo } from "react";
 import { Group } from "react-konva";
 
 import { buildSeatLayout } from "../../../../../utils/seats/seatLayout";
+import {
+    buildRemovedSeatHoles,
+    mergeZoneHoles,
+} from "../../../../../utils/seats/removedSeatHoles";
 import { ZONE_TYPE_LABEL } from "../../../../../constants/seatmapConstants";
 
 import ZoneShape from "../shapes/ZoneShape";
@@ -78,6 +82,7 @@ function ZoneLayer({
             height,
             removedSeats: zone.removedSeats,
             blockedSeats: zone.blockedSeats,
+            seatTypes: zone.seatTypes,
             numberingMode: zone.numberingMode,
             numberingConfig: zone.numberingConfig,
         });
@@ -89,17 +94,43 @@ function ZoneLayer({
 
     const seatCells = seatLayout?.cells || [];
     const removedSeatCells = seatLayout?.removedCells || [];
-    const seatClipBounds = seatLayout?.contentBounds || null;
 
-    // Khi có ghế bị xoá, đường bao zone được cắt theo khung còn lại.
-    const hasRemovedSeats = removedSeatCells.length > 0;
+    // Vết khuyết theo từng ô ghế đã xoá (cả canvas & preview dùng chung).
+    const removedSeatHoles = useMemo(
+        () =>
+            isStage || zone?.type !== "SEATED"
+                ? []
+                : buildRemovedSeatHoles({
+                      rowCount: zone?.rowCount,
+                      seatPerRow: zone?.seatPerRow,
+                      width,
+                      height,
+                      removedSeats: zone?.removedSeats,
+                      gap: 0,
+                  }),
+        [
+            isStage,
+            zone?.type,
+            zone?.rowCount,
+            zone?.seatPerRow,
+            zone?.removedSeats,
+            width,
+            height,
+        ]
+    );
 
-    // Vùng đặt nhãn: căn giữa phần còn lại của khối.
+    // Gộp lỗ thiết kế (zone.holes) với lỗ do xoá ghế.
+    const effectiveHoles = useMemo(
+        () => mergeZoneHoles(zone?.holes, removedSeatHoles),
+        [zone?.holes, removedSeatHoles]
+    );
+
+    // Vùng đặt nhãn: căn giữa phần ghế còn lại.
     const labelBounds = useMemo(() => {
-        if (hasRemovedSeats && seatClipBounds) return seatClipBounds;
+        if (seatLayout?.contentBounds) return seatLayout.contentBounds;
 
         return { x: 0, y: 0, width, height };
-    }, [hasRemovedSeats, seatClipBounds, width, height]);
+    }, [seatLayout?.contentBounds, width, height]);
 
     // Lật gương: dùng scale âm theo trục.
     const flipX = zone?.flipX === true;
@@ -117,17 +148,6 @@ function ZoneLayer({
 
     const strokeWidth = isSelected ? 3 : 2;
 
-    // Khối bị cắt theo lưới ghế còn lại.
-    const clip =
-        hasRemovedSeats && seatClipBounds
-            ? {
-                  x: seatClipBounds.x,
-                  y: seatClipBounds.y,
-                  width: seatClipBounds.width,
-                  height: seatClipBounds.height,
-              }
-            : undefined;
-
     const handlePointerDown = (event) => {
         onPointerDown?.(event);
     };
@@ -141,40 +161,33 @@ function ZoneLayer({
             rotation={rotation}
             opacity={isDragging ? 0.8 : 1}
         >
-            <Group
-                offsetX={width / 2}
-                offsetY={height / 2}
-                scaleX={flipX ? -1 : 1}
-                scaleY={flipY ? -1 : 1}
-            >
-                {/* Thân hình khu vực (cắt theo lưới ghế còn lại) */}
-                <Group clip={clip}>
-                    {isStage ? (
-                        <StageShape
-                            shape={zone.shape}
-                            width={width}
-                            height={height}
-                            points={zone.points}
-                            holes={zone.holes}
-                            color={zone.color || "#334155"}
-                            stroke={stroke}
-                            strokeWidth={strokeWidth}
-                            listening={false}
-                        />
-                    ) : (
-                        <ZoneShape
-                            shape={zone.shape}
-                            width={width}
-                            height={height}
-                            points={zone.points}
-                            holes={zone.holes}
-                            color={zone.color || "#3b82f6"}
-                            stroke={stroke}
-                            strokeWidth={strokeWidth}
-                            listening={false}
-                        />
-                    )}
-                </Group>
+            <Group offsetX={width / 2} offsetY={height / 2}>
+                {/* Thân hình khu vực (có lỗ cắt theo từng ô đã xoá) */}
+                {isStage ? (
+                    <StageShape
+                        shape={zone.shape}
+                        width={width}
+                        height={height}
+                        points={zone.points}
+                        holes={effectiveHoles}
+                        color={zone.color || "#334155"}
+                        stroke={stroke}
+                        strokeWidth={strokeWidth}
+                        listening={false}
+                    />
+                ) : (
+                    <ZoneShape
+                        shape={zone.shape}
+                        width={width}
+                        height={height}
+                        points={zone.points}
+                        holes={effectiveHoles}
+                        color={zone.color || "#3b82f6"}
+                        stroke={stroke}
+                        strokeWidth={strokeWidth}
+                        listening={false}
+                    />
+                )}
 
                 {/* Lớp trong suốt bắt sự kiện chọn / kéo cho toàn khối.
                     Đặt SAU lớp ghế để ô ghế vẫn bấm được. */}
@@ -183,27 +196,12 @@ function ZoneLayer({
                     width={width}
                     height={height}
                     points={zone.points}
-                    holes={zone.holes}
+                    holes={effectiveHoles}
                     color="rgba(0,0,0,0)"
                     stroke="rgba(0,0,0,0)"
                     strokeWidth={0}
                     onPointerDown={handlePointerDown}
                 />
-
-                {/* Đường bao của phần ghế còn lại */}
-                {hasRemovedSeats && seatClipBounds && (
-                    <ZoneShape
-                        shape="RECTANGLE"
-                        width={seatClipBounds.width}
-                        height={seatClipBounds.height}
-                        x={seatClipBounds.x}
-                        y={seatClipBounds.y}
-                        color="rgba(0,0,0,0)"
-                        stroke={stroke}
-                        strokeWidth={strokeWidth}
-                        listening={false}
-                    />
-                )}
 
                 {/* Các ô ghế */}
                 {(seatCells.length > 0 || removedSeatCells.length > 0) && (
@@ -238,7 +236,9 @@ function ZoneLayer({
                     </Group>
                 )}
 
-                {/* Tên + số chỗ */}
+                {/* Tên + số chỗ.
+                    Nằm trong cùng hệ toạ độ offset với khối hình; khi lật gương
+                    thì đảo toạ độ nhãn để chữ vẫn đọc được bình thường. */}
                 <TextShape
                     name={zone.name || ""}
                     code={zone.code || ""}
@@ -250,8 +250,8 @@ function ZoneLayer({
                               ? ZONE_TYPE_LABEL.STAGE
                               : `${capacity} chỗ`
                     }
-                    x={labelBounds.x}
-                    y={labelBounds.y}
+                    x={flipX ? width - (labelBounds.x + labelBounds.width) : labelBounds.x}
+                    y={flipY ? height - (labelBounds.y + labelBounds.height) : labelBounds.y}
                     width={labelBounds.width}
                     height={labelBounds.height}
                     listening={false}

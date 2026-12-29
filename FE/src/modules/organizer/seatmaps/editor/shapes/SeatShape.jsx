@@ -11,26 +11,35 @@ function SeatShape({
 }) {
     const isRemoved = Boolean(cell?.removed);
     const isBlocked = Boolean(cell?.blocked);
+    const seatType = cell?.seatType || "STANDARD";
+
+    // Ô đã xoá: không vẽ bóng / vòng tròn đứt nét lên canvas,
+    // chỉ để lại vết khuyết thật từ lỗ cắt của hình zone.
+    if (isRemoved) return null;
 
     // Ghế trong editor dùng ô tròn giống trang đặt vé.
     // Khoảng hở nhỏ giúp từng ghế tách biệt trực quan hơn.
     const inset = Math.max(1, Math.min(3, size * 0.12));
     const radius = Math.max(1, (size - inset * 2) / 2);
 
-    const fill = isRemoved
-        ? "rgba(255,255,255,0.08)"
-        : isBlocked
-          ? "rgba(15,23,42,0.65)"
-          : "rgba(255,255,255,0.95)";
+    const fill = isBlocked
+        ? "rgba(15,23,42,0.65)"
+        : seatType === "VIP"
+          ? "rgba(233,213,255,0.95)"
+          : seatType === "WHEELCHAIR"
+            ? "rgba(165,243,252,0.95)"
+            : "rgba(255,255,255,0.95)";
 
-    const stroke = isRemoved
-        ? "rgba(248,113,113,0.85)"
-        : isBlocked
-          ? "rgba(255,255,255,0.4)"
-          : "rgba(255,255,255,0.8)";
+    const stroke = isBlocked
+        ? "rgba(255,255,255,0.4)"
+        : seatType === "VIP"
+          ? "rgba(168,85,247,0.9)"
+          : seatType === "WHEELCHAIR"
+            ? "rgba(8,145,178,0.9)"
+            : "rgba(255,255,255,0.8)";
 
     const numberColor = isBlocked ? "rgba(255,255,255,0.55)" : "#0f172a";
-    const showLabel = size >= 16 && !isRemoved;
+    const showLabel = size >= 16;
     const fontSize = Math.max(6, Math.min(10, Math.floor(radius * 0.75)));
 
     return (
@@ -54,7 +63,6 @@ function SeatShape({
                 fill={fill}
                 stroke={stroke}
                 strokeWidth={1}
-                dash={isRemoved ? [3, 2] : undefined}
             />
 
             {/* Hiển thị số ghế */}

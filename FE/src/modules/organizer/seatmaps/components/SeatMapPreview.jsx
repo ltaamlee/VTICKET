@@ -9,6 +9,10 @@ import {
     buildSeatCells,
     SEAT_GAP,
 } from "../../../../utils/seats/seatLayout";
+import {
+    buildRemovedSeatHoles,
+    mergeZoneHoles,
+} from "../../../../utils/seats/removedSeatHoles";
 import { ZONE_TYPE_LABEL } from "../../../../constants/seatmapConstants";
 
 function truncate(text, max = 22) {
@@ -122,12 +126,27 @@ export default function SeatMapPreview({
                         const color = zone.color || "#3b82f6";
                         const isStage = zone.type === "STAGE";
 
+                        const removedSeatHoles = !isStage &&
+                            zone.type === "SEATED"
+                            ? buildRemovedSeatHoles({
+                                  rowCount: zone.rowCount,
+                                  seatPerRow: zone.seatPerRow,
+                                  width,
+                                  height,
+                                  removedSeats: zone.removedSeats,
+                                  gap: SEAT_GAP,
+                              })
+                            : [];
+
                         const shape = buildShape({
                             shape: zone.shape,
                             width,
                             height,
                             points: zone.points,
-                            holes: zone.holes,
+                            holes: mergeZoneHoles(
+                                zone.holes,
+                                removedSeatHoles
+                            ),
                         });
 
                         const cx = posX + width / 2;
@@ -156,7 +175,9 @@ export default function SeatMapPreview({
                                   )
                                 : Number(zone.capacity) || 0
                             : null;
-s
+
+                        // Lật gương chỉ áp dụng cho hình & lưới ghế,
+                        // không lật nhãn/chữ số (dùng transform ngược).
                         const seatLayout =
                             zone.type === "SEATED"
                                 ? buildSeatCells({
@@ -166,32 +187,23 @@ s
                                       height,
                                       removedSeats: zone.removedSeats,
                                       blockedSeats: zone.blockedSeats,
+                                      seatTypes: zone.seatTypes,
+                                      numberingMode: zone.numberingMode,
+                                      numberingConfig: zone.numberingConfig,
                                       gap: SEAT_GAP,
                                   })
                                 : null;
 
                         const seatRects = seatLayout?.cells || [];
-                        const seatContentBounds =
-                            seatLayout?.contentBounds || null;
-
-                        const hasRemovedSeats =
-                            Array.isArray(zone.removedSeats) &&
-                            zone.removedSeats.length > 0;
-
-                        const clipShape =
-                            hasRemovedSeats && seatContentBounds
-                                ? `inset(${seatContentBounds.y}px ${Math.max(
-                                      0,
-                                      width -
-                                          seatContentBounds.x -
-                                          seatContentBounds.width
-                                  )}px ${Math.max(
-                                      0,
-                                      height -
-                                          seatContentBounds.y -
-                                          seatContentBounds.height
-                                  )}px ${seatContentBounds.x}px)`
-                                : undefined;
+                        const labelBounds =
+                            seatLayout?.contentBounds || {
+                                x: 0,
+                                y: 0,
+                                width,
+                                height,
+                            };
+                        const labelCx = posX + labelBounds.x + labelBounds.width / 2;
+                        const labelCy = posY + labelBounds.y + labelBounds.height / 2;
 
                         const transform = [
                             rotation
@@ -202,8 +214,21 @@ s
                             .filter(Boolean)
                             .join(" ");
 
-                        // Id của vùng cắt (clip) cho khu vực này.
-                        const clipId = `seat-clip-${zone.id}`;
+                        // Chữ luôn đọc được ngay cả khi khối bị lật gương:
+                        // áp dụng lại phép lật quanh tâm để triệt tiêu scale âm.
+                        const textTransform = flipTransform
+                            ? [
+                                  zone.flipX
+                                      ? `translate(${cx * 2} 0) scale(-1 1)`
+                                      : "",
+                                  zone.flipY
+                                      ? `translate(0 ${cy * 2}) scale(1 -1)`
+                                      : "",
+                              ]
+                                  .filter(Boolean)
+                                  .join(" ")
+                            : undefined;
+
                         const bookingZone = bookingInteraction?.zones[zone.id];
                         const zoneEnabled = bookingZone?.enabled && !bookingInteraction.disabled;
 
@@ -214,39 +239,7 @@ s
                                     transform || undefined
                                 }
                             >
-                                {/* Cắt đường bao khu vực theo các ghế còn lại */}
-                                {clipShape && (
-                                    <defs>
-                                        <clipPath
-                                            id={clipId}
-                                            clipPathUnits="userSpaceOnUse"
-                                        >
-                                            <rect
-                                                x={
-                                                    posX +
-                                                    seatContentBounds.x
-                                                }
-                                                y={
-                                                    posY +
-                                                    seatContentBounds.y
-                                                }
-                                                width={
-                                                    seatContentBounds.width
-                                                }
-                                                height={
-                                                    seatContentBounds.height
-                                                }
-                                            />
-                                        </clipPath>
-                                    </defs>
-                                )}
-
                                 <g
-                                    clipPath={
-                                        clipShape
-                                            ? `url(#${clipId})`
-                                            : undefined
-                                    }
                                     role={bookingZone ? "button" : undefined}
                                     tabIndex={zoneEnabled ? 0 : undefined}
                                     aria-label={bookingZone ? `Khu vực ${zone.name}` : undefined}
@@ -288,6 +281,7 @@ s
                                                 fillOpacity={0.85}
                                                 stroke={bookingZone?.active ? "#34d399" : "rgba(255,255,255,0.9)"}
                                                 strokeWidth={bookingZone?.active ? 4 : 2}
+                                                fillRule="evenodd"
                                             />
                                         )}
 
@@ -322,6 +316,7 @@ s
                                         )}
                                     </>
                                 )}
+
                                 </g>
 
                                 {/* Lưới ghế bên trong khu vực */}
@@ -365,8 +360,9 @@ s
                                 })}
 
                                 {(!bookingInteraction || bookingInteraction.mode !== "MANUAL" || isStage || zone.type !== "SEATED") && <text
-                                    x={cx}
-                                    y={cy}
+                                    x={labelCx}
+                                    y={labelCy}
+                                    transform={textTransform}
                                     textAnchor="middle"
                                     dominantBaseline="middle"
                                     className="pointer-events-none select-none"
@@ -385,8 +381,9 @@ s
                                 {/* Capacity */}
                                 {showCapacity && !isStage && (
                                     <text
-                                        x={cx}
-                                        y={cy + 17}
+                                        x={labelCx}
+                                        y={labelCy + 17}
+                                        transform={textTransform}
                                         textAnchor="middle"
                                         dominantBaseline="middle"
                                         className="pointer-events-none select-none"
@@ -406,8 +403,9 @@ s
 
                                 {isStage && (
                                     <text
-                                        x={cx}
-                                        y={cy + 17}
+                                        x={labelCx}
+                                        y={labelCy + 17}
+                                        transform={textTransform}
                                         textAnchor="middle"
                                         dominantBaseline="middle"
                                         className="pointer-events-none select-none"

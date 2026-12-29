@@ -370,47 +370,37 @@ function EventDetailModal({
                 bodyClassName="p-0"
                 footerClassName="shrink-0 bg-white px-6 py-4"
                 closeButtonClassName="shrink-0 rounded-lg p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-700"
-            headerExtra={
-                <div className="shrink-0 px-6">
-                    <Tabs
-                        tabs={[
-                            {
-                                id: TAB_INFO,
-                                label: "Thông tin sự kiện",
-                                icon: FileText,
-                            },
-                            ...(!isOnline
-                                ? [{
-                                    id: TAB_SEAT_MAP,
-                                    label: "Sơ đồ ghế",
-                                    icon: Armchair,
-                                }]
-                                : []),
-                            ...(!isAdmin
-                                ? [{
-                                    id: TAB_RESALE,
-                                    label: "Bán lại vé",
-                                    icon: Repeat2,
-                                }]
-                                : []),
-                        ]}
-                        activeTab={activeTab}
-                        onChange={setActiveTab}
-                    />
-                </div>
-            }
-            footer={
-                <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                    <div className="text-xs text-gray-500">
-                        {showSubmit &&
-                            (isPending
-                                ? "Sự kiện đã gửi và đang chờ Admin xét duyệt."
-                                : canSubmit
-                                    ? "Sự kiện chưa được gửi phê duyệt."
-                                    : "")}
+                headerExtra={
+                    <div className="shrink-0 px-6">
+                        <Tabs
+                            tabs={[
+                                {
+                                    id: TAB_INFO,
+                                    label: "Thông tin sự kiện",
+                                    icon: FileText,
+                                },
+                                ...(!isOnline
+                                    ? [{
+                                        id: TAB_SEAT_MAP,
+                                        label: "Sơ đồ ghế",
+                                        icon: Armchair,
+                                    }]
+                                    : []),
+                                ...(!isAdmin
+                                    ? [{
+                                        id: TAB_RESALE,
+                                        label: "Bán lại vé",
+                                        icon: Repeat2,
+                                    }]
+                                    : []),
+                            ]}
+                            activeTab={activeTab}
+                            onChange={setActiveTab}
+                        />
                     </div>
-
-                    <div className="flex items-center gap-3">
+                }
+                footer={
+                    <div className="flex w-full flex-wrap items-center justify-end gap-3">
                         <Button
                             type="button"
                             variant="secondary"
@@ -443,7 +433,6 @@ function EventDetailModal({
                             </Button>
                         )}
 
-                        {/* ADMIN: duyệt / từ chối ngay trong modal */}
                         {isAdmin && isPending && (
                             <>
                                 <Button
@@ -468,379 +457,397 @@ function EventDetailModal({
                             </>
                         )}
                     </div>
-                </div>
-            }
-        >
-            {activeTab === TAB_INFO && (
-            <div className="space-y-6 p-6">
-                {/* APPROVAL INFORMATION */}
-                {isPending && (
-                    <Alert variant="warning" title="Sự kiện đang chờ phê duyệt">
-                        {isAdmin
-                            ? "Hãy kiểm tra thông tin, sơ đồ ghế và giá vé trước khi duyệt hoặc từ chối."
-                            : "Sự kiện đã được gửi đến Admin. Vui lòng chờ kết quả xét duyệt."}
-                    </Alert>
-                )}
-
-                {/* EVENT OVERVIEW */}
-                <div className="flex items-center gap-4 border-b border-gray-100 pb-5">
-                    {thumbnailUrl ? (
-                        <button
+                } footer={
+                    <div className="flex w-full flex-wrap items-center justify-end gap-3">
+                        <Button
                             type="button"
-                            onClick={() =>
-                                setPreviewImage({
-                                    url: thumbnailUrl,
-                                    title: `Ảnh thumbnail ${event.name}`,
-                                })
-                            }
-                            className="group relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
-                            title="Nhấn để xem ảnh thumbnail"
+                            variant="secondary"
+                            onClick={onClose}
+                            disabled={loading}
                         >
-                            <img
-                                src={thumbnailUrl}
-                                alt={event.name}
-                                className="h-full w-full object-contain"
-                            />
-                            <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
-                                <ZoomIn size={18} />
-                            </span>
-                        </button>
-                    ) : (
-                        <div className="flex h-32 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-gray-100 text-gray-400">
-                            <ImageIcon size={24} />
-                            <span className="text-[10px]">
-                                Chưa có ảnh
-                            </span>
-                        </div>
-                    )}
+                            Đóng
+                        </Button>
 
-                    <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-                        <div>
-                            <span
-                                className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_TONES[status.tone]?.soft || "bg-slate-100 text-slate-700"}`}
+                        {canSubmit && (
+                            <Button
+                                type="button"
+                                variant="primary"
+                                onClick={handleSubmit}
+                                disabled={loading}
                             >
-                                {status.label}
-                            </span>
-                        </div>
+                                <Send size={16} />
+                                {loading ? "Đang gửi..." : "Gửi phê duyệt"}
+                            </Button>
+                        )}
 
-                        <h3 className="truncate text-xl font-semibold text-gray-900">
-                            {event.name}
-                        </h3>
+                        {showSubmit && isPending && (
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                disabled
+                            >
+                                <ClipboardCheck size={16} />
+                                Đã gửi phê duyệt
+                            </Button>
+                        )}
 
-                        {event.slug && (
-                            <div className="flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
-                                <Link size={13} className="shrink-0" />
-                                <span className="truncate">
-                                    /events/{event.slug}
-                                </span>
-                            </div>
+                        {isAdmin && isPending && (
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="danger"
+                                    onClick={onReject}
+                                    disabled={loading}
+                                >
+                                    <X size={16} />
+                                    Từ chối
+                                </Button>
+
+                                <Button
+                                    type="button"
+                                    variant="success"
+                                    onClick={onApprove}
+                                    disabled={loading}
+                                >
+                                    <ClipboardCheck size={16} />
+                                    Duyệt sự kiện
+                                </Button>
+                            </>
                         )}
                     </div>
-                </div>
+                }
+            >
+                {activeTab === TAB_INFO && (
+                    <div className="space-y-6 p-6">
+                        {/* APPROVAL INFORMATION */}
+                        {isPending && (
+                            <Alert variant="warning" title="Sự kiện đang chờ phê duyệt">
+                                {isAdmin
+                                    ? "Hãy kiểm tra thông tin, sơ đồ ghế và giá vé trước khi duyệt hoặc từ chối."
+                                    : "Sự kiện đã được gửi đến Admin. Vui lòng chờ kết quả xét duyệt."}
+                            </Alert>
+                        )}
 
-
-                {/* BANNER */}
-                {bannerUrl && (
-                    <div className="space-y-3">
-                        <SectionTitle icon={ImageIcon}>
-                            Ảnh banner
-                        </SectionTitle>
-
-                        <button
-                            type="button"
-                            onClick={() =>
-                                setPreviewImage({
-                                    url: bannerUrl,
-                                    title: `Ảnh banner ${event.name}`,
-                                })
-                            }
-                            className="group relative block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
-                            title="Nhấn để xem ảnh banner"
-                        >
-                            <div className="flex aspect-video w-full items-center justify-center">
-                                <img
-                                    src={bannerUrl}
-                                    alt={`Banner ${event.name}`}
-                                    className="h-full w-full object-contain"
-                                />
-                            </div>
-
-                            <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
-                                <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
-                                    <ZoomIn size={14} />
-                                    Xem ảnh
-                                </span>
-                            </span>
-                        </button>
-                    </div>
-                )}
-
-                {/* THÔNG TIN CHUNG */}
-                <div className="space-y-3">
-                    <SectionTitle icon={FileText}>
-                        Thông tin sự kiện
-                    </SectionTitle>
-
-                    <div className="divide-y divide-gray-100">
-                        <Row
-                            icon={Tag}
-                            label="Danh mục"
-                            value={
-                                event.category?.name ||
-                                event.categoryName
-                            }
-                            fallback="Chưa phân loại"
-                        />
-
-                        <Row
-                            icon={isOnline ? Video : MapPin}
-                            label={isOnline ? "Hình thức tổ chức" : "Địa điểm tổ chức"}
-                            value={event.location}
-                        />
-                    </div>
-                </div>
-
-                {/* THỜI GIAN */}
-                <div className="space-y-3">
-                    <SectionTitle icon={CalendarDays}>
-                        Thời gian
-                    </SectionTitle>
-
-                    <div className="divide-y divide-gray-100">
-                        <Row
-                            icon={CalendarDays}
-                            label="Bắt đầu sự kiện"
-                            value={formatDate(event.startAt)}
-                            fallback="Chưa cập nhật"
-                        />
-
-                        <Row
-                            icon={CalendarDays}
-                            label="Kết thúc sự kiện"
-                            value={formatDate(event.endAt)}
-                            fallback="Chưa cập nhật"
-                        />
-
-                        <Row
-                            icon={Clock}
-                            label="Mở bán vé"
-                            value={
-                                [event.saleStartAt, event.saleEndAt].some(Boolean)
-                                    ? `${formatDate(event.saleStartAt)} – ${formatDate(event.saleEndAt)}`
-                                    : ""
-                            }
-                            fallback="Chưa cập nhật"
-                        />
-
-                        <Row
-                            icon={CalendarClock}
-                            label={`Suất diễn (${sessions.length})`}
-                            value={
-                                sessions.length === 0
-                                    ? "Diễn ra liên tục trong khoảng thời gian trên"
-                                    : sessions.map((session, index) =>
-                                        `Suất ${index + 1}: ${formatDate(session.startAt)} – ${formatDate(session.endAt)}`
-                                    ).join("\n")
-                            }
-                        />
-                    </div>
-                </div>
-
-                {/* BAN TỔ CHỨC - Admin cần xem để duyệt */}
-                {(isAdmin || organizer) && (
-                    <div className="space-y-3">
-                        <SectionTitle icon={Users}>
-                            Ban tổ chức
-                        </SectionTitle>
-
-                        <div className="divide-y divide-gray-100">
-                            <Row
-                                icon={Users}
-                                label="Đơn vị / người tổ chức"
-                                value={organizerName}
-                            />
-
-                            <Row
-                                icon={Mail}
-                                label="Email liên hệ"
-                                value={
-                                    organizer?.email ||
-                                    event?.contactEmail
-                                }
-                            />
-
-                            <Row
-                                icon={Phone}
-                                label="Số điện thoại"
-                                value={
-                                    event?.contactPhone ||
-                                    organizer?.phone
-                                }
-                            />
-
-                            <Row
-                                icon={ShieldCheck}
-                                label="Trạng thái xác minh"
-                                value={
-                                    organizer?.organizerProfile
-                                        ?.isVerified
-                                        ? "Đã xác minh"
-                                        : "Chưa xác minh"
-                                }
-                            />
-                        </div>
-                    </div>
-                )}
-
-                {/* LÝ DO TỪ CHỐI */}
-                {rejectReason && (
-                    <div className="space-y-3">
-                        <SectionTitle icon={AlertCircle}>
-                            Lý do từ chối
-                        </SectionTitle>
-
-                        <Alert variant="error" title="Lý do từ chối">
-                            <p className="whitespace-pre-line leading-6">
-                                {rejectReason}
-                            </p>
-                        </Alert>
-                    </div>
-                )}
-
-                {/* MÔ TẢ */}
-                <div className="space-y-3">
-                    <SectionTitle icon={FileText}>
-                        Mô tả sự kiện
-                    </SectionTitle>
-
-                    <RichText
-                        html={event.description}
-                        className="text-sm leading-relaxed text-gray-700"
-                        emptyText="Chưa có mô tả."
-                    />
-                </div>
-            </div>
-            )}
-
-            {/* TAB: SƠ ĐỒ GHẾ */}
-            {!isOnline && activeTab === TAB_SEAT_MAP && (
-                <div className="space-y-5 p-6">
-                    <EventSeatMapTab
-                        event={detail || event}
-                        seatMap={seatMap}
-                        isAdmin={isAdmin}
-                    />
-                </div>
-            )}
-
-            {/* TAB: BÁN LẠI VÉ */}
-            {activeTab === TAB_RESALE && !isAdmin && (
-                <div className="space-y-6 p-6">
-                    <div
-                        className={`flex items-start gap-3 rounded-xl border p-4 ${
-                            resaleForm.resaleEnabled
-                                ? "border-emerald-200 bg-emerald-50/60"
-                                : "border-gray-200 bg-gray-50"
-                        }`}
-                    >
-                        <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
-                                resaleForm.resaleEnabled
-                                    ? "bg-emerald-100 text-emerald-600"
-                                    : "bg-gray-200 text-gray-500"
-                            }`}
-                        >
-                            <Repeat2 size={18} />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-sm font-semibold text-gray-900">
-                                    Cấu hình sàn bán lại
-                                </p>
-                                <span
-                                    className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                                        resaleForm.resaleEnabled
-                                            ? "bg-emerald-100 text-emerald-700"
-                                            : "bg-gray-200 text-gray-600"
-                                    }`}
-                                >
-                                    {resaleForm.resaleEnabled
-                                        ? "Đang bật"
-                                        : "Đã tắt"}
-                                </span>
-                            </div>
-                            <p className="mt-1 text-xs text-gray-500">
-                                Người đã mua vé có thể đăng bán lại trên sàn resale trong khung thời gian cho phép.
-                            </p>
-                        </div>
-                    </div>
-
-                    <div className="space-y-3">
-                        <SectionTitle icon={Repeat2}>
-                            Thiết lập bán lại
-                        </SectionTitle>
-
-                        <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
-                            <div className="flex items-center justify-between gap-4 p-4">
-                                <div className="min-w-0">
-                                    <label
-                                        htmlFor="resale-enabled-switch"
-                                        className="block cursor-pointer text-sm font-medium text-gray-900"
-                                    >
-                                        Cho phép bán lại vé
-                                    </label>
-                                    <p className="mt-1 text-xs text-gray-500">
-                                        Tắt để ngăn người dùng đăng bán lại vé của sự kiện này.
-                                    </p>
-                                </div>
+                        {/* EVENT OVERVIEW */}
+                        <div className="flex items-center gap-4 border-b border-gray-100 pb-5">
+                            {thumbnailUrl ? (
                                 <button
-                                    id="resale-enabled-switch"
                                     type="button"
-                                    role="switch"
-                                    aria-checked={resaleForm.resaleEnabled}
                                     onClick={() =>
-                                        setResaleForm((prev) => ({
-                                            ...prev,
-                                            resaleEnabled: !prev.resaleEnabled,
-                                        }))
+                                        setPreviewImage({
+                                            url: thumbnailUrl,
+                                            title: `Ảnh thumbnail ${event.name}`,
+                                        })
                                     }
-                                    className={`relative h-6 w-11 shrink-0 rounded-full transition ${resaleForm.resaleEnabled ? "bg-blue-600" : "bg-gray-300"}`}
+                                    className="group relative h-32 w-24 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+                                    title="Nhấn để xem ảnh thumbnail"
                                 >
-                                    <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${resaleForm.resaleEnabled ? "left-6" : "left-1"}`} />
+                                    <img
+                                        src={thumbnailUrl}
+                                        alt={event.name}
+                                        className="h-full w-full object-contain"
+                                    />
+                                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                                        <ZoomIn size={18} />
+                                    </span>
+                                </button>
+                            ) : (
+                                <div className="flex h-32 w-24 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-gray-100 text-gray-400">
+                                    <ImageIcon size={24} />
+                                    <span className="text-[10px]">
+                                        Chưa có ảnh
+                                    </span>
+                                </div>
+                            )}
+
+                            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                                <div>
+                                    <span
+                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${BADGE_TONES[status.tone]?.soft || "bg-slate-100 text-slate-700"}`}
+                                    >
+                                        {status.label}
+                                    </span>
+                                </div>
+
+                                <h3 className="truncate text-xl font-semibold text-gray-900">
+                                    {event.name}
+                                </h3>
+
+                                {event.slug && (
+                                    <div className="flex min-w-0 items-center gap-1.5 text-xs text-gray-500">
+                                        <Link size={13} className="shrink-0" />
+                                        <span className="truncate">
+                                            /events/{event.slug}
+                                        </span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+
+                        {/* BANNER */}
+                        {bannerUrl && (
+                            <div className="space-y-3">
+                                <SectionTitle icon={ImageIcon}>
+                                    Ảnh banner
+                                </SectionTitle>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPreviewImage({
+                                            url: bannerUrl,
+                                            title: `Ảnh banner ${event.name}`,
+                                        })
+                                    }
+                                    className="group relative block w-full overflow-hidden rounded-xl border border-gray-200 bg-gray-50"
+                                    title="Nhấn để xem ảnh banner"
+                                >
+                                    <div className="flex aspect-video w-full items-center justify-center">
+                                        <img
+                                            src={bannerUrl}
+                                            alt={`Banner ${event.name}`}
+                                            className="h-full w-full object-contain"
+                                        />
+                                    </div>
+
+                                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 text-white opacity-0 transition group-hover:bg-black/40 group-hover:opacity-100">
+                                        <span className="inline-flex items-center gap-1.5 rounded-lg bg-black/60 px-3 py-1.5 text-xs font-medium backdrop-blur-sm">
+                                            <ZoomIn size={14} />
+                                            Xem ảnh
+                                        </span>
+                                    </span>
                                 </button>
                             </div>
+                        )}
 
-                            <div className="p-4">
-                                <label
-                                    htmlFor="resale-end-at"
-                                    className="mb-2 block text-sm font-medium text-gray-700"
-                                >
-                                    Hạn chót bán lại
-                                </label>
-                                <input
-                                    id="resale-end-at"
-                                    type="datetime-local"
-                                    value={resaleForm.resaleEndAt}
-                                    max={toLocalDateTime(event.startAt) || undefined}
-                                    disabled={!resaleForm.resaleEnabled}
-                                    onChange={(e) => setResaleForm((prev) => ({ ...prev, resaleEndAt: e.target.value }))}
-                                    className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+                        {/* THÔNG TIN CHUNG */}
+                        <div className="space-y-3">
+                            <SectionTitle icon={FileText}>
+                                Thông tin sự kiện
+                            </SectionTitle>
+
+                            <div className="divide-y divide-gray-100">
+                                <Row
+                                    icon={Tag}
+                                    label="Danh mục"
+                                    value={
+                                        event.category?.name ||
+                                        event.categoryName
+                                    }
+                                    fallback="Chưa phân loại"
                                 />
-                                <p className="mt-1.5 text-xs text-gray-500">
-                                    Để trống = hết hạn khi sự kiện bắt đầu. Giá bán lại tối đa do Admin cấu hình.
-                                </p>
+
+                                <Row
+                                    icon={isOnline ? Video : MapPin}
+                                    label={isOnline ? "Hình thức tổ chức" : "Địa điểm tổ chức"}
+                                    value={event.location}
+                                />
                             </div>
                         </div>
-                    </div>
 
-                    <div className="flex justify-end border-t border-gray-100 pt-4">
-                        <Button type="button" variant="primary" onClick={handleSaveResale} disabled={loading || savingResale}>
-                            {savingResale ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
-                            {savingResale ? "Đang lưu..." : "Lưu cấu hình resale"}
-                        </Button>
+                        {/* THỜI GIAN */}
+                        <div className="space-y-3">
+                            <SectionTitle icon={CalendarDays}>
+                                Thời gian
+                            </SectionTitle>
+
+                            <div className="divide-y divide-gray-100">
+                                <Row
+                                    icon={CalendarDays}
+                                    label="Bắt đầu sự kiện"
+                                    value={formatDate(event.startAt)}
+                                    fallback="Chưa cập nhật"
+                                />
+
+                                <Row
+                                    icon={CalendarDays}
+                                    label="Kết thúc sự kiện"
+                                    value={formatDate(event.endAt)}
+                                    fallback="Chưa cập nhật"
+                                />
+
+                                <Row
+                                    icon={Clock}
+                                    label="Mở bán vé"
+                                    value={
+                                        [event.saleStartAt, event.saleEndAt].some(Boolean)
+                                            ? `${formatDate(event.saleStartAt)} – ${formatDate(event.saleEndAt)}`
+                                            : ""
+                                    }
+                                    fallback="Chưa cập nhật"
+                                />
+
+                                <Row
+                                    icon={CalendarClock}
+                                    label={`Suất diễn (${sessions.length})`}
+                                    value={
+                                        sessions.length === 0
+                                            ? "Diễn ra liên tục trong khoảng thời gian trên"
+                                            : sessions.map((session, index) =>
+                                                `Suất ${index + 1}: ${formatDate(session.startAt)} – ${formatDate(session.endAt)}`
+                                            ).join("\n")
+                                    }
+                                />
+                            </div>
+                        </div>
+
+                        {/* BAN TỔ CHỨC - Admin cần xem để duyệt */}
+                        {(isAdmin || organizer) && (
+                            <div className="space-y-3">
+                                <SectionTitle icon={Users}>
+                                    Ban tổ chức
+                                </SectionTitle>
+
+                                <div className="divide-y divide-gray-100">
+                                    <Row
+                                        icon={Users}
+                                        label="Đơn vị / người tổ chức"
+                                        value={organizerName}
+                                    />
+
+                                    <Row
+                                        icon={Mail}
+                                        label="Email liên hệ"
+                                        value={
+                                            organizer?.email ||
+                                            event?.contactEmail
+                                        }
+                                    />
+
+                                    <Row
+                                        icon={Phone}
+                                        label="Số điện thoại"
+                                        value={
+                                            event?.contactPhone ||
+                                            organizer?.phone
+                                        }
+                                    />
+
+                                    <Row
+                                        icon={ShieldCheck}
+                                        label="Trạng thái xác minh"
+                                        value={
+                                            organizer?.organizerProfile
+                                                ?.isVerified
+                                                ? "Đã xác minh"
+                                                : "Chưa xác minh"
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {/* LÝ DO TỪ CHỐI */}
+                        {rejectReason && (
+                            <div className="space-y-3">
+                                <SectionTitle icon={AlertCircle}>
+                                    Lý do từ chối
+                                </SectionTitle>
+
+                                <Alert variant="error" title="Lý do từ chối">
+                                    <p className="whitespace-pre-line leading-6">
+                                        {rejectReason}
+                                    </p>
+                                </Alert>
+                            </div>
+                        )}
+
+                        {/* MÔ TẢ */}
+                        <div className="space-y-3">
+                            <SectionTitle icon={FileText}>
+                                Mô tả sự kiện
+                            </SectionTitle>
+
+                            <RichText
+                                html={event.description}
+                                className="text-sm leading-relaxed text-gray-700"
+                                emptyText="Chưa có mô tả."
+                            />
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
+
+                {/* TAB: SƠ ĐỒ GHẾ */}
+                {!isOnline && activeTab === TAB_SEAT_MAP && (
+                    <div className="space-y-5 p-6">
+                        <EventSeatMapTab
+                            event={detail || event}
+                            seatMap={seatMap}
+                            isAdmin={isAdmin}
+                        />
+                    </div>
+                )}
+
+                {/* TAB: BÁN LẠI VÉ */}
+                {activeTab === TAB_RESALE && !isAdmin && (
+                    <div className="space-y-6 p-6">
+                        <div className="space-y-3">
+                            <SectionTitle icon={Repeat2}>
+                                Thiết lập bán lại
+                            </SectionTitle>
+
+                            <div className="divide-y divide-gray-100 rounded-xl border border-gray-200">
+                                <div className="flex items-center justify-between gap-4 p-4">
+                                    <div className="min-w-0">
+                                        <label
+                                            htmlFor="resale-enabled-switch"
+                                            className="block cursor-pointer text-sm font-medium text-gray-900"
+                                        >
+                                            Cho phép bán lại vé
+                                        </label>
+                                        <p className="mt-1 text-xs text-gray-500">
+                                            Tắt để ngăn người dùng đăng bán lại vé của sự kiện này.
+                                        </p>
+                                    </div>
+                                    <button
+                                        id="resale-enabled-switch"
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={resaleForm.resaleEnabled}
+                                        onClick={() =>
+                                            setResaleForm((prev) => ({
+                                                ...prev,
+                                                resaleEnabled: !prev.resaleEnabled,
+                                            }))
+                                        }
+                                        className={`relative h-6 w-11 shrink-0 rounded-full transition ${resaleForm.resaleEnabled ? "bg-blue-600" : "bg-gray-300"}`}
+                                    >
+                                        <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition ${resaleForm.resaleEnabled ? "left-6" : "left-1"}`} />
+                                    </button>
+                                </div>
+
+                                <div className="p-4">
+                                    <label
+                                        htmlFor="resale-end-at"
+                                        className="mb-2 block text-sm font-medium text-gray-700"
+                                    >
+                                        Hạn chót bán lại
+                                    </label>
+                                    <input
+                                        id="resale-end-at"
+                                        type="datetime-local"
+                                        value={resaleForm.resaleEndAt}
+                                        max={toLocalDateTime(event.startAt) || undefined}
+                                        disabled={!resaleForm.resaleEnabled}
+                                        onChange={(e) => setResaleForm((prev) => ({ ...prev, resaleEndAt: e.target.value }))}
+                                        className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:cursor-not-allowed disabled:bg-gray-50 disabled:text-gray-400"
+                                    />
+                                    <p className="mt-1.5 text-xs text-gray-500">
+                                        Để trống = hết hạn khi sự kiện bắt đầu. Giá bán lại tối đa do Admin cấu hình.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex justify-end border-t border-gray-100 pt-4">
+                            <Button type="button" variant="primary" onClick={handleSaveResale} disabled={loading || savingResale}>
+                                {savingResale ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
+                                {savingResale ? "Đang lưu..." : "Lưu cấu hình resale"}
+                            </Button>
+                        </div>
+                    </div>
+                )}
 
             </DetailPanel>
 

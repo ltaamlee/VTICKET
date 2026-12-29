@@ -346,16 +346,12 @@ class OrganizerZoneService extends BaseService {
     async createZoneForSeatMap({ tx, seatMapId, zone, zoneIndex = 0 }) {
         const normalizedZone = zoneValidationService.normalizeZone(zone);
 
-        return tx.zone.create({
-            data: {
-                seatMapId,
-                ...zoneBuilderService.buildZoneData(normalizedZone),
-                seats: zoneBuilderService.buildSeatCreateData(
-                    normalizedZone,
-                    zoneIndex
-                ),
-            },
-        });
+        return zoneBuilderService.createZoneWithSeats(
+            tx,
+            seatMapId,
+            normalizedZone,
+            zoneIndex
+        );
     }
 
     async createZonesForSeatMap({ tx, seatMapId, zones }) {
@@ -376,42 +372,305 @@ class OrganizerZoneService extends BaseService {
         return createdZones;
     }
 
+    /**
+     * Thay thế toàn bộ zone của sơ đồ.
+     */
     async replaceZonesForSeatMap({ tx, seatMapId, zones }) {
         const normalizedZones = zoneValidationService.normalizeZones(zones);
-        const linkedTicketTypes = await tx.ticketType.findMany({
-            where: { zone: { seatMapId } },
+        const existingZones = await tx.zone.findMany({
+            where: { seatMapId },
             include: {
-                _count: {
-                    select: { tickets: true, orderItems: true },
+                seats: {
+                    orderBy: [{ order: "asc" }],
+                    include: {
+                        _count: { select: { tickets: true } },
+                    },
+                },
+                ticketTypes: {
+                    include: {
+                        _count: {
+                            select: { tickets: true, orderItems: true },
+                        },
+                    },
                 },
             },
         });
 
-        if (
-            linkedTicketTypes.some(
-                (ticketType) =>
-                    ticketType.soldQuantity > 0 ||
-                    ticketType._count.tickets > 0 ||
-                    ticketType._count.orderItems > 0
-            )
-        ) {
-            this.throwError(
-                "Không thể thay đổi toàn bộ sơ đồ đã có vé hoặc đơn hàng; hãy cập nhật từng khu vực.",
-                409
-            );
+        const hasSoldActivity = existingZones.some(
+            (zone) =>
+                zone.ticketTypes.some(
+                    (ticketType) =>
+                        ticketType.soldQuantity > 0 ||
+                        ticketType._count.tickets > 0 ||
+                        ticketType._count.orderItems > 0
+                ) ||
+                zone.seats.some((seat) => seat._count.tickets > 0)
+        );
+
+        // seatAllocation chỉ có seatId dạng ObjectId (không có relation `seat`),
+        // nên lọc theo danh sách seatId của các zone hiện có.
+        const existingSeatIds = existingZones.flatMap((zone) =>
+            zone.seats.map((seat) => seat.id)
+        );
+
+        const hasHolds = existingSeatIds.length
+            ? await tx.seatAllocation.count({
+                  where: { seatId: { in: existingSeatIds } },
+              })
+            : 0;
+
+        // Trường hợp chưa có vé / giữ chỗ: giữ nguyên luồng tạo lại sạch.
+        if (!hasSoldActivity && hasHolds === 0) {
+            await tx.ticketType.deleteMany({
+                where: { zone: { seatMapId } },
+            });
+            await tx.seat.deleteMany({ where: { zone: { seatMapId } } });
+            await tx.zone.deleteMany({ where: { seatMapId } });
+
+            const createdZones = await this.createZonesForSeatMap({
+                tx,
+                seatMapId,
+                zones: normalizedZones,
+            });
+
+            await this.syncEventTicketTypes(tx, { seatMapId });
+
+            return createdZones;
         }
 
-        await tx.ticketType.deleteMany({
-            where: { zone: { seatMapId } },
-        });
-        await tx.seat.deleteMany({ where: { zone: { seatMapId } } });
-        await tx.zone.deleteMany({ where: { seatMapId } });
+        // Đã có vé / giữ chỗ: cập nhật tại chỗ, bảo vệ ghế đã bán/giữ.
+        const protectedKeysByZone = new Map();
 
-        const createdZones = await this.createZonesForSeatMap({
-            tx,
-            seatMapId,
-            zones: normalizedZones,
+        for (const zone of existingZones) {
+            const protectedKeys = new Set();
+
+            zone.seats.forEach((seat) => {
+                if (seat._count.tickets > 0) {
+                    protectedKeys.add(`${seat.rowLabel}|${seat.seatNumber}`);
+                }
+            });
+            protectedKeysByZone.set(zone.id, protectedKeys);
+        }
+
+        const allocations = await tx.seatAllocation.findMany({
+            where: {
+                seatId: { in: existingSeatIds },
+            },
+            select: { seatId: true },
         });
+
+        const seatById = new Map(
+            existingZones
+                .flatMap((zone) => zone.seats)
+                .map((seat) => [seat.id, seat])
+        );
+
+        allocations.forEach((item) => {
+            const seat = seatById.get(item.seatId);
+
+            if (!seat) return;
+            const key = `${seat.rowLabel}|${seat.seatNumber}`;
+            const keys = protectedKeysByZone.get(seat.zoneId);
+
+            if (keys) keys.add(key);
+        });
+
+        const usedZoneIds = new Set();
+        const resultZones = [];
+        const pendingSeatUpdates = [];
+        const pendingSeatCreates = [];
+
+        for (let index = 0; index < normalizedZones.length; index += 1) {
+            const desired = normalizedZones[index];
+            const matched = existingZones.find(
+                (zone) =>
+                    !usedZoneIds.has(zone.id) &&
+                    zone.name.trim().toLowerCase() ===
+                        desired.name.trim().toLowerCase()
+            );
+
+            const desiredSeats = zoneBuilderService.buildSeats(desired, index);
+            const protectedKeys = matched
+                ? protectedKeysByZone.get(matched.id)
+                : new Set();
+            const desiredKeys = new Set(
+                desiredSeats.map(
+                    (seat) => `${seat.rowLabel}|${seat.seatNumber}`
+                )
+            );
+
+            for (const key of protectedKeys) {
+                if (!desiredKeys.has(key)) {
+                    this.throwError(
+                        `Không thể xoá ghế ${key} vì đã có vé hoặc đang được giữ chỗ`,
+                        409
+                    );
+                }
+            }
+
+            // Giữ lại Seat.type / Seat.status / id của ghế đã tồn tại
+            // (đặc biệt là VIP / WHEELCHAIR và ghế đã bán).
+            const existingByKey = new Map(
+                (matched?.seats || []).map((seat) => [
+                    `${seat.rowLabel}|${seat.seatNumber}`,
+                    seat,
+                ])
+            );
+
+            const seatRows = desiredSeats.map((seat) => {
+                const key = `${seat.rowLabel}|${seat.seatNumber}`;
+                const kept = existingByKey.get(key);
+                const isProtected = protectedKeys.has(key);
+
+                return {
+                    ...(kept && (isProtected || kept.type !== "STANDARD")
+                        ? { id: kept.id }
+                        : {}),
+                    rowLabel: seat.rowLabel,
+                    seatNumber: seat.seatNumber,
+                    type: kept?.type || seat.type,
+                    status: kept?.status || seat.status,
+                    posX: seat.posX,
+                    posY: seat.posY,
+                    order: seat.order,
+                };
+            });
+
+            const zoneData = {
+                ...zoneBuilderService.buildZoneData(desired),
+                // Không hạ sức chứa thấp hơn số vé đã bán.
+                capacity: matched
+                    ? Math.max(
+                          desired.capacity,
+                          matched.ticketTypes.reduce(
+                              (sum, t) => sum + t.soldQuantity,
+                              0
+                          )
+                      )
+                    : desired.capacity,
+            };
+
+            if (matched) {
+                usedZoneIds.add(matched.id);
+
+                await tx.zone.update({
+                    where: { id: matched.id },
+                    data: zoneData,
+                });
+
+                const deletable = (matched.seats || []).filter(
+                    (seat) =>
+                        !protectedKeys.has(
+                            `${seat.rowLabel}|${seat.seatNumber}`
+                        )
+                );
+
+                if (deletable.length > 0) {
+                    await tx.seat.deleteMany({
+                        where: {
+                            id: { in: deletable.map((seat) => seat.id) },
+                        },
+                    });
+                }
+
+                for (const row of seatRows) {
+                    if (row.id) {
+                        updates.push({
+                            where: { id: row.id },
+                            data: {
+                                type: row.type,
+                                status: row.status,
+                                posX: row.posX,
+                                posY: row.posY,
+                                order: row.order,
+                            },
+                        });
+                    } else {
+                        creates.push({
+                            zoneId: matched.id,
+                            rowLabel: row.rowLabel,
+                            seatNumber: row.seatNumber,
+                            type: row.type,
+                            status: row.status,
+                            posX: row.posX,
+                            posY: row.posY,
+                            order: row.order,
+                        });
+                    }
+                }
+
+                if (updates.length > 0) {
+                    pendingSeatUpdates.push(...updates);
+                }
+                if (creates.length > 0) {
+                    pendingSeatCreates.push(...creates);
+                }
+
+                resultZones.push(
+                    await tx.zone.findUnique({ where: { id: matched.id } })
+                );
+            } else {
+                const desiredSeats = zoneBuilderService.buildSeats(
+                    desired,
+                    index
+                );
+                const created = await tx.zone.create({
+                    data: {
+                        seatMapId,
+                        ...zoneBuilderService.buildZoneData(desired),
+                    },
+                });
+
+                if (desiredSeats.length > 0) {
+                    await tx.seat.createMany({
+                        data: desiredSeats.map((seat) => ({
+                            ...seat,
+                            zoneId: created.id,
+                        })),
+                    });
+                }
+
+                resultZones.push(created);
+            }
+        }
+
+        if (pendingSeatUpdates.length > 0) {
+            await tx.seat.updateMany({ data: pendingSeatUpdates });
+        }
+        if (pendingSeatCreates.length > 0) {
+            await tx.seat.createMany({ data: pendingSeatCreates });
+        }
+
+        const obsoleteZones = existingZones.filter(
+            (zone) => !usedZoneIds.has(zone.id)
+        );
+
+        for (const zone of obsoleteZones) {
+            const hasActivity =
+                zone.ticketTypes.some(
+                    (ticketType) =>
+                        ticketType.soldQuantity > 0 ||
+                        ticketType._count.tickets > 0 ||
+                        ticketType._count.orderItems > 0
+                ) || protectedKeysByZone.get(zone.id)?.size > 0;
+
+            if (hasActivity) {
+                this.throwError(
+                    `Không thể xoá khu vực "${zone.name}" vì đã có vé hoặc đang được giữ chỗ`,
+                    409
+                );
+            }
+
+            await tx.ticketType.deleteMany({ where: { zoneId: zone.id } });
+            await tx.zone.delete({ where: { id: zone.id } });
+        }
+
+        await this.syncEventTicketTypes(tx, { seatMapId });
+
+        return resultZones;
+    }
+
+    async syncEventTicketTypes(tx, { seatMapId }) {
         const event = await tx.event.findFirst({
             where: { seatMapId },
             select: {
@@ -429,8 +688,6 @@ class OrganizerZoneService extends BaseService {
                 saleEndAt: event.saleEndAt,
             });
         }
-
-        return createdZones;
     }
 
     async syncTicketTypesForEvent(

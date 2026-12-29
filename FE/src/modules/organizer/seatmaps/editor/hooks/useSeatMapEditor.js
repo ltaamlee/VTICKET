@@ -26,8 +26,7 @@ import {
 import { combineZones, splitZones } from "../../../../../utils/canvas/booleanOperations";
 import { convertSeatKeys } from "../../../../../utils/seats/seatKeys";
 
-/**
- * Toàn bộ logic cho modal chỉnh sửa sơ đồ ghế:
+/*
  *  - state danh sách khu vực
  *  - chọn nhiều (multi-select) + kéo vùng chọn trên canvas
  *  - gom nhóm / bỏ nhóm (Group / Ungroup)
@@ -37,6 +36,8 @@ import { convertSeatKeys } from "../../../../../utils/seats/seatKeys";
  *  - clipboard: copy / paste / duplicate
  *  - phím tắt bàn phím
  */
+const sharedClipboard = { current: null };
+
 export default function useSeatMapEditor({ seatMap, onChange }) {
     const [zones, setZones] = useState([]);
     const [selectedZoneIds, setSelectedZoneIds] = useState([]);
@@ -47,6 +48,9 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         DEFAULT_CANVAS_HEIGHT
     );
     const [showGrid, setShowGrid] = useState(true);
+    const [snapToGrid, setSnapToGrid] = useState(true);
+    const [panMode, setPanMode] = useState(false);
+    const viewportRef = useRef(null);
 
     // Lịch sử undo/redo.
     const historyRef = useRef({ past: [], future: [] });
@@ -64,8 +68,8 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         });
     }, []);
 
-    // Clipboard chứa zone đã copy.
-    const clipboardRef = useRef(null);
+    // Clipboard dùng chung giữa các sơ đồ (copy ở sơ đồ A, dán sang sơ đồ B).
+    const clipboardRef = sharedClipboard;
 
     const zoneCounterRef = useRef(0);
     const groupCounterRef = useRef(0);
@@ -116,11 +120,14 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
                         : index,
                 flipX: zone.flipX ?? false,
                 flipY: zone.flipY ?? false,
+                isLocked: zone.isLocked === true,
+                numberingMode: zone.numberingMode || "SEQUENTIAL",
+                numberingConfig: zone.numberingConfig || {},
                 // Các ô ghế bị khoá / đã xoá trong lưới ghế.
-                // Khoá được migrate từ kiểu cũ (hàng dùng số) sang
-                // kiểu mới (hàng dùng chữ cái A, B, C...).
+
                 blockedSeats: convertSeatKeys(zone.blockedSeats),
                 removedSeats: convertSeatKeys(zone.removedSeats),
+                seatTypes: zone.seatTypes || {},
                 // Chiều trả ghế ngẫu nhiên: theo hàng hay theo cột.
                 seatNumbering: zone.seatNumbering || "ROW",
                 seats: zone.seats || [],
@@ -159,12 +166,19 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
     }, [canvasWidth, canvasHeight]);
 
     /**
-     * Đẩy một trạng thái cụ thể vào lịch sử undo.
-     * Dùng khi kết thúc thao tác kéo/dãn/xoay trên canvas: trạng thái
-     * trước khi bắt đầu kéo được ghi lại để undo về đúng vị trí cũ.
+     * Đẩy một trạng thái cụ thể vào lịch sử undo..
      */
     const pushHistory = useCallback((snapshot) => {
         if (!snapshot) return;
+
+        const current = zonesRef.current;
+
+        if (
+            snapshot === current ||
+            JSON.stringify(snapshot) === JSON.stringify(current)
+        ) {
+            return;
+        }
 
         historyRef.current.past.push(snapshot);
         historyRef.current.future = [];
@@ -178,6 +192,8 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
     /** Thay toàn bộ danh sách zone (dùng cho add / remove / duplicate). */
     const commit = useCallback((nextZones) => {
+        if (nextZones === zonesRef.current) return;
+
         historyRef.current.past.push(zonesRef.current);
         historyRef.current.future = [];
 
@@ -272,6 +288,13 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
     // ===== Thao tác với zone =====
     // Cập nhật tức thì (không ghi lịch sử) - dùng khi kéo/dãn/xoay
     // trên canvas để không làm đầy lịch sử.
+
+    /**
+     * Ghi lịch sử
+     */
+    const recordHistory = useCallback(() => {
+        pushHistory(zonesRef.current);
+    }, [pushHistory]);
 
     /**
      * So sánh nhanh xem patch có làm đổi zone hay không.
@@ -482,13 +505,31 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         return true;
     }, []);
 
+    const nextCopyCode = useCallback((baseCode, usedCodes) => {
+        const cleanBase = String(baseCode || "ZONE")
+            .trim()
+            .replace(/-\d+$/, "");
+        let suffix = 2;
+        let candidate = `${cleanBase}-${suffix}`;
+        while (usedCodes.has(candidate)) {
+            suffix += 1;
+            candidate = `${cleanBase}-${suffix}`;
+        }
+        usedCodes.add(candidate);
+        return candidate;
+    }, []);
+
     const pasteZone = useCallback(() => {
         const source = clipboardRef.current;
 
-        if (!source) return false;
+        // Clipboard đang chứa toàn bộ sơ đồ -> dùng hàm dán chuyên biệt.
+        if (!source || source.__isWholeMap) return false;
 
         // Clipboard có thể chứa 1 zone hoặc nhiều zone.
         const sources = Array.isArray(source) ? source : [source];
+        const usedCodes = new Set(
+            zonesRef.current.map((z) => z.code).filter(Boolean)
+        );
 
         const newZones = sources.map((item, index) => {
             const offset = (index + 1) * GRID_SIZE * 2;
@@ -496,7 +537,9 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
             return {
                 ...item,
                 id: nextZoneId(),
+                groupId: null,
                 name: `${item.name} (bản sao)`,
+                code: nextCopyCode(item.code || item.name, usedCodes),
                 // Dịch sang phải một chút cho dễ phân biệt.
                 posX: Math.min(
                     item.posX + offset,
@@ -514,7 +557,7 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         setSelectedZoneIds(newZones.map((zone) => zone.id));
 
         return true;
-    }, [canvasWidth, canvasHeight, commit, nextZoneId]);
+    }, [canvasWidth, canvasHeight, commit, nextCopyCode, nextZoneId]);
 
     const duplicateZone = useCallback(() => {
         if (selectedZoneIds.length === 0) return false;
@@ -525,10 +568,16 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
         if (selected.length === 0) return false;
 
+        const usedCodes = new Set(
+            zonesRef.current.map((z) => z.code).filter(Boolean)
+        );
+
         const newZones = selected.map((zone) => ({
             ...zone,
             id: nextZoneId(),
+            groupId: null,
             name: `${zone.name} (bản sao)`,
+            code: nextCopyCode(zone.code || zone.name, usedCodes),
             posX: Math.min(
                 zone.posX + GRID_SIZE * 2,
                 Math.max(0, canvasWidth - zone.width)
@@ -549,6 +598,7 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         canvasWidth,
         canvasHeight,
         commit,
+        nextCopyCode,
         nextZoneId,
     ]);
 
@@ -561,10 +611,16 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
             if (!zone) return false;
 
+            const usedCodes = new Set(
+                zonesRef.current.map((z) => z.code).filter(Boolean)
+            );
+
             const newZone = {
                 ...zone,
                 id: nextZoneId(),
+                groupId: null,
                 name: `${zone.name} (bản sao)`,
+                code: nextCopyCode(zone.code || zone.name, usedCodes),
                 posX: Math.min(
                     zone.posX + GRID_SIZE * 2,
                     Math.max(0, canvasWidth - zone.width)
@@ -668,11 +724,25 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
     // ===== Z-order & Flip =====
     const reorderSelection = useCallback(
-        (action) => {
-            if (selectedZoneIds.length === 0) return false;
+        (action, targetIds = selectedZoneIds) => {
+            if (targetIds.length === 0) return false;
+
+            if (action === "lock" || action === "unlock") {
+                const idSet = new Set(targetIds);
+
+                commit(
+                    zonesRef.current.map((zone) =>
+                        idSet.has(zone.id)
+                            ? { ...zone, isLocked: action === "lock" }
+                            : zone
+                    )
+                );
+
+                return true;
+            }
 
             commit(
-                reorderZones(zonesRef.current, selectedZoneIds, action)
+                reorderZones(zonesRef.current, targetIds, action)
             );
 
             return true;
@@ -686,6 +756,36 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
 
             commit(
                 flipZones(zonesRef.current, selectedZoneIds, axis)
+            );
+
+            return true;
+        },
+        [selectedZoneIds, commit]
+    );
+
+    /** Xoay nhanh các zone đang chọn (độ), giữ nguyên tâm. */
+    const rotateSelection = useCallback(
+        (degrees) => {
+            if (selectedZoneIds.length === 0) return false;
+
+            const idSet = new Set(selectedZoneIds);
+
+            commit(
+                zonesRef.current.map((zone) =>
+                    idSet.has(zone.id) && !zone.isLocked
+                        ? {
+                              ...zone,
+                              rotation:
+                                  degrees === 0
+                                      ? 0
+                                      : (((Number(zone.rotation) || 0) +
+                                            degrees +
+                                            180) %
+                                            360) -
+                                        180,
+                          }
+                        : zone
+                )
             );
 
             return true;
@@ -868,11 +968,22 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
                 return;
             }
 
-            // Ctrl/Cmd + A: copy toàn bộ khu vực ra clipboard
+            // Ctrl/Cmd + X: cắt (copy rồi xoá)
+            if (meta && event.key.toLowerCase() === "x") {
+                event.preventDefault();
+
+                if (copyZone()) {
+                    removeSelectedZones();
+                }
+
+                return;
+            }
+
+            // Ctrl/Cmd + A: chọn tất cả khu vực
             if (meta && event.key.toLowerCase() === "a") {
                 event.preventDefault();
 
-                copyAllZones();
+                selectAllZones();
 
                 return;
             }
@@ -891,6 +1002,57 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
                 return;
             }
 
+            // Mũi tên: dịch zone đang chọn 1px (Shift: 10px).
+            const ARROW_STEPS = {
+                ArrowLeft: [-1, 0],
+                ArrowRight: [1, 0],
+                ArrowUp: [0, -1],
+                ArrowDown: [0, 1],
+            };
+
+            if (!meta && ARROW_STEPS[event.key]) {
+                if (selectedZoneIds.length === 0) return;
+
+                const multiplier = event.shiftKey ? 10 : 1;
+                const [dx, dy] = ARROW_STEPS[event.key];
+                const step = dx * multiplier;
+                const stepY = dy * multiplier;
+                const selectedIds = selectedZoneIds;
+                const targetPatches = {};
+
+                selectedIds.forEach((id) => {
+                    const zone = zonesRef.current.find(
+                        (z) => z.id === id
+                    );
+
+                    if (!zone || zone.isLocked) return;
+
+                    targetPatches[id] = {
+                        posX: Math.max(
+                            0,
+                            Math.min(
+                                (Number(zone.posX) || 0) + step,
+                                canvasWidth - (Number(zone.width) || 0)
+                            )
+                        ),
+                        posY: Math.max(
+                            0,
+                            Math.min(
+                                (Number(zone.posY) || 0) + stepY,
+                                canvasHeight - (Number(zone.height) || 0)
+                            )
+                        ),
+                    };
+                });
+
+                if (Object.keys(targetPatches).length === 0) return;
+
+                event.preventDefault();
+                recordHistory();
+                updateZones(targetPatches);
+                return;
+            }
+
             // Escape: bỏ chọn
             if (event.key === "Escape") {
                 clearSelection();
@@ -906,6 +1068,7 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         copyZone,
         selectAllZones,
         copyAllZones,
+        removeSelectedZones,
         copyWholeMap,
         pasteWholeMap,
         pasteZone,
@@ -916,8 +1079,11 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         splitSelection,
         undo,
         redo,
-        removeSelectedZones,
+        recordHistory,
+        updateZones,
         clearSelection,
+        canvasWidth,
+        canvasHeight,
     ]);
 
     // Zone đang chọn chính (dùng cho panel thuộc tính).
@@ -996,12 +1162,18 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         setCanvasHeight,
         showGrid,
         setShowGrid,
+        snapToGrid,
+        setSnapToGrid,
+        panMode,
+        setPanMode,
+        viewportRef,
         totalSeats,
         undo,
         redo,
         canUndo,
         canRedo,
         pushHistory,
+        recordHistory,
         copyZone,
         copyAllZones,
         copyWholeMap,
@@ -1016,6 +1188,7 @@ export default function useSeatMapEditor({ seatMap, onChange }) {
         distributeSelection,
         reorderSelection,
         flipSelection,
+        rotateSelection,
         combineSelection,
         splitSelection,
     };

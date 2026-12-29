@@ -7,9 +7,94 @@ const {
     ZONE_SHAPES: ZONE_SHAPE_VALUES,
 } = require("../../../shared/constants");
 
+const NUMBERING_MODES = ["SEQUENTIAL", "ODD_EVEN_SPLIT", "CUSTOM"];
+const DEFAULT_NUMBERING_MODE = "SEQUENTIAL";
+const ID_REGEX = /^[a-fA-F0-9]{24}$/;
+
+function isPlainObject(value) {
+    return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function trimToNull(value) {
+    return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+function parsePoint(point) {
+    const x = Number(point?.x);
+    const y = Number(point?.y);
+    return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
+}
+
+/** Chuẩn hoá mảng điểm phẳng (points), trả về null nếu < 3 đỉnh hợp lệ. */
+function normalizePoints(points) {
+    if (!Array.isArray(points)) return null;
+
+    const parsed = points.map(parsePoint).filter(Boolean);
+    return parsed.length >= 3 ? parsed : null;
+}
+
+/** Chuẩn hoá mảng vòng lỗ (holes), bỏ vòng < 3 đỉnh. */
+function normalizeRings(rings) {
+    if (!Array.isArray(rings)) return null;
+
+    const parsed = rings
+        .map((ring) => (Array.isArray(ring) ? normalizePoints(ring) : null))
+        .filter(Boolean);
+
+    return parsed.length > 0 ? parsed : null;
+}
+
+/** Chuẩn hoá cấu hình đánh số ghế (Pretix), trả về undefined nếu rỗng. */
+function normalizeNumberingConfig(config) {
+    if (!isPlainObject(config)) return undefined;
+
+    const normalized = {};
+
+    if (config.seatDirection === "LTR" || config.seatDirection === "RTL") {
+        normalized.seatDirection = config.seatDirection;
+    }
+
+    if (config.rowType === "LETTERS" || config.rowType === "NUMBERS") {
+        normalized.rowType = config.rowType;
+    }
+
+    if (config.reverseRows === true) {
+        normalized.reverseRows = true;
+    }
+
+    const startNumber = Number(config.startNumber);
+    if (config.startNumber !== undefined && Number.isFinite(startNumber)) {
+        normalized.startNumber = Math.max(1, Math.floor(startNumber));
+    }
+
+    if (Array.isArray(config.skipNumbers)) {
+        const skipNumbers = [
+            ...new Set(
+                config.skipNumbers
+                    .map(Number)
+                    .filter((n) => Number.isFinite(n) && n >= 1)
+            ),
+        ];
+        if (skipNumbers.length > 0) normalized.skipNumbers = skipNumbers;
+    }
+
+    if (isPlainObject(config.labels)) {
+        normalized.labels = config.labels;
+    }
+
+    return Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
+/** Tách metadata đánh số từ originParts dạng object (zone cũ lưu trong DB). */
+function getOriginNumbering(originParts) {
+    return isPlainObject(originParts) && isPlainObject(originParts.__numbering)
+        ? originParts.__numbering
+        : null;
+}
+
 class ZoneValidationService extends BaseService {
     isValidId(id) {
-        return typeof id === "string" && /^[a-fA-F0-9]{24}$/.test(id);
+        return typeof id === "string" && ID_REGEX.test(id);
     }
 
     normalizeNumber(value, fallback = 0) {
@@ -27,252 +112,226 @@ class ZoneValidationService extends BaseService {
         return [...new Set(cleaned)];
     }
 
+    /** Kiểm tra trùng key và thu thập các khoá ghế đã có. */
+    validateSeats(seats, zoneName) {
+        const seatKeys = new Set();
+
+        for (const seat of seats) {
+            const rowLabel = typeof seat?.rowLabel === "string"
+                ? seat.rowLabel.trim()
+                : "";
+            const seatNumber =
+                typeof seat?.seatNumber === "string" ||
+                typeof seat?.seatNumber === "number"
+                    ? String(seat.seatNumber).trim()
+                    : "";
+
+            if (!rowLabel || !seatNumber) {
+                this.throwError(
+                    `Ghế trong khu vực "${zoneName}" thiếu thông tin hàng hoặc số ghế`
+                );
+            }
+
+            const key = `${rowLabel}|${seatNumber}`;
+            if (seatKeys.has(key)) {
+                this.throwError(`Ghế ${key} bị trùng trong khu vực "${zoneName}"`);
+            }
+            seatKeys.add(key);
+        }
+
+        return seatKeys;
+    }
+
+    /** Tính sức chứa: ưu tiên danh sách seats do client sinh, fallback rowCount * seatPerRow. */
+    calculateCapacity({
+        type,
+        seats,
+        rowCount,
+        seatPerRow,
+        removedSeats,
+        blockedSeats,
+        capacityInput,
+        zoneName,
+    }) {
+        if (type === "STANDING") {
+            const capacity = Math.max(
+                0,
+                Math.floor(this.normalizeNumber(capacityInput))
+            );
+
+            if (capacity < 1) {
+                this.throwError(
+                    `Khu vực đứng "${zoneName}" cần có sức chứa lớn hơn 0`
+                );
+            }
+            return capacity;
+        }
+
+        if (type !== "SEATED") return 0;
+
+        const hasExplicitSeats = seats.length > 0;
+        const totalSeats = hasExplicitSeats
+            ? seats.length
+            : rowCount * seatPerRow;
+        const removedCount = hasExplicitSeats ? 0 : removedSeats.length;
+
+        let blockedCount;
+        if (hasExplicitSeats) {
+            const blockedSet = new Set(blockedSeats);
+            blockedCount = seats.filter(
+                (seat) =>
+                    seat?.status === "BLOCKED" ||
+                    blockedSet.has(
+                        `${String(seat.rowLabel).trim()}|${String(seat.seatNumber).trim()}`
+                    )
+            ).length;
+        } else {
+            const removedSet = new Set(removedSeats);
+            blockedCount = blockedSeats.filter(
+                (key) => !removedSet.has(key)
+            ).length;
+        }
+
+        return Math.max(0, totalSeats - removedCount - blockedCount);
+    }
+
+    normalizeZoneItem(zone, index) {
+        const name = typeof zone?.name === "string" ? zone.name.trim() : "";
+        if (!name) {
+            this.throwError(`Khu vực thứ ${index + 1} cần có tên`);
+        }
+
+        const type = ZONE_TYPE_VALUES.includes(zone?.type)
+            ? zone.type
+            : "SEATED";
+        const isSeated = type === "SEATED";
+
+        const rowCount = isSeated
+            ? Math.floor(this.normalizeNumber(zone?.rowCount))
+            : 0;
+        const seatPerRow = isSeated
+            ? Math.floor(this.normalizeNumber(zone?.seatPerRow))
+            : 0;
+
+        if (rowCount < 0 || seatPerRow < 0) {
+            this.throwError(`Khu vực "${name}" có số lượng không hợp lệ`);
+        }
+        if (isSeated && (rowCount < 1 || seatPerRow < 1)) {
+            this.throwError(`Khu vực "${name}" cần ít nhất một hàng và một ghế`);
+        }
+
+        const shape = ZONE_SHAPE_VALUES.includes(zone?.shape)
+            ? zone.shape
+            : "RECTANGLE";
+
+        const removedSeats = isSeated
+            ? this.normalizeSeatKeys(zone?.removedSeats)
+            : [];
+        const blockedSeats = isSeated
+            ? this.normalizeSeatKeys(zone?.blockedSeats)
+            : [];
+
+        const points = normalizePoints(zone?.points);
+        const holes = normalizeRings(zone?.holes);
+
+        const rawOriginParts = Array.isArray(zone?.originParts)
+            ? zone.originParts.filter(
+                (part) => part && typeof part === "object"
+            )
+            : null;
+        const originNumbering = getOriginNumbering(zone?.originParts);
+
+        const numberingMode = NUMBERING_MODES.includes(zone?.numberingMode)
+            ? zone.numberingMode
+            : NUMBERING_MODES.includes(originNumbering?.mode)
+              ? originNumbering.mode
+              : DEFAULT_NUMBERING_MODE;
+
+        const numberingConfig = normalizeNumberingConfig(
+            isPlainObject(zone?.numberingConfig)
+                ? zone.numberingConfig
+                : originNumbering?.config
+        );
+
+        const seats = isSeated && Array.isArray(zone?.seats) ? zone.seats : [];
+        const seatKeys = this.validateSeats(seats, name);
+        const capacity = this.calculateCapacity({
+            type,
+            seats,
+            rowCount,
+            seatPerRow,
+            removedSeats,
+            blockedSeats,
+            seatKeys,
+            capacityInput: zone?.capacity,
+            zoneName: name,
+        });
+
+        // Chỉ ghi __numbering vào originParts khi khác mặc định để
+        // không làm nhiễu dữ liệu originParts của zone cũ.
+        const hasNumberingOverride =
+            numberingMode !== DEFAULT_NUMBERING_MODE ||
+            Boolean(numberingConfig);
+        const originParts = hasNumberingOverride
+            ? {
+                ...(rawOriginParts
+                    ? { parts: rawOriginParts }
+                    : isPlainObject(zone?.originParts)
+                      ? zone.originParts
+                      : {}),
+                __numbering: {
+                    mode: numberingMode,
+                    config: numberingConfig || {},
+                },
+            }
+            : rawOriginParts;
+
+        return {
+            name,
+            code: trimToNull(zone?.code),
+            color: trimToNull(zone?.color),
+            type,
+            shape,
+            price: type === "STAGE"
+                ? 0
+                : Math.max(0, Math.round(this.normalizeNumber(zone?.price))),
+            rowCount,
+            seatPerRow,
+            capacity,
+            posX: this.normalizeNumber(zone?.posX),
+            posY: this.normalizeNumber(zone?.posY),
+            width: Math.max(1, this.normalizeNumber(zone?.width, 120)),
+            height: Math.max(1, this.normalizeNumber(zone?.height, 60)),
+            rotation: this.normalizeNumber(zone?.rotation),
+            points,
+            holes,
+            originParts,
+            removedSeats,
+            blockedSeats,
+            numberingMode,
+            numberingConfig,
+            seatNumbering: isSeated && zone?.seatNumbering === "COLUMN"
+                ? "COLUMN"
+                : "ROW",
+            combineGroupId: trimToNull(zone?.combineGroupId),
+            groupId: trimToNull(zone?.groupId),
+            zIndex: Number.isFinite(Number(zone?.zIndex))
+                ? Math.round(Number(zone.zIndex))
+                : index,
+            flipX: zone?.flipX === true,
+            flipY: zone?.flipY === true,
+            isLocked: zone?.isLocked === true,
+            level: Math.max(1, Math.floor(this.normalizeNumber(zone?.level, 1))),
+            seats,
+        };
+    }
+
     normalizeZones(zones) {
         if (!Array.isArray(zones) || zones.length === 0) {
             this.throwError("Sơ đồ ghế cần ít nhất một khu vực");
         }
 
-        return zones.map((zone, index) => {
-            const name = typeof zone?.name === "string"
-                ? zone.name.trim()
-                : "";
-
-            if (!name) {
-                this.throwError(`Khu vực thứ ${index + 1} cần có tên`);
-            }
-
-            const type = ZONE_TYPE_VALUES.includes(zone?.type)
-                ? zone.type
-                : "SEATED";
-
-            // Chỉ SEATED mới sử dụng cấu hình hàng và ghế.
-            const rowCount = type === "SEATED"
-                ? Math.floor(this.normalizeNumber(zone?.rowCount))
-                : 0;
-
-            const seatPerRow = type === "SEATED"
-                ? Math.floor(this.normalizeNumber(zone?.seatPerRow))
-                : 0;
-
-            if (rowCount < 0 || seatPerRow < 0) {
-                this.throwError(`Khu vực "${name}" có số lượng không hợp lệ`);
-            }
-
-            if (type === "SEATED" && (rowCount < 1 || seatPerRow < 1)) {
-                this.throwError(`Khu vực "${name}" cần ít nhất một hàng và một ghế`);
-            }
-
-            const shape = ZONE_SHAPE_VALUES.includes(zone?.shape)
-                ? zone.shape
-                : "RECTANGLE";
-
-            const removedSeats = type === "SEATED"
-                ? this.normalizeSeatKeys(zone?.removedSeats)
-                : [];
-
-            const blockedSeats = type === "SEATED"
-                ? this.normalizeSeatKeys(zone?.blockedSeats)
-                : [];
-
-            // Xử lý hình đa giác.
-            let points = null;
-
-            if (Array.isArray(zone?.points)) {
-                const parsed = zone.points
-                    .map((point) => ({
-                        x: Number(point?.x),
-                        y: Number(point?.y),
-                    }))
-                    .filter(
-                        (point) =>
-                            Number.isFinite(point.x) &&
-                            Number.isFinite(point.y)
-                    );
-
-                if (parsed.length >= 3) points = parsed;
-            }
-
-            let holes = null;
-
-            if (Array.isArray(zone?.holes)) {
-                const parsedHoles = zone.holes
-                    .map((ring) =>
-                        (Array.isArray(ring) ? ring : [])
-                            .map((point) => ({
-                                x: Number(point?.x),
-                                y: Number(point?.y),
-                            }))
-                            .filter(
-                                (point) =>
-                                    Number.isFinite(point.x) &&
-                                    Number.isFinite(point.y)
-                            )
-                    )
-                    .filter((ring) => ring.length >= 3);
-
-                if (parsedHoles.length > 0) holes = parsedHoles;
-            }
-
-            const originParts = Array.isArray(zone?.originParts)
-                ? zone.originParts.filter(
-                    (part) => part && typeof part === "object"
-                )
-                : null;
-
-            // Chỉ SEATED mới có danh sách ghế.
-            const seats = type === "SEATED" && Array.isArray(zone?.seats)
-                ? zone.seats
-                : [];
-
-            // Kiểm tra ghế trùng.
-            const seatKeys = new Set();
-
-            for (const seat of seats) {
-                const rowLabel = typeof seat?.rowLabel === "string"
-                    ? seat.rowLabel.trim()
-                    : "";
-
-                const seatNumber =
-                    typeof seat?.seatNumber === "string" ||
-                        typeof seat?.seatNumber === "number"
-                        ? String(seat.seatNumber).trim()
-                        : "";
-
-                if (!rowLabel || !seatNumber) {
-                    this.throwError(
-                        `Ghế trong khu vực "${name}" thiếu thông tin hàng hoặc số ghế`
-                    );
-                }
-
-                const key = `${rowLabel}|${seatNumber}`;
-
-                if (seatKeys.has(key)) {
-                    this.throwError(
-                        `Ghế ${key} bị trùng trong khu vực "${name}"`
-                    );
-                }
-
-                seatKeys.add(key);
-            }
-
-            // Tính sức chứa Zone.
-            let capacity = 0;
-
-            if (type === "STANDING") {
-                capacity = Math.max(
-                    0,
-                    Math.floor(this.normalizeNumber(zone?.capacity))
-                );
-
-                if (capacity < 1) {
-                    this.throwError(
-                        `Khu vực đứng "${name}" cần có sức chứa lớn hơn 0`
-                    );
-                }
-            }
-
-            if (type === "SEATED") {
-                const totalSeats = seats.length > 0
-                    ? seats.length
-                    : rowCount * seatPerRow;
-
-                const removedCount = seats.length > 0
-                    ? 0
-                    : removedSeats.length;
-
-                const blockedCount = seats.length > 0
-                    ? seats.filter(
-                        (seat) =>
-                            seat?.status === "BLOCKED" ||
-                            blockedSeats.includes(
-                                `${String(seat.rowLabel).trim()}|${String(seat.seatNumber).trim()}`
-                            )
-                    ).length
-                    : blockedSeats.filter(
-                        (key) => !removedSeats.includes(key)
-                    ).length;
-
-                capacity = Math.max(
-                    0,
-                    totalSeats - removedCount - blockedCount
-                );
-            }
-
-            return {
-                name,
-                code: typeof zone?.code === "string" && zone.code.trim()
-                    ? zone.code.trim()
-                    : null,
-
-                color: typeof zone?.color === "string" && zone.color.trim()
-                    ? zone.color.trim()
-                    : null,
-
-                type,
-                shape,
-
-                price: type === "STAGE"
-                    ? 0
-                    : Math.max(0, Math.round(this.normalizeNumber(zone?.price))),
-
-                rowCount,
-                seatPerRow,
-                capacity,
-
-                posX: this.normalizeNumber(zone?.posX),
-                posY: this.normalizeNumber(zone?.posY),
-
-                width: Math.max(
-                    1,
-                    this.normalizeNumber(zone?.width, 120)
-                ),
-
-                height: Math.max(
-                    1,
-                    this.normalizeNumber(zone?.height, 60)
-                ),
-
-                rotation: this.normalizeNumber(zone?.rotation),
-
-                points,
-                holes,
-                originParts,
-
-                removedSeats,
-                blockedSeats,
-
-                seatNumbering:
-                    type === "SEATED" && zone?.seatNumbering === "COLUMN"
-                        ? "COLUMN"
-                        : "ROW",
-
-                combineGroupId:
-                    typeof zone?.combineGroupId === "string" &&
-                        zone.combineGroupId.trim()
-                        ? zone.combineGroupId.trim()
-                        : null,
-
-                groupId:
-                    typeof zone?.groupId === "string" && zone.groupId.trim()
-                        ? zone.groupId.trim()
-                        : null,
-
-                zIndex: Number.isFinite(Number(zone?.zIndex))
-                    ? Math.round(Number(zone.zIndex))
-                    : index,
-
-                flipX: zone?.flipX === true,
-                flipY: zone?.flipY === true,
-                isLocked: zone?.isLocked === true,
-
-                level: Math.max(
-                    1,
-                    Math.floor(this.normalizeNumber(zone?.level, 1))
-                ),
-
-                seats,
-            };
-        });
+        return zones.map((zone, index) => this.normalizeZoneItem(zone, index));
     }
 
     normalizeZone(zone) {

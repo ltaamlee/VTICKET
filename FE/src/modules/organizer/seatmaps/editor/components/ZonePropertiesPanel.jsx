@@ -40,6 +40,7 @@ export default function ZonePropertiesPanel({
     onChange,
     onClose,
     onDelete,
+    onDeleteSelected,
     onDuplicate,
     seatTool = "none",
     onSeatToolChange,
@@ -78,24 +79,73 @@ export default function ZonePropertiesPanel({
     const isStage = zone.type === "STAGE";
     const isMulti = selectedCount > 1;
 
+    /** Áp dụng patch cho TẤT CẢ zone đang chọn (chỉnh sửa hàng loạt). */
+    const handleBulkChange = (patch) => {
+        onChange(zone.id, patch, { allSelected: true });
+    };
+
+    /** Đổi loại một ô ghế (STANDARD / VIP / WHEELCHAIR) trực tiếp trên lưới. */
+    const handleSeatTypeChange = (cell, seatType) => {
+        const prevTypes =
+            zone.seatTypes && typeof zone.seatTypes === "object"
+                ? zone.seatTypes
+                : {};
+
+        if (seatType === "STANDARD") {
+            const next = { ...prevTypes };
+            delete next[cell.key];
+            onChange(zone.id, { seatTypes: next });
+            return;
+        }
+
+        onChange(zone.id, {
+            seatTypes: { ...prevTypes, [cell.key]: seatType },
+        });
+    };
+
+    /** Thêm / bớt 1 đỉnh của đa giác. */
+    const handlePolygonVertex = (action) => {
+        const points = Array.isArray(zone.points)
+            ? zone.points.map((p) => ({ x: p.x, y: p.y }))
+            : buildPresetPoints("HEXAGON", zone.width, zone.height);
+
+        if (action === "add") {
+            const a = points[points.length - 1] || { x: 0, y: 0 };
+            const b = points[0] || { x: zone.width, y: 0 };
+
+            points.push({
+                x: Math.round((a.x + b.x) / 2),
+                y: Math.round((a.y + b.y) / 2),
+            });
+        } else if (action === "remove" && points.length > 3) {
+            points.pop();
+        }
+
+        onChange(zone.id, { shape: "POLYGON", points });
+    };
+
     /**
-     * Xử lý bấm vào 1 ô trong lưới ghế.
-     * Bấm lần 2 vào cùng ô sẽ bỏ khoá / khôi phục.
+     * Xử lý bấm vào 1 ô trong lưới ghế bên panel phải.
+     * Ô đã xoá: bấm để khôi phục (kể cả khi tool = "none").
+     * Ô thường: khoá / xoá / đổi loại theo công cụ đang chọn.
      */
     const handleSeatCellClick = (cell) => {
-        if (seatTool === "none") return;
-
         const blockedSeats = zone.blockedSeats || [];
         const removedSeats = zone.removedSeats || [];
 
-        // Ô đã bị xoá -> luôn cho phép khôi phục, bất kể công cụ nào.
+        // Ô đã bị xoá -> luôn cho phép khôi phục từ panel phải,
+        // bất kể công cụ đang chọn (kể cả "Chỉ xem").
         if (cell.removed) {
+            if (zone.isLocked) return;
+
             onChange(zone.id, {
                 ...restoreSeatCell(blockedSeats, removedSeats, cell.key),
             });
 
             return;
         }
+
+        if (seatTool === "none") return;
 
         if (seatTool === "block") {
             const next = cell.blocked
@@ -115,7 +165,14 @@ export default function ZonePropertiesPanel({
             return;
         }
 
-        // seatTool === "remove"
+        // seatTool === "type:VIP" / "type:WHEELCHAIR" / "type:STANDARD"
+        if (seatTool.startsWith("type:")) {
+            handleSeatTypeChange(cell, seatTool.slice(5));
+            return;
+        }
+
+        // seatTool === "remove": xoá hẳn ghế trên canvas, chỉ để lại
+        // vết khuyết; khôi phục bằng ô × hoặc nút ở panel bên phải.
         const next = removeSeatCell(
             blockedSeats,
             removedSeats,
@@ -254,35 +311,29 @@ export default function ZonePropertiesPanel({
     };
 
     /**
-     * Đổi số hàng / số ghế mỗi hàng.
-     *
+     * Đổi số hàng / số ghế mỗi hàng
      * Các ô đã khoá hoặc đã xoá nằm ngoài lưới mới sẽ bị loại bỏ
      * (tránh tồn đọng key không còn ý nghĩa).
      */
     const handleGridSizeChange = (patch) => {
-        const nextRowCount = Math.max(
-            0,
-            Number(
-                patch.rowCount ?? zone.rowCount ?? 0
-            ) || 0
-        );
+        const parseCount = (value) =>
+            Math.max(0, Math.floor(Number(value) || 0));
 
-        const nextSeatPerRow = Math.max(
-            0,
-            Number(
-                patch.seatPerRow ?? zone.seatPerRow ?? 0
-            ) || 0
-        );
+        const nextRowCount = patch.rowCount !== undefined
+            ? parseCount(patch.rowCount)
+            : Math.max(0, Math.floor(Number(zone.rowCount) || 0));
+
+        const nextSeatPerRow = patch.seatPerRow !== undefined
+            ? parseCount(patch.seatPerRow)
+            : Math.max(0, Math.floor(Number(zone.seatPerRow) || 0));
 
         // Chỉ giữ lại các ô còn nằm trong lưới mới.
-        // Nhãn hàng là CHỮ CÁI (A, B, C...) -> phải đổi sang số
-        // để so sánh với rowCount.
+        // Key có dạng "A|3": hàng là CHỮ CÁI, cột là SỐ.
         const isInsideGrid = (key) => {
-            const [row, col] = String(key)
-                .split("|")
-                .map((value) => Number(value) || 0);
+            const [rowLabel, colPart] = String(key).split("|");
 
-            const rowNumber = lettersToRowLabel(row);
+            const rowNumber = lettersToRowLabel(rowLabel);
+            const col = Number(colPart) || 0;
 
             return (
                 rowNumber >= 1 &&
@@ -292,10 +343,19 @@ export default function ZonePropertiesPanel({
             );
         };
 
+        const normalizeField = (field, nextCount) => {
+            if (!(field in patch)) return {};
+
+            const raw = String(patch[field] ?? "").trim();
+
+            return {
+                [field]: raw === "" ? "" : nextCount,
+            };
+        };
+
         onChange(zone.id, {
-            ...patch,
-            rowCount: nextRowCount,
-            seatPerRow: nextSeatPerRow,
+            ...normalizeField("rowCount", nextRowCount),
+            ...normalizeField("seatPerRow", nextSeatPerRow),
             // Kích thước ô giữ nguyên -> khối tự phình/co theo lưới.
             // Ô luôn VUÔNG: cạnh = min(rộng/cột, cao/hàng).
             ...(() => {
@@ -420,13 +480,40 @@ export default function ZonePropertiesPanel({
                 {/* Tên + Mã */}
                 <div className="space-y-3">
                     {isMulti && (
-                        <div className="rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
-                            Đang chọn{" "}
-                            <span className="font-bold">
-                                {selectedCount}
-                            </span>{" "}
-                            khu vực. Các thuộc tính bên dưới áp dụng
-                            cho khối đầu tiên.
+                        <div className="space-y-2 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
+                            <p>
+                                Đang chọn{" "}
+                                <span className="font-bold">
+                                    {selectedCount}
+                                </span>{" "}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        handleBulkChange({ isLocked: true })
+                                    }
+                                    className="rounded border border-blue-200 bg-white px-2 py-1 font-medium hover:bg-blue-100"
+                                >
+                                    Khóa tất cả
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        handleBulkChange({ isLocked: false })
+                                    }
+                                    className="rounded border border-blue-200 bg-white px-2 py-1 font-medium hover:bg-blue-100"
+                                >
+                                    Mở khóa tất cả
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onDeleteSelected}
+                                    className="rounded border border-red-200 bg-white px-2 py-1 font-medium text-red-600 hover:bg-red-50"
+                                >
+                                    Xóa tất cả
+                                </button>
+                            </div>
                         </div>
                     )}
 
@@ -515,6 +602,27 @@ export default function ZonePropertiesPanel({
                             Chọn mẫu rồi kéo các đỉnh trên canvas để chỉnh
                             chi tiết.
                         </p>
+
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => handlePolygonVertex("add")}
+                                className="rounded border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50"
+                            >
+                                + Thêm đỉnh
+                            </button>
+                            <button
+                                type="button"
+                                disabled={(zone.points || []).length <= 3}
+                                onClick={() => handlePolygonVertex("remove")}
+                                className="rounded border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                            >
+                                − Bớt đỉnh
+                            </button>
+                            <span className="ml-auto text-[10px] text-gray-400">
+                                {(zone.points || []).length} đỉnh
+                            </span>
+                        </div>
                     </>
                 )}
 
@@ -526,9 +634,12 @@ export default function ZonePropertiesPanel({
                             type="color"
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                onChange(zone.id, {
-                                    color: e.target.value,
-                                })
+                                (isMulti
+                                    ? handleBulkChange
+                                    : onChange)(
+                                    zone.id,
+                                    { color: e.target.value }
+                                )
                             }
                             className="h-[38px] w-14 cursor-pointer rounded-lg border border-gray-200 bg-white px-1"
                         />
@@ -536,9 +647,12 @@ export default function ZonePropertiesPanel({
                         <input
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                onChange(zone.id, {
-                                    color: e.target.value,
-                                })
+                                (isMulti
+                                    ? handleBulkChange
+                                    : onChange)(
+                                    zone.id,
+                                    { color: e.target.value }
+                                )
                             }
                             className={inputClass}
                         />
@@ -555,7 +669,9 @@ export default function ZonePropertiesPanel({
                         <CurrencyInput
                             value={zone.price || 0}
                             onChange={(price) =>
-                                onChange(zone.id, { price })
+                                (isMulti
+                                    ? handleBulkChange
+                                    : onChange)(zone.id, { price })
                             }
                             className={inputClass}
                         />
@@ -653,19 +769,72 @@ export default function ZonePropertiesPanel({
                                 </div>
                             </div>
 
+                            {/* Loại ghế trên lưới (STANDARD / VIP / WHEELCHAIR) */}
+                            <div className="mt-3">
+                                <label className="mb-1.5 block text-[11px] font-medium text-gray-500">
+                                    Loại ghế trên lưới
+                                </label>
+                                <div className="grid grid-cols-3 gap-1">
+                                    {[
+                                        { value: "STANDARD", label: "Thường" },
+                                        { value: "VIP", label: "VIP" },
+                                        {
+                                            value: "WHEELCHAIR",
+                                            label: "Xe lăn",
+                                        },
+                                    ].map((item) => (
+                                        <button
+                                            key={item.value}
+                                            type="button"
+                                            onClick={() =>
+                                                handleSeatToolChange(
+                                                    `type:${item.value}`
+                                                )
+                                            }
+                                            className={`rounded border px-1.5 py-1 text-[10px] font-medium transition ${
+                                                seatTool ===
+                                                `type:${item.value}`
+                                                    ? "border-purple-500 bg-purple-50 text-purple-700"
+                                                    : "border-gray-200 text-gray-500 hover:bg-gray-50"
+                                            }`}
+                                        >
+                                            {item.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             <SeatGridPanel
                                 zone={zone}
                                 tool={seatTool}
                                 onCellClick={handleSeatCellClick}
                             />
 
-                            <p className="mt-2 text-[10px] leading-relaxed text-gray-400">
-                                {seatTool === "block"
-                                    ? "Bấm vào ghế để khoá (không bán vé). Bấm lần 2 để bỏ khoá."
-                                    : seatTool === "remove"
-                                        ? "Bấm vào ô để xoá ghế (tạo hàng so le). Bấm lần 2 để khôi phục."
-                                        : "Chọn công cụ khoá hoặc xoá rồi bấm vào ô tương ứng."}
-                            </p>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[10px] leading-relaxed text-gray-400">
+                                    {seatTool.startsWith("type:")
+                                        ? "Bấm vào ghế để đổi loại (Thường / VIP / Xe lăn). Có thể bấm nhiều ghế."
+                                        : seatTool === "block"
+                                          ? "Bấm vào ghế để khoá (không bán vé). Bấm lần 2 để bỏ khoá."
+                                          : seatTool === "remove"
+                                            ? "Bấm vào ghế để xoá (tạo vết khuyết). Muốn khôi phục thì bấm ô × ở lưới bên trên hoặc nút bên cạnh."
+                                            : "Chọn công cụ khoá, xoá hoặc loại ghế rồi bấm vào ô tương ứng."}
+                                </p>
+
+                                {zone.removedSeats?.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            onChange(zone.id, {
+                                                removedSeats: [],
+                                            })
+                                        }
+                                        className="shrink-0 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-600 transition hover:bg-rose-100"
+                                    >
+                                        Khôi phục {zone.removedSeats.length} ô đã xoá
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         {/* Chiều đánh số ghế khi trả vé ngẫu nhiên */}
