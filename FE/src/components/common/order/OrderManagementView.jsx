@@ -149,7 +149,7 @@ function OrderDetailView({ order, loading }) {
                                                             {ticket.seat && (
                                                                 <span className="inline-flex items-center gap-1">
                                                                     <Armchair className="h-3 w-3" />
-                                                                    {ticket.seat.zone?.name ? `${ticket.seat.zone.name} · ` : ""}
+                                                                    {ticket.seat.zone?.code || ticket.seat.zone?.name ? `${ticket.seat.zone.code || ticket.seat.zone.name} · ` : ""}
                                                                     {ticket.seat.rowLabel ? `Hàng ${ticket.seat.rowLabel} · ` : ""}
                                                                     Ghế {ticket.seat.seatNumber}
                                                                 </span>

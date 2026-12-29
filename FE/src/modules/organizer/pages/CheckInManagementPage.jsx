@@ -529,7 +529,7 @@ function CheckInManagementPage({
                                                 </dt>
                                                 <dd className="text-slate-800">
                                                     {scanResult.ticket?.seat
-                                                        ? `${scanResult.ticket.seat.zone?.name || ""} ${scanResult.ticket.seat.rowLabel || ""}${scanResult.ticket.seat.seatNumber || ""}`.trim()
+                                                        ? `${scanResult.ticket.seat.zone?.code || scanResult.ticket.seat.zone?.name || ""} ${scanResult.ticket.seat.rowLabel || ""}${scanResult.ticket.seat.seatNumber || ""}`.trim()
                                                         : "_"}
                                                 </dd>
                                             </div>

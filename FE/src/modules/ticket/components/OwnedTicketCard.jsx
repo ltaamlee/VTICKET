@@ -61,7 +61,7 @@ export default function OwnedTicketCard({ ticket, onView }) {
     // Chưa tới giờ diễn ra thì chỉ hiển thị thời gian, không gắn nhãn "Sắp diễn ra".
     const showPhase = phaseKey !== "UPCOMING";
 
-    const seatText = seat ? `Ghế ${seat.rowLabel}${seat.seatNumber}` : "";
+    const seatText = seat ? [seat.zone?.code || seat.zone?.name, `Ghế ${seat.rowLabel}${seat.seatNumber}`].filter(Boolean).join(" · ") : "";
 
     return (
         <div className="group flex flex-col gap-5 rounded-lg border border-gray-200 bg-white p-5 transition hover:border-gray-300 sm:flex-row sm:items-center sm:gap-6">

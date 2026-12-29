@@ -5,7 +5,7 @@ import {
     snapToGrid,
 } from "../../../../../constants/seatmapConstants";
 import { getSelectionBounds, scalePolygonPoints } from "../../../../../utils/canvas/canvasGeometry";
-import { getGroupCenter, rotateGroup, scaleGroup } from "../../../../../utils/canvas/groupTransform";
+import { getGroupCenter, getResizeAnchor, rotateGroup, scaleGroup } from "../../../../../utils/canvas/groupTransform";
 import { getCanvasPointer } from "../../../../../utils/canvas/konvaCoordinates";
 import { angleBetween, normalizeAngle } from "../../../../../utils/canvas/konvaCoordinates";
 
@@ -201,19 +201,8 @@ export default function useCanvasTransform({
                 const center = getGroupCenter(members);
                 const groupBounds = getSelectionBounds(members);
 
-                // Điểm neo: GÓC/CẠNH ĐỐI DIỆN với tay nắm đang kéo.
-                const anchor = {
-                    x: groupBounds.right,
-                    y: groupBounds.bottom,
-                };
-
-                if (handle.includes("e")) {
-                    anchor.x = groupBounds.x;
-                }
-
-                if (handle.includes("s")) {
-                    anchor.y = groupBounds.y;
-                }
+                // Điểm neo: góc/cạnh ĐỐI DIỆN với tay nắm đang kéo
+                const anchor = getResizeAnchor(groupBounds, handle);
 
                 dragRef.current = {
                     mode: "resizeGroup",
@@ -395,37 +384,6 @@ export default function useCanvasTransform({
             };
         },
         [stageRef, onSelectZone, onBeforeDrag, isLeftButton]
-    );
-
-    /**
-     * Cập nhật vị trí trực tiếp trên node Konva trong lúc kéo
-     * (mượt hơn việc re-render từng frame).
-     */
-    const applyLivePositions = useCallback(
-        (positions) => {
-            const stage = stageRef.current;
-
-            if (!stage) return;
-
-            Object.entries(positions).forEach(([id, pos]) => {
-                const node = stage.findOne(`#zone-${id}`);
-
-                if (!node) return;
-
-                const zone = findZone(id);
-
-                if (!zone) return;
-
-                const width = Math.max(Number(zone.width) || 0, 1);
-                const height = Math.max(Number(zone.height) || 0, 1);
-
-                node.position({
-                    x: pos.posX + width / 2,
-                    y: pos.posY + height / 2,
-                });
-            });
-        },
-        [stageRef, findZone]
     );
 
     // ===== Xử lý kéo trong lúc giữ chuột =====
@@ -942,7 +900,6 @@ export default function useCanvasTransform({
         onUpdateZone,
         onUpdateZones,
         findZone,
-        applyLivePositions,
     ]);
 
     return {

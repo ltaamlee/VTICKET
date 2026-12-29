@@ -73,6 +73,34 @@ export function rotateGroup(zones, angle, center) {
 }
 
 /**
+ * Điểm neo (anchor) khi dãn nhóm: góc/cạnh ĐỐI DIỆN với tay nắm đang kéo.
+ *
+ * @param {{x:number,y:number,width:number,height:number,right?:number,bottom?:number}} bounds
+ * @param {string} handle  Mã tay nắm: nw/ne/sw/se/n/s/e/w.
+ * @returns {{x:number,y:number}|null}
+ */
+export function getResizeAnchor(bounds, handle) {
+    if (!bounds) return null;
+
+    const h = String(handle || "");
+    const right = bounds.right ?? bounds.x + bounds.width;
+    const bottom = bounds.bottom ?? bounds.y + bounds.height;
+
+    return {
+        x: h.includes("e")
+            ? bounds.x
+            : h.includes("w")
+              ? right
+              : bounds.x + bounds.width / 2,
+        y: h.includes("s")
+            ? bounds.y
+            : h.includes("n")
+              ? bottom
+              : bounds.y + bounds.height / 2,
+    };
+}
+
+/**
  * Dãn toàn bộ nhóm theo tỉ lệ.
  *
  * @param {Array} zones   Danh sách zone của nhóm.

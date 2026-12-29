@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarDays, MapPin, Minus, Plus, RotateCcw } from "lucide-react";
 import SeatMapPreview from "../../../organizer/seatmaps/components/SeatMapPreview";
 import { formatVND as money } from "../../../../utils/formatCurrency";
+import { formatSeatLabel } from "../../../../utils/seats/zoneIdentity";
 import { getAvailableSeats } from "../../services/eventService";
 
 function isAvailable(type, now) {
@@ -60,7 +61,7 @@ export default function EventBookingWorkspace({
             const type = selectedType || preferred;
             const selected = Boolean(selectedType);
             seats[`${seat.rowLabel}|${seat.seatNumber}`] = {
-                id: seat.id, typeId: type?.id, label: `${zone.name} ${seat.rowLabel}${seat.seatNumber}`,
+                id: seat.id, typeId: type?.id, label: formatSeatLabel(zone, seat.rowLabel, seat.seatNumber),
                 available: seat.available, selected,
                 canSelect: Boolean(type && (selected || (seat.available && isAvailable(type, now)))),
             };
@@ -236,7 +237,7 @@ export default function EventBookingWorkspace({
                     <div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm">
                         {types.filter((type) => quantities[type.id] > 0).map((type) => {
                             const group = groups.find((entry) => entry.ticketTypeId === type.id);
-                            const labels = (group?.seats || []).filter((seat) => (selectedSeats[type.id] || []).includes(seat.id)).map((seat) => `${seat.rowLabel}${seat.seatNumber}`);
+                            const labels = (group?.seats || []).filter((seat) => (selectedSeats[type.id] || []).includes(seat.id)).map((seat) => formatSeatLabel({ code: group?.zoneCode || type.zone?.code, name: type.zone?.name }, seat.rowLabel, seat.seatNumber));
                             return <div key={type.id}>
                                 <div className="flex justify-between gap-2 text-slate-700"><span>{type.name} × {quantities[type.id]}</span><span className="font-semibold">{money(Number(type.price) * quantities[type.id])}</span></div>
                                 {labels.length > 0 && <p className="mt-1 text-xs text-slate-500">Ghế: {labels.join(", ")}</p>}

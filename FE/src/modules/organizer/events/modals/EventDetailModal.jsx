@@ -21,6 +21,7 @@ import {
     getSeatMapDetail as getAdminSeatMapDetail,
 } from "../../../admin/services/eventService";
 
+import LocationLink from "../../../../components/common/LocationLink";
 import EventSeatMapTab from "./EventSeatMapTab";
 import { isOnlineEvent } from "../../../../utils/eventType";
 
@@ -400,64 +401,6 @@ function EventDetailModal({
                     </div>
                 }
                 footer={
-                    <div className="flex w-full flex-wrap items-center justify-end gap-3">
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            onClick={onClose}
-                            disabled={loading}
-                        >
-                            Đóng
-                        </Button>
-
-                        {canSubmit && (
-                            <Button
-                                type="button"
-                                variant="primary"
-                                onClick={handleSubmit}
-                                disabled={loading}
-                            >
-                                <Send size={16} />
-                                {loading ? "Đang gửi..." : "Gửi phê duyệt"}
-                            </Button>
-                        )}
-
-                        {showSubmit && isPending && (
-                            <Button
-                                type="button"
-                                variant="secondary"
-                                disabled
-                            >
-                                <ClipboardCheck size={16} />
-                                Đã gửi phê duyệt
-                            </Button>
-                        )}
-
-                        {isAdmin && isPending && (
-                            <>
-                                <Button
-                                    type="button"
-                                    variant="danger"
-                                    onClick={onReject}
-                                    disabled={loading}
-                                >
-                                    <X size={16} />
-                                    Từ chối
-                                </Button>
-
-                                <Button
-                                    type="button"
-                                    variant="success"
-                                    onClick={onApprove}
-                                    disabled={loading}
-                                >
-                                    <ClipboardCheck size={16} />
-                                    Duyệt sự kiện
-                                </Button>
-                            </>
-                        )}
-                    </div>
-                } footer={
                     <div className="flex w-full flex-wrap items-center justify-end gap-3">
                         <Button
                             type="button"

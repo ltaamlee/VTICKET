@@ -182,6 +182,7 @@ class EventMapper {
                     ? {
                           id: ticket.zone.id,
                           name: ticket.zone.name,
+                          code: ticket.zone.code || null,
                           color: ticket.zone.color,
                           type: ticket.zone.type,
                       }
@@ -211,9 +212,7 @@ class EventMapper {
                         code: zone.code,
                         color: zone.color,
                         type: zone.type,
-                        // Khu vực sân khấu không bán vé nên không công khai giá.
-                        price: isStage ? null : zone.price,
-                        shape: zone.shape,
+                        ...(isStage ? {} : { price: zone.price }),                        shape: zone.shape,
                         rowCount: zone.rowCount,
                         seatPerRow: zone.seatPerRow,
                         removedSeats,

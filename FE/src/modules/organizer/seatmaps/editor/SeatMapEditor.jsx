@@ -30,12 +30,7 @@ import ZonePropertiesPanel from "./components/ZonePropertiesPanel";
 import CanvasArrangeToolbar from "./components/CanvasArrangeToolbar";
 import useSeatMapEditor from "./hooks/useSeatMapEditor";
 import { GRID_SIZE } from "../../../../constants/seatmapConstants";
-import {
-    blockSeatCell,
-    removeSeatCell,
-    restoreSeatCell,
-    unblockSeatCell,
-} from "../../../../utils/seats/seatLayout";
+import { applySeatCellTool } from "../../../../utils/seats/seatLayout";
 
 /**
  * Phím tắt:
@@ -136,8 +131,6 @@ function SeatMapEditor({
         pasteZone,
         duplicateZone,
         duplicateZoneById,
-        copyWholeMap,
-        pasteWholeMap,
         groupSelection,
         ungroupSelection,
         alignSelection,
@@ -279,7 +272,6 @@ function SeatMapEditor({
         (zone, cell) => {
             if (seatTool === "none") return;
 
-            // Không cho phép chỉnh sửa ghế trong Zone đã khóa.
             if (zone.isLocked) {
                 onAlert?.(
                     "warning",
@@ -288,74 +280,11 @@ function SeatMapEditor({
                 return;
             }
 
-            if (seatTool.startsWith("type:") && !cell.removed) {
-                const seatType = seatTool.slice(5);
-                const prevTypes =
-                    zone.seatTypes &&
-                    typeof zone.seatTypes === "object"
-                        ? zone.seatTypes
-                        : {};
-                const nextTypes = { ...prevTypes };
+            const patch = applySeatCellTool(zone, cell, seatTool);
+            if (!patch) return;
 
-                if (seatType === "STANDARD") {
-                    delete nextTypes[cell.key];
-                } else {
-                    nextTypes[cell.key] = seatType;
-                }
-
-                recordHistory();
-                updateZone(zone.id, { seatTypes: nextTypes });
-                return;
-            }
-
-            const blockedSeats = zone.blockedSeats || [];
-            const removedSeats = zone.removedSeats || [];
-
-            // Khôi phục ô ghế đã xóa.
-            if (cell.removed) {
-                recordHistory();
-                updateZone(
-                    zone.id,
-                    restoreSeatCell(
-                        blockedSeats,
-                        removedSeats,
-                        cell.key
-                    )
-                );
-                return;
-            }
-
-            // Khóa / mở khóa ghế.
-            if (seatTool === "block") {
-                const next = cell.blocked
-                    ? unblockSeatCell(
-                          blockedSeats,
-                          removedSeats,
-                          cell.key
-                      )
-                    : blockSeatCell(
-                          blockedSeats,
-                          removedSeats,
-                          cell.key
-                      );
-
-                recordHistory();
-                updateZone(zone.id, next);
-                return;
-            }
-
-            // Xóa ghế.
-            if (seatTool === "remove") {
-                recordHistory();
-                updateZone(
-                    zone.id,
-                    removeSeatCell(
-                        blockedSeats,
-                        removedSeats,
-                        cell.key
-                    )
-                );
-            }
+            recordHistory();
+            updateZone(zone.id, patch);
         },
         [seatTool, updateZone, recordHistory, onAlert]
     );
@@ -751,10 +680,8 @@ function SeatMapEditor({
                             </button>
                             <button
                                 type="button"
-                                onClick={() =>
-                                    pasteWholeMap() || pasteZone()
-                                }
-                                title="Dán khu vực / sơ đồ (Ctrl+V)"
+                                onClick={pasteZone}
+                                title="Dán khu vực (Ctrl+V)"
                                 className="border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100"
                             >
                                 <ClipboardPaste size={15} />
@@ -821,26 +748,6 @@ function SeatMapEditor({
                                 className="rounded-r-lg border-l border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-40"
                             >
                                 Bỏ chọn
-                            </button>
-                        </div>
-
-                        {/* Copy / Paste whole map */}
-                        <div className="flex items-center rounded-lg border border-gray-200">
-                            <button
-                                type="button"
-                                onClick={copyWholeMap}
-                                title="Copy toàn bộ sơ đồ để dán sang sơ đồ khác"
-                                className="rounded-l-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
-                            >
-                                Copy sơ đồ
-                            </button>
-                            <button
-                                type="button"
-                                onClick={pasteWholeMap}
-                                title="Dán toàn bộ sơ đồ đã copy"
-                                className="rounded-r-lg border-l border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
-                            >
-                                Dán sơ đồ
                             </button>
                         </div>
 
@@ -994,6 +901,7 @@ function SeatMapEditor({
                     {selectedZone ? (
                         <ZonePropertiesPanel
                             zone={selectedZone}
+                            allZones={zones}
                             selectedCount={selectedZoneIds.length}
                             onChange={handlePropertyChange}
                             onClose={() => selectZone(null)}

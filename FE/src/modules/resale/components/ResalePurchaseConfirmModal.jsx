@@ -20,7 +20,7 @@ export default function ResalePurchaseConfirmModal({
     const seat = ticket.seat;
     const seatLabel = seat
         ? `${seat.rowLabel || ""}${seat.seatNumber || ""}${
-              seat.zone?.name ? ` · ${seat.zone.name}` : ""
+              seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""
           }`
         : "";
 

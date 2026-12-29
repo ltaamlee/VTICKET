@@ -55,7 +55,10 @@ async function prepareEmail(prisma, orderId) {
             attachments.push({ filename: `${ticket.ticketCode}.png`, content: await QRCode.toBuffer(ticket.qrToken), cid });
             const session = item.ticketType.session;
             const startAt = session?.startAt || item.ticketType.event.startAt;
-            const seat = ticket.seat ? `${ticket.seat.rowLabel}${ticket.seat.seatNumber}` : "";
+            const zoneCode = item.ticketType.zone?.code || item.ticketType.zone?.name || "";
+            const seat = ticket.seat
+                ? [zoneCode, `${ticket.seat.rowLabel}${ticket.seat.seatNumber}`].filter(Boolean).join(" · ")
+                : "";
             ticketIndex += 1;
             sections.push(renderTicketCard({
                 eventName: item.ticketType.event.name,
@@ -67,7 +70,7 @@ async function prepareEmail(prisma, orderId) {
                 timeText: new Date(startAt).toLocaleTimeString("vi-VN", {
                     hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh",
                 }),
-                zoneName: item.ticketType.zone?.name || "",
+                zoneName: zoneCode,
                 seatLabel: seat,
                 locationName: item.ticketType.event.location || "",
                 qrCid: cid,

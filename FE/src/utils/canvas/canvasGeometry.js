@@ -373,30 +373,52 @@ export function fitSeatGrid(zone) {
  */
 export function flipZones(zones, selectedIds, axis) {
     const idSet = new Set(selectedIds);
+    const selected = zones.filter((z) => idSet.has(z.id));
+    if (selected.length === 0) return zones;
+
+    // Nếu chọn nhiều zone (lật nguyên một khối/nhóm), cần đối xứng cả vị trí posX/posY
+    // qua tâm của khung bao chung, không chỉ lật tại chỗ từng zone.
+    const isMulti = selected.length > 1;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+
+    if (isMulti) {
+        for (const z of selected) {
+            const x = Number(z.posX) || 0;
+            const y = Number(z.posY) || 0;
+            const w = Number(z.width) || 0;
+            const h = Number(z.height) || 0;
+            if (x < minX) minX = x;
+            if (x + w > maxX) maxX = x + w;
+            if (y < minY) minY = y;
+            if (y + h > maxY) maxY = y + h;
+        }
+    }
 
     return zones.map((zone) => {
         if (!idSet.has(zone.id)) return zone;
 
-        if (
-            zone.shape === "POLYGON" &&
-            Array.isArray(zone.points) &&
-            zone.points.length >= 3
-        ) {
-            const width = Number(zone.width) || 0;
-            const height = Number(zone.height) || 0;
+        const width = Number(zone.width) || 0;
+        const height = Number(zone.height) || 0;
+        const posX = Number(zone.posX) || 0;
+        const posY = Number(zone.posY) || 0;
 
-            const flipped = zone.points.map((p) =>
-                axis === "horizontal"
-                    ? { x: width - p.x, y: p.y }
-                    : { x: p.x, y: height - p.y }
-            );
+        const nextPosX =
+            isMulti && axis === "horizontal"
+                ? minX + maxX - (posX + width)
+                : posX;
+        const nextPosY =
+            isMulti && axis === "vertical"
+                ? minY + maxY - (posY + height)
+                : posY;
 
-            return { ...zone, points: flipped };
-        }
-
-        // Hình cơ bản: lật bằng scale âm.
+        // Mọi hình (kể cả POLYGON) đều lật bằng cờ flipX/flipY
         return {
             ...zone,
+            posX: nextPosX,
+            posY: nextPosY,
             flipX:
                 axis === "horizontal"
                     ? !zone.flipX

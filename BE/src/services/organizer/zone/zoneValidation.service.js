@@ -1,4 +1,5 @@
 const { convertSeatKeys } = require("../../../utils/seatNumbering");
+const generateSlug = require("../../../utils/generateSlug");
 
 const BaseService = require("../../public/base.service");
 
@@ -254,7 +255,7 @@ class ZoneValidationService extends BaseService {
         );
 
         const seats = isSeated && Array.isArray(zone?.seats) ? zone.seats : [];
-        const seatKeys = this.validateSeats(seats, name);
+        this.validateSeats(seats, name);
         const capacity = this.calculateCapacity({
             type,
             seats,
@@ -262,7 +263,6 @@ class ZoneValidationService extends BaseService {
             seatPerRow,
             removedSeats,
             blockedSeats,
-            seatKeys,
             capacityInput: zone?.capacity,
             zoneName: name,
         });
@@ -326,12 +326,97 @@ class ZoneValidationService extends BaseService {
         };
     }
 
+    /**
+     * Chuẩn hoá `code` của toàn bộ zone*/
+    ensureUniqueZoneCodes(zones) {
+        const usedCodes = new Set();
+        const numbersByPrefix = new Map();
+
+        const normalizePrefix = (value) =>
+            generateSlug(String(value || "")).replace(/-/g, "") || "zone";
+
+        const parseParts = (code) => {
+            const match = String(code || "").trim().match(/^(.*?)(\d+)$/);
+            return match
+                ? { prefix: normalizePrefix(match[1]), number: Number(match[2]) }
+                : null;
+        };
+
+        // Ghi nhận trước mọi mã hợp lệ để lấp số trống chính xác.
+        zones.forEach((zone) => {
+            const parts = parseParts(zone?.code);
+            if (!parts) return;
+            if (!numbersByPrefix.has(parts.prefix)) {
+                numbersByPrefix.set(parts.prefix, new Set());
+            }
+            numbersByPrefix.get(parts.prefix).add(parts.number);
+        });
+
+        return zones.map((zone) => {
+            const requested = String(zone?.code || "").trim();
+            const lowerRequested = requested.toLowerCase();
+
+            if (requested && !usedCodes.has(lowerRequested)) {
+                usedCodes.add(lowerRequested);
+                return { ...zone, code: requested };
+            }
+
+            // Tách số cuối khỏi tên; nếu trùng thì tăng tiếp.
+            const cleanedName = String(zone?.name || "")
+                .replace(/\s*\(bản sao(?:\s+\d+)?\)\s*$/i, "")
+                .trim();
+            const preferredMatch = cleanedName.match(/(\d+)\s*$/);
+            const preferredNumber = preferredMatch
+                ? Number(preferredMatch[1])
+                : null;
+            // Tên có chữ số ở giữa (VD "GALAXY1A"): giữ nguyên slug, trùng mới thêm hậu tố.
+            if (!preferredMatch && /\d/.test(cleanedName)) {
+                const baseSlug = normalizePrefix(cleanedName || requested);
+                let slugCode = baseSlug;
+                let suffix = 2;
+                while (usedCodes.has(slugCode.toLowerCase())) {
+                    slugCode = `${baseSlug}${suffix}`;
+                    suffix += 1;
+                }
+                usedCodes.add(slugCode.toLowerCase());
+                return { ...zone, code: slugCode };
+            }
+
+            const nameBase = cleanedName.replace(/\d+\s*$/, "").trim();
+            const prefix = normalizePrefix(nameBase || requested);
+            if (!numbersByPrefix.has(prefix)) {
+                numbersByPrefix.set(prefix, new Set());
+            }
+            const usedNumbers = numbersByPrefix.get(prefix);
+
+            // Có số cuối: bắt đầu từ đúng số đó, trùng thì tăng tiếp.
+            // Không có: từ số nhỏ nhất còn trống.
+            let number =
+                Number.isInteger(preferredNumber) && preferredNumber >= 1
+                    ? preferredNumber
+                    : 1;
+            while (usedNumbers.has(number)) number += 1;
+
+            let code = `${prefix}${number}`;
+            while (usedCodes.has(code.toLowerCase())) {
+                number += 1;
+                code = `${prefix}${number}`;
+            }
+
+            usedNumbers.add(number);
+            usedCodes.add(code.toLowerCase());
+            return { ...zone, code };
+        });
+    }
+
     normalizeZones(zones) {
         if (!Array.isArray(zones) || zones.length === 0) {
             this.throwError("Sơ đồ ghế cần ít nhất một khu vực");
         }
 
-        return zones.map((zone, index) => this.normalizeZoneItem(zone, index));
+        return this.ensureUniqueZoneCodes(
+            zones.map((zone, index) => this.normalizeZoneItem(zone, index))
+        );
     }
 
     normalizeZone(zone) {

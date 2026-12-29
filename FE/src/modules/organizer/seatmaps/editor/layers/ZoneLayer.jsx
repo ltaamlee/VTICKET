@@ -1,7 +1,10 @@
 import { memo, useMemo } from "react";
 import { Group } from "react-konva";
 
-import { buildSeatLayout } from "../../../../../utils/seats/seatLayout";
+import {
+    buildSeatLayout,
+    calculateZoneCapacity,
+} from "../../../../../utils/seats/seatLayout";
 import {
     buildRemovedSeatHoles,
     mergeZoneHoles,
@@ -50,21 +53,11 @@ function ZoneLayer({
     const posX = Number(zone?.posX) || 0;
     const posY = Number(zone?.posY) || 0;
 
-    // Sức chứa hiển thị trên nhãn.
+    // Sức chứa hiển thị trên nhãn (đã trừ ghế bị xoá/khoá).
     const capacity = useMemo(() => {
-        if (zone?.type === "SEATED") {
-            return (
-                (Number(zone.rowCount) || 0) *
-                (Number(zone.seatPerRow) || 0)
-            );
-        }
-
-        if (zone?.type === "STANDING") {
-            return Number(zone.capacity) || 0;
-        }
-
-        return null;
-    }, [zone?.type, zone?.rowCount, zone?.seatPerRow, zone?.capacity]);
+        if (zone?.type === "STAGE") return null;
+        return calculateZoneCapacity(zone);
+    }, [zone]);
 
     // Lưới ghế (chỉ với zone SEATED).
     const seatLayout = useMemo(() => {
@@ -162,79 +155,87 @@ function ZoneLayer({
             opacity={isDragging ? 0.8 : 1}
         >
             <Group offsetX={width / 2} offsetY={height / 2}>
-                {/* Thân hình khu vực (có lỗ cắt theo từng ô đã xoá) */}
-                {isStage ? (
-                    <StageShape
-                        shape={zone.shape}
-                        width={width}
-                        height={height}
-                        points={zone.points}
-                        holes={effectiveHoles}
-                        color={zone.color || "#334155"}
-                        stroke={stroke}
-                        strokeWidth={strokeWidth}
-                        listening={false}
-                    />
-                ) : (
+                {/* Lớp hình + ghế: áp dụng phép lật gương flipX/flipY
+                    quanh tâm khối để HÌNH, LỖ*/}
+                <Group
+                    x={width / 2}
+                    y={height / 2}
+                    offsetX={width / 2}
+                    offsetY={height / 2}
+                    scaleX={flipX ? -1 : 1}
+                    scaleY={flipY ? -1 : 1}
+                >
+                    {/* Thân hình khu vực (có lỗ cắt theo từng ô đã xoá) */}
+                    {isStage ? (
+                        <StageShape
+                            shape={zone.shape}
+                            width={width}
+                            height={height}
+                            points={zone.points}
+                            holes={effectiveHoles}
+                            color={zone.color || "#334155"}
+                            stroke={stroke}
+                            strokeWidth={strokeWidth}
+                            listening={false}
+                        />
+                    ) : (
+                        <ZoneShape
+                            shape={zone.shape}
+                            width={width}
+                            height={height}
+                            points={zone.points}
+                            holes={effectiveHoles}
+                            color={zone.color || "#3b82f6"}
+                            stroke={stroke}
+                            strokeWidth={strokeWidth}
+                            listening={false}
+                        />
+                    )}
+
+                    {/* Lớp trong suốt bắt sự kiện chọn / kéo cho toàn khối.
+                        Đặt SAU lớp ghế để ô ghế vẫn bấm được. */}
                     <ZoneShape
-                        shape={zone.shape}
+                        shape={zone.shape || "RECTANGLE"}
                         width={width}
                         height={height}
                         points={zone.points}
                         holes={effectiveHoles}
-                        color={zone.color || "#3b82f6"}
-                        stroke={stroke}
-                        strokeWidth={strokeWidth}
-                        listening={false}
+                        color="rgba(0,0,0,0)"
+                        stroke="rgba(0,0,0,0)"
+                        strokeWidth={0}
+                        onPointerDown={handlePointerDown}
                     />
-                )}
 
-                {/* Lớp trong suốt bắt sự kiện chọn / kéo cho toàn khối.
-                    Đặt SAU lớp ghế để ô ghế vẫn bấm được. */}
-                <ZoneShape
-                    shape={zone.shape || "RECTANGLE"}
-                    width={width}
-                    height={height}
-                    points={zone.points}
-                    holes={effectiveHoles}
-                    color="rgba(0,0,0,0)"
-                    stroke="rgba(0,0,0,0)"
-                    strokeWidth={0}
-                    onPointerDown={handlePointerDown}
-                />
+                    {/* Các ô ghế */}
+                    {(seatCells.length > 0 || removedSeatCells.length > 0) && (
+                        <Group listening={seatTool !== "none"}>
+                            {seatCells.map((cell) => (
+                                <SeatShape
+                                    key={cell.key}
+                                    cell={cell}
+                                    x={cell.x}
+                                    y={cell.y}
+                                    size={cell.size}
+                                    flipX={flipX}
+                                    flipY={flipY}
+                                    seatTool={seatTool}
+                                    onSeatCellClick={(clicked) =>
+                                        onSeatCellClick?.(clicked)
+                                    }
+                                />
+                            ))}
+                        </Group>
+                    )}
 
-                {/* Các ô ghế */}
-                {(seatCells.length > 0 || removedSeatCells.length > 0) && (
-                    <Group listening={seatTool !== "none"}>
-                        {seatCells.map((cell) => (
-                            <SeatShape
-                                key={cell.key}
-                                cell={cell}
-                                x={cell.x}
-                                y={cell.y}
-                                size={cell.size}
-                                seatTool={seatTool}
-                                onSeatCellClick={(clicked) =>
-                                    onSeatCellClick?.(clicked)
-                                }
-                            />
-                        ))}
-
-                        {removedSeatCells.map((cell) => (
-                            <SeatShape
-                                key={cell.key}
-                                cell={cell}
-                                x={cell.x}
-                                y={cell.y}
-                                size={cell.size}
-                                seatTool={seatTool}
-                                onSeatCellClick={(clicked) =>
-                                    onSeatCellClick?.(clicked)
-                                }
-                            />
-                        ))}
-                    </Group>
-                )}
+                    {showPoints && (
+                        <PolygonPointsLayer
+                            points={zone.points}
+                            onPointChange={(event, index) => {
+                                onPointChange?.(event, index);
+                            }}
+                        />
+                    )}
+                </Group>
 
                 {/* Tên + số chỗ.
                     Nằm trong cùng hệ toạ độ offset với khối hình; khi lật gương
@@ -256,16 +257,6 @@ function ZoneLayer({
                     height={labelBounds.height}
                     listening={false}
                 />
-
-                {/* Tay nắm đỉnh đa giác */}
-                {showPoints && (
-                    <PolygonPointsLayer
-                        points={zone.points}
-                        onPointChange={(event, index) => {
-                            onPointChange?.(event, index);
-                        }}
-                    />
-                )}
 
                 {/* Tay nắm dãn / xoay */}
                 {isSelected && !hideHandles && (

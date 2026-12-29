@@ -327,7 +327,7 @@ export default function ResaleOrderPage() {
                                             <p className="mt-1 text-xs text-slate-500">
                                                 Ghế {seat.rowLabel}
                                                 {seat.seatNumber}
-                                                {seat.zone?.name ? ` · ${seat.zone.name}` : ""}
+                                                {seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""}
                                             </p>
                                         )}
                                         {event.location && (

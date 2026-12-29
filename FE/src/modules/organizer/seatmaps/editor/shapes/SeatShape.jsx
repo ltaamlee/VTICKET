@@ -6,6 +6,8 @@ function SeatShape({
     x,
     y,
     size,
+    flipX = false,
+    flipY = false,
     seatTool = "none",
     onSeatCellClick,
 }) {
@@ -13,12 +15,8 @@ function SeatShape({
     const isBlocked = Boolean(cell?.blocked);
     const seatType = cell?.seatType || "STANDARD";
 
-    // Ô đã xoá: không vẽ bóng / vòng tròn đứt nét lên canvas,
-    // chỉ để lại vết khuyết thật từ lỗ cắt của hình zone.
     if (isRemoved) return null;
 
-    // Ghế trong editor dùng ô tròn giống trang đặt vé.
-    // Khoảng hở nhỏ giúp từng ghế tách biệt trực quan hơn.
     const inset = Math.max(1, Math.min(3, size * 0.12));
     const radius = Math.max(1, (size - inset * 2) / 2);
 
@@ -65,8 +63,33 @@ function SeatShape({
                 strokeWidth={1}
             />
 
-            {/* Hiển thị số ghế */}
-            {showLabel && (
+            {/* Hiển thị số ghế. Lớp cha có thể đang lật gương
+                (scale âm) -> lật ngược lại quanh tâm ô để số
+                vẫn đọc được bình thường. */}
+            {showLabel && (flipX || flipY) ? (
+                <Group
+                    x={inset + radius}
+                    y={inset + radius}
+                    offsetX={inset + radius}
+                    offsetY={inset + radius}
+                    scaleX={flipX ? -1 : 1}
+                    scaleY={flipY ? -1 : 1}
+                >
+                    <Text
+                        x={inset}
+                        y={inset}
+                        width={radius * 2}
+                        height={radius * 2}
+                        text={cell?.seatNumber || ""}
+                        fontSize={fontSize}
+                        fontStyle="bold"
+                        fill={numberColor}
+                        align="center"
+                        verticalAlign="middle"
+                        listening={false}
+                    />
+                </Group>
+            ) : showLabel ? (
                 <Text
                     x={inset}
                     y={inset}
@@ -80,7 +103,7 @@ function SeatShape({
                     verticalAlign="middle"
                     listening={false}
                 />
-            )}
+            ) : null}
         </Group>
     );
 }

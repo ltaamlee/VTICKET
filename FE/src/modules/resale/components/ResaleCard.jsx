@@ -14,7 +14,7 @@ export default function ResaleCard({ listing, onCancel, onPurchase, busy = false
     const sessionStart = ticketType.session?.startAt;
     const seatLabel = seat
         ? `${seat.rowLabel || ""}${seat.seatNumber || ""}${
-              seat.zone?.name ? ` · ${seat.zone.name}` : ""
+              seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""
           }`
         : "";
     const quantity = getResaleQuantity(listing);

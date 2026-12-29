@@ -1,11 +1,20 @@
 import { useState } from "react";
 import { register } from "../services/authService";
 import { Link, useNavigate } from "react-router-dom";
-import { Eye, EyeOff, AlertCircle } from "lucide-react";
-import { Alert } from "../../../components/common/Arlet";
+import { Eye, EyeOff } from "lucide-react";
+import { useAlert } from "../../../contexts/AlertContext";
+import { useSystemSettings } from "../../../contexts/SystemSettingsContext";
+import {
+	getPasswordRequirementText,
+	validateEmail,
+	validatePassword,
+} from "../../../utils/passwordValidation";
 
 function RegisterForm() {
 	const navigate = useNavigate();
+	const { showAlert } = useAlert();
+	const { settings } = useSystemSettings();
+	const passwordPolicy = settings?.passwordPolicy;
 	const [formData, setFormData] = useState({
 		fullName: "",
 		email: "",
@@ -16,7 +25,6 @@ function RegisterForm() {
 	const [showPassword, setShowPassword] = useState(false);
 	const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 	const [agreedToPolicy, setAgreedToPolicy] = useState(false);
-	const [error, setError] = useState("");
 	const [loading, setLoading] = useState(false);
 
 	const handleChange = (e) => {
@@ -29,19 +37,41 @@ function RegisterForm() {
 	const handleSubmit = async (e) => {
 		e.preventDefault();
 
-		if (!agreedToPolicy) {
-			setError("Vui lòng đồng ý với điều khoản sử dụng trước khi tiếp tục.");
+		if (!formData.fullName.trim() || formData.fullName.trim().length < 2) {
+			showAlert("error", "Họ và tên phải có tối thiểu 2 ký tự");
 			return;
 		}
 
-		setError("");
+		const emailError = validateEmail(formData.email);
+		if (emailError) {
+			showAlert("error", emailError);
+			return;
+		}
+
+		const passwordError = validatePassword(
+			formData.password,
+			formData.confirmPassword,
+			passwordPolicy,
+			{
+				label: "Mật khẩu",
+				mismatchMessage: "Mật khẩu xác nhận không khớp",
+			}
+		);
+		if (passwordError) {
+			showAlert("error", passwordError);
+			return;
+		}
+
+		if (!agreedToPolicy) {
+			showAlert("error", "Vui lòng đồng ý với điều khoản sử dụng trước khi tiếp tục.");
+			return;
+		}
+
 		setLoading(true);
 
 		try {
-			const response = await register(formData);
-
-			console.log("Register response:", response);
-			console.log("Register successful");
+			await register(formData);
+			showAlert("success", "Đăng ký thành công! Vui lòng kiểm tra email để xác thực OTP.");
 
 			// Nếu đăng ký thành công và backend yêu cầu OTP
 			// có thể chuyển sang trang verify OTP ở đây
@@ -49,14 +79,14 @@ function RegisterForm() {
 				state: { email: formData.email.toLocaleLowerCase() },
 			});
 		} catch (error) {
-			setError(error.message || "Đăng ký thất bại. Vui lòng thử lại!");
+			showAlert("error", error.message || "Đăng ký thất bại. Vui lòng thử lại!");
 		} finally {
 			setLoading(false);
 		}
 	};
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-5">
+		<form onSubmit={handleSubmit} noValidate className="space-y-5">
 
 			{/* Full Name */}
 			<div>
@@ -133,6 +163,9 @@ function RegisterForm() {
 						)}
 					</button>
 				</div>
+				<p className="mt-1.5 text-xs text-gray-400">
+					{getPasswordRequirementText(passwordPolicy)}
+				</p>
 			</div>
 
 			{/* Confirm Password */}
@@ -203,18 +236,6 @@ function RegisterForm() {
 					.
 				</label>
 			</div>
-
-			{/* Error */}
-			{error && (
-				<Alert
-					variant="error"
-					icon={AlertCircle}
-					onClose={() => setError("")}
-					className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-				>
-					{error}
-				</Alert>
-			)}
 
 			{/* Submit Button */}
 			<button

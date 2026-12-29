@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { X, Trash2, Copy, Lock, Trash } from "lucide-react";
 import CurrencyInput from "../../../../../components/common/form/CurrencyInput";
 import {
@@ -11,12 +11,7 @@ import ZoneShapeIcon from "./ZoneShapeIcon";
 import PolygonPresetPicker from "./PolygonPresetPicker";
 import SeatGridPanel from "./SeatGridPanel";
 import { lettersToRowLabel } from "../../../../../utils/seats/seatKeys";
-import {
-    blockSeatCell,
-    removeSeatCell,
-    restoreSeatCell,
-    unblockSeatCell,
-} from "../../../../../utils/seats/seatLayout";
+import { applySeatCellTool } from "../../../../../utils/seats/seatLayout";
 import {
     DEFAULT_SHAPE,
     PRESET_SIZE_HINT,
@@ -24,7 +19,7 @@ import {
     ZONE_TYPES,
 } from "../../../../../constants/seatmapConstants";
 import { formatVND } from "../../../../../utils/formatCurrency";
-import { generateSlug } from "../../../../../utils/generateSlug";
+import { allocateNewZoneIdentities } from "../../../../../utils/seats/zoneIdentity";
 
 const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50";
@@ -36,6 +31,7 @@ const labelClass = "mb-1.5 block text-xs font-medium text-gray-600";
  */
 export default function ZonePropertiesPanel({
     zone,
+    allZones = [],
     selectedCount = 1,
     onChange,
     onClose,
@@ -54,24 +50,52 @@ export default function ZonePropertiesPanel({
         [onSeatToolChange]
     );
 
+    const manuallyEditedCodeIdsRef = useRef(new Set());
+
+    const regenerateCodeForName = useCallback(
+        (nameValue) => {
+            const otherZones = allZones.filter(
+                (item) => item.id !== zone.id
+            );
+            const [identity] = allocateNewZoneIdentities(otherZones, [
+                { name: nameValue, code: "" },
+            ]);
+            return identity?.code;
+        },
+        [allZones, zone.id]
+    );
+
     /**
-     * Đổi tên khu vực -> tự tạo mã slug nếu mã đang trống hoặc
-     * vẫn đang ăn theo tên cũ. Cho phép chỉnh tay sau đó.
+     * Đổi tên khu vực -> tự sinh lại mã theo TÊN MỚI (kể cả zone đã
+     * lưu), trừ khi người dùng vừa tự sửa mã trong phiên này.
      */
     const handleNameChange = useCallback(
         (value) => {
-            const nextCode = generateSlug(value);
-            const currentCode = String(zone.code || "").trim();
-            const previousSlug = generateSlug(zone.name || "");
+            const autoCode = !manuallyEditedCodeIdsRef.current.has(zone.id);
+            const nextCode = autoCode
+                ? regenerateCodeForName(value)
+                : undefined;
 
             onChange(zone.id, {
                 name: value,
-                ...((!currentCode || currentCode === previousSlug) && {
-                    code: nextCode,
-                }),
+                ...(autoCode && nextCode && { code: nextCode }),
             });
         },
-        [zone.id, zone.name, zone.code, onChange]
+        [zone.id, onChange, regenerateCodeForName]
+    );
+
+    const handleCodeChange = useCallback(
+        (value) => {
+            // Người dùng tự sửa mã trong phiên này: ghi nhớ để các
+            // lần đổi tên sau không ghi đè. Xoá trắng = bật lại tự sinh.
+            if (String(value || "").trim()) {
+                manuallyEditedCodeIdsRef.current.add(zone.id);
+            } else {
+                manuallyEditedCodeIdsRef.current.delete(zone.id);
+            }
+            onChange(zone.id, { code: value });
+        },
+        [zone.id, onChange]
     );
 
     if (!zone) return null;
@@ -83,6 +107,8 @@ export default function ZonePropertiesPanel({
     const handleBulkChange = (patch) => {
         onChange(zone.id, patch, { allSelected: true });
     };
+
+    const applyZoneChange = isMulti ? handleBulkChange : onChange;
 
     /** Đổi loại một ô ghế (STANDARD / VIP / WHEELCHAIR) trực tiếp trên lưới. */
     const handleSeatTypeChange = (cell, seatType) => {
@@ -126,60 +152,10 @@ export default function ZonePropertiesPanel({
 
     /**
      * Xử lý bấm vào 1 ô trong lưới ghế bên panel phải.
-     * Ô đã xoá: bấm để khôi phục (kể cả khi tool = "none").
-     * Ô thường: khoá / xoá / đổi loại theo công cụ đang chọn.
      */
     const handleSeatCellClick = (cell) => {
-        const blockedSeats = zone.blockedSeats || [];
-        const removedSeats = zone.removedSeats || [];
-
-        // Ô đã bị xoá -> luôn cho phép khôi phục từ panel phải,
-        // bất kể công cụ đang chọn (kể cả "Chỉ xem").
-        if (cell.removed) {
-            if (zone.isLocked) return;
-
-            onChange(zone.id, {
-                ...restoreSeatCell(blockedSeats, removedSeats, cell.key),
-            });
-
-            return;
-        }
-
-        if (seatTool === "none") return;
-
-        if (seatTool === "block") {
-            const next = cell.blocked
-                ? unblockSeatCell(
-                    blockedSeats,
-                    removedSeats,
-                    cell.key
-                )
-                : blockSeatCell(
-                    blockedSeats,
-                    removedSeats,
-                    cell.key
-                );
-
-            onChange(zone.id, next);
-
-            return;
-        }
-
-        // seatTool === "type:VIP" / "type:WHEELCHAIR" / "type:STANDARD"
-        if (seatTool.startsWith("type:")) {
-            handleSeatTypeChange(cell, seatTool.slice(5));
-            return;
-        }
-
-        // seatTool === "remove": xoá hẳn ghế trên canvas, chỉ để lại
-        // vết khuyết; khôi phục bằng ô × hoặc nút ở panel bên phải.
-        const next = removeSeatCell(
-            blockedSeats,
-            removedSeats,
-            cell.key
-        );
-
-        onChange(zone.id, next);
+        const patch = applySeatCellTool(zone, cell, seatTool);
+        if (patch) onChange(zone.id, patch);
     };
 
     const handleTypeChange = (type) => {
@@ -529,20 +505,15 @@ export default function ZonePropertiesPanel({
                     </div>
 
                     <div>
-                        <label className={labelClass}>Mã hiển thị (tự sinh)</label>
+                        <label className={labelClass}>Mã khu vực (dùng sinh số ghế)</label>
                         <input
                             value={zone.code || ""}
                             placeholder="VD: A1, VIP-1, Tầng 2"
                             onChange={(e) =>
-                                onChange(zone.id, {
-                                    code: e.target.value,
-                                })
+                                handleCodeChange(e.target.value)
                             }
                             className={inputClass}
                         />
-                        <p className="mt-1 text-[11px] text-gray-400">
-                            Dùng để rút gọn tên khu vực trên sơ đồ. Tự sinh theo tên; bạn có thể sửa tay.
-                        </p>
                     </div>
                 </div>
 
@@ -634,12 +605,9 @@ export default function ZonePropertiesPanel({
                             type="color"
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                (isMulti
-                                    ? handleBulkChange
-                                    : onChange)(
-                                    zone.id,
-                                    { color: e.target.value }
-                                )
+                                applyZoneChange(zone.id, {
+                                    color: e.target.value,
+                                })
                             }
                             className="h-[38px] w-14 cursor-pointer rounded-lg border border-gray-200 bg-white px-1"
                         />
@@ -647,12 +615,9 @@ export default function ZonePropertiesPanel({
                         <input
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                (isMulti
-                                    ? handleBulkChange
-                                    : onChange)(
-                                    zone.id,
-                                    { color: e.target.value }
-                                )
+                                applyZoneChange(zone.id, {
+                                    color: e.target.value,
+                                })
                             }
                             className={inputClass}
                         />
@@ -669,9 +634,7 @@ export default function ZonePropertiesPanel({
                         <CurrencyInput
                             value={zone.price || 0}
                             onChange={(price) =>
-                                (isMulti
-                                    ? handleBulkChange
-                                    : onChange)(zone.id, { price })
+                                applyZoneChange(zone.id, { price })
                             }
                             className={inputClass}
                         />
@@ -930,59 +893,6 @@ export default function ZonePropertiesPanel({
                                     </select>
                                 </div>
                             </div>
-
-                            {/* 3. Bỏ qua số kiêng kị (Skip numbers) */}
-                            <div>
-                                <label className="mb-1 block text-[11px] font-medium text-gray-500">
-                                    Bỏ qua số kiêng kị
-                                </label>
-                                <div className="flex items-center gap-3">
-                                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={(zone.numberingConfig?.skipNumbers || []).includes(13)}
-                                            onChange={(e) => {
-                                                const prev = zone.numberingConfig?.skipNumbers || [];
-                                                const next = e.target.checked
-                                                    ? [...new Set([...prev, 13])]
-                                                    : prev.filter((n) => n !== 13);
-                                                onChange(zone.id, {
-                                                    numberingConfig: {
-                                                        ...(zone.numberingConfig || {}),
-                                                        skipNumbers: next,
-                                                    },
-                                                });
-                                            }}
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-0"
-                                        />
-                                        Bỏ số 13
-                                    </label>
-
-                                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={
-                                                (zone.numberingConfig?.skipNumbers || []).includes(4) &&
-                                                (zone.numberingConfig?.skipNumbers || []).includes(14)
-                                            }
-                                            onChange={(e) => {
-                                                const prev = zone.numberingConfig?.skipNumbers || [];
-                                                const next = e.target.checked
-                                                    ? [...new Set([...prev, 4, 14])]
-                                                    : prev.filter((n) => n !== 4 && n !== 14);
-                                                onChange(zone.id, {
-                                                    numberingConfig: {
-                                                        ...(zone.numberingConfig || {}),
-                                                        skipNumbers: next,
-                                                    },
-                                                });
-                                            }}
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-0"
-                                        />
-                                        Bỏ số 4 & 14
-                                    </label>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 )}
@@ -1102,43 +1012,6 @@ export default function ZonePropertiesPanel({
                     </div>
                 </div>
 
-                {/* Seat information */}
-                {zone.type === "SEATED" && (
-                    <div className="space-y-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
-                        <div>
-                            Tổng ghế trong lưới:{" "}
-                            <span className="font-bold">
-                                {(
-                                    (Number(zone.rowCount) || 0) *
-                                    (Number(zone.seatPerRow) || 0)
-                                ).toLocaleString("vi-VN")}
-                            </span>
-                        </div>
-
-                        {(zone.blockedSeats?.length > 0 ||
-                            zone.removedSeats?.length > 0) && (
-                                <div className="space-y-0.5 text-[11px] text-blue-600">
-                                    {zone.blockedSeats?.length > 0 && (
-                                        <p>
-                                            Ghế bị khoá:{" "}
-                                            <span className="font-bold">
-                                                {zone.blockedSeats.length}
-                                            </span>
-                                        </p>
-                                    )}
-
-                                    {zone.removedSeats?.length > 0 && (
-                                        <p>
-                                            Ô đã xoá:{" "}
-                                            <span className="font-bold">
-                                                {zone.removedSeats.length}
-                                            </span>
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                    </div>
-                )}
             </div>
         </div>
     );

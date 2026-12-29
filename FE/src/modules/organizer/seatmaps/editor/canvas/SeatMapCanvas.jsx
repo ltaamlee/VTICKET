@@ -42,7 +42,6 @@ export default function SeatMapCanvas({
 }) {
     const containerRef = useRef(null);
     const stageRef = useRef(null);
-    const panModeRef = useRef(panMode);
 
     const {
         viewport,
@@ -63,12 +62,6 @@ export default function SeatMapCanvas({
         canvasWidth,
         canvasHeight,
     });
-
-    useEffect(() => {
-        if (panMode !== panModeRef.current) {
-            panModeRef.current = panMode;
-        }
-    }, [panMode]);
 
     useEffect(() => {
         onViewportReady?.({

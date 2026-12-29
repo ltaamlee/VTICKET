@@ -692,6 +692,7 @@ async function getAvailableSeats({ eventId, sessionId }) {
     return types.map((type) => ({
         ticketTypeId: type.id,
         zoneName: type.zone.name,
+        zoneCode: type.zone.code || null,
         seats: type.zone.seats.map((seat) => ({
             id: seat.id, rowLabel: seat.rowLabel, seatNumber: seat.seatNumber,
             available: seat.status === "AVAILABLE" && !occupied.has(seat.id),
@@ -733,7 +734,7 @@ async function getOrder({ userId, orderId, sync = false }) {
                 if (!type) throw new ConflictException("Thông tin hạng vé không còn hợp lệ");
                 return {
                     id: item.ticketTypeId, quantity: item.quantity, unitPrice: item.unitPrice, subtotal: item.subtotal,
-                    ticketType: { name: type.name, event: { id: type.event.id, name: type.event.name, location: type.event.location }, session: type.session, zone: { name: type.zone.name } },
+                    ticketType: { name: type.name, event: { id: type.event.id, name: type.event.name, location: type.event.location }, session: type.session, zone: { name: type.zone.name, code: type.zone.code || null } },
                     tickets: [],
                 };
             }),
@@ -786,7 +787,7 @@ async function getOrder({ userId, orderId, sync = false }) {
                     endAt: item.ticketType.event.endAt,
                 },
                 session: item.ticketType.session,
-                zone: { name: item.ticketType.zone.name },
+                zone: { name: item.ticketType.zone.name, code: item.ticketType.zone.code || null },
             },
             tickets: order.status === "PAID" ? item.tickets.map((ticket) => ({
                 ticketCode: ticket.ticketCode,

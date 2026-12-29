@@ -83,7 +83,16 @@ class OrganizerZoneService extends BaseService {
 
     async createZone({ seatMapId, organizerId, zone }) {
         await this.findOwnedSeatMap({ seatMapId, organizerId });
-        const normalizedZone = zoneValidationService.normalizeZone(zone);
+        const existingZones = await prisma.zone.findMany({
+            where: { seatMapId },
+            select: { name: true, code: true },
+        });
+        // Mã phải duy nhất trong sơ đồ: giữ mã hợp lệ chưa trùng,
+        // thiếu/trùng thì cấp lại theo tên (VD GALAXY -> galaxy2).
+        const normalizedZone = zoneValidationService.ensureUniqueZoneCodes([
+            ...existingZones,
+            zoneValidationService.normalizeZone(zone),
+        ]).at(-1);
 
         try {
             return await prisma.$transaction(async (tx) => {
@@ -141,11 +150,18 @@ class OrganizerZoneService extends BaseService {
             this.throwError("Sơ đồ ghế đã lưu trữ, không thể chỉnh sửa");
         }
 
-        const normalizedZone = zoneValidationService.normalizeZone({
-            ...currentZone,
-            ...zone,
-            seats: zone?.seats === undefined ? currentZone.seats : zone.seats,
+        const siblingZones = await prisma.zone.findMany({
+            where: { seatMapId: currentZone.seatMapId, id: { not: currentZone.id } },
+            select: { name: true, code: true },
         });
+        const normalizedZone = zoneValidationService.ensureUniqueZoneCodes([
+            ...siblingZones,
+            zoneValidationService.normalizeZone({
+                ...currentZone,
+                ...zone,
+                seats: zone?.seats === undefined ? currentZone.seats : zone.seats,
+            }),
+        ]).at(-1);
         const desiredSeats = zoneBuilderService.buildSeats(normalizedZone);
         const currentSeats = currentZone.seats.map((seat) => ({
             rowLabel: seat.rowLabel,
@@ -482,12 +498,25 @@ class OrganizerZoneService extends BaseService {
 
         for (let index = 0; index < normalizedZones.length; index += 1) {
             const desired = normalizedZones[index];
-            const matched = existingZones.find(
-                (zone) =>
-                    !usedZoneIds.has(zone.id) &&
-                    zone.name.trim().toLowerCase() ===
-                        desired.name.trim().toLowerCase()
-            );
+            // Tên hiển thị được phép trùng (VD nhiều zone "GALAXY")
+            // nên khớp theo `code` duy nhất trước; chỉ fallback theo
+            // tên cho zone cũ chưa có mã.
+            const normalizeKey = (value) =>
+                String(value || "").trim().toLowerCase();
+            const matched =
+                (desired.code &&
+                    existingZones.find(
+                        (zone) =>
+                            !usedZoneIds.has(zone.id) &&
+                            normalizeKey(zone.code) ===
+                                normalizeKey(desired.code)
+                    )) ||
+                existingZones.find(
+                    (zone) =>
+                        !usedZoneIds.has(zone.id) &&
+                        !normalizeKey(zone.code) &&
+                        normalizeKey(zone.name) === normalizeKey(desired.name)
+                );
 
             const desiredSeats = zoneBuilderService.buildSeats(desired, index);
             const protectedKeys = matched
@@ -573,6 +602,9 @@ class OrganizerZoneService extends BaseService {
                     });
                 }
 
+                const updates = [];
+                const creates = [];
+
                 for (const row of seatRows) {
                     if (row.id) {
                         updates.push({
@@ -635,7 +667,9 @@ class OrganizerZoneService extends BaseService {
         }
 
         if (pendingSeatUpdates.length > 0) {
-            await tx.seat.updateMany({ data: pendingSeatUpdates });
+            await Promise.all(
+                pendingSeatUpdates.map((item) => tx.seat.update(item))
+            );
         }
         if (pendingSeatCreates.length > 0) {
             await tx.seat.createMany({ data: pendingSeatCreates });

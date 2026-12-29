@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { apiRequest } from "../services/api";
 import { applyBrandTheme } from "../utils/brandTheme";
 import { DEFAULT_BRAND_COLOR } from "../utils/brandColor";
+import { DEFAULT_PASSWORD_POLICY } from "../utils/passwordValidation";
 
 const DEFAULT_SETTINGS = {
     title: "VTicket",
@@ -10,6 +11,7 @@ const DEFAULT_SETTINGS = {
     primaryColor: DEFAULT_BRAND_COLOR,
     defaultPageSize: 10,
     defaultLanguage: "vi",
+    passwordPolicy: DEFAULT_PASSWORD_POLICY,
 };
 
 const SystemSettingsContext = createContext({

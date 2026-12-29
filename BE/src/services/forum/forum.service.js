@@ -802,12 +802,24 @@ class ForumService {
             }),
             this.prisma.comment.findMany({
                 where: {
-                    post: {
-                        authorId: userId,
-                        status: "VISIBLE",
-                    },
                     authorId: { not: userId },
                     status: "VISIBLE",
+                    post: {
+                        status: "VISIBLE",
+                    },
+                    OR: [
+                        {
+                            post: {
+                                authorId: userId,
+                            },
+                        },
+                        {
+                            parent: {
+                                authorId: userId,
+                                status: "VISIBLE",
+                            },
+                        },
+                    ],
                 },
                 orderBy: { createdAt: "desc" },
                 take: limit,
@@ -824,6 +836,14 @@ class ForumService {
                             id: true,
                             title: true,
                             content: true,
+                            authorId: true,
+                        },
+                    },
+                    parent: {
+                        select: {
+                            id: true,
+                            authorId: true,
+                            content: true,
                         },
                     },
                 },
@@ -836,29 +856,36 @@ class ForumService {
             reactionType: r.type,
             actor: {
                 id: r.user?.id,
-                name: r.user?.profile?.fullName || r.user?.username || "Thành viên",
+                name: r.user?.username || r.user?.profile?.fullName || "Thành viên",
                 username: r.user?.username || null,
                 avatar: r.user?.profile?.avatar || null,
             },
             post: r.post,
+            commentId: null,
             commentContent: null,
+            parentCommentContent: null,
             createdAt: r.createdAt,
         }));
 
-        const commentItems = comments.map((c) => ({
-            id: `comment-${c.id}`,
-            activityType: "COMMENT",
-            reactionType: null,
-            actor: {
-                id: c.author?.id,
-                name: c.author?.profile?.fullName || c.author?.username || "Thành viên",
-                username: c.author?.username || null,
-                avatar: c.author?.profile?.avatar || null,
-            },
-            post: c.post,
-            commentContent: c.content,
-            createdAt: c.createdAt,
-        }));
+        const commentItems = comments.map((c) => {
+            const isReplyToMe = Boolean(c.parentId && c.parent?.authorId === userId);
+            return {
+                id: `comment-${c.id}`,
+                activityType: isReplyToMe ? "COMMENT_REPLY" : "COMMENT",
+                reactionType: null,
+                actor: {
+                    id: c.author?.id,
+                    name: c.author?.username || c.author?.profile?.fullName || "Thành viên",
+                    username: c.author?.username || null,
+                    avatar: c.author?.profile?.avatar || null,
+                },
+                post: c.post,
+                commentId: c.id,
+                commentContent: c.content,
+                parentCommentContent: isReplyToMe ? c.parent?.content || null : null,
+                createdAt: c.createdAt,
+            };
+        });
 
         const items = [...reactionItems, ...commentItems]
             .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))

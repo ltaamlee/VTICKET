@@ -392,7 +392,7 @@ function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLo
                                                 </td>
                                                 <td className="hidden truncate px-3 py-4 text-slate-600 lg:table-cell lg:px-4">
                                                     {ticket.seat
-                                                        ? `${ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
+                                                        ? `${ticket.seat.zone?.code || ticket.seat.zone?.name || ""} ${ticket.seat.rowLabel || ""}${ticket.seat.seatNumber || ""}`.trim()
                                                         : "_"}
                                                 </td>
                                                 <td className="px-3 py-4 text-right sm:px-4">
@@ -544,7 +544,7 @@ function TicketManagementPage({ eventId: sharedEventId = "", onStatsChange, onLo
                                                 <dt className="shrink-0 text-xs text-slate-500">Chỗ ngồi</dt>
                                                 <dd className="text-right text-sm font-medium text-slate-800">
                                                     {[
-                                                        selectedTicket.seat.zone?.name,
+                                                        selectedTicket.seat.zone?.code || selectedTicket.seat.zone?.name,
                                                         selectedTicket.seat.rowLabel ? `Hàng ${selectedTicket.seat.rowLabel}` : "",
                                                         selectedTicket.seat.seatNumber ? `Ghế ${selectedTicket.seat.seatNumber}` : "",
                                                     ].filter(Boolean).join(" · ") || "—"}
