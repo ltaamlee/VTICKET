@@ -6,16 +6,21 @@ function OtpInput({
   length = 6,
   disabled = false,
   autoFocus = true,
+  focusTrigger = 0,
 }) {
   const inputRefs = useRef([]);
 
   const digits = Array.from({ length }, (_, index) => value[index] || "");
 
   useEffect(() => {
-    if (autoFocus && !disabled) {
-      inputRefs.current[0]?.focus();
+    if (!disabled && (autoFocus || focusTrigger > 0)) {
+      const id = requestAnimationFrame(() => {
+        inputRefs.current[0]?.focus();
+      });
+      return () => cancelAnimationFrame(id);
     }
-  }, [autoFocus, disabled]);
+    return undefined;
+  }, [autoFocus, disabled, focusTrigger]);
 
   const updateAt = (nextDigits) => {
     onChange(nextDigits.join("").slice(0, length));
@@ -88,7 +93,6 @@ function OtpInput({
           type="text"
           inputMode="numeric"
           autoComplete={index === 0 ? "one-time-code" : "off"}
-          maxLength={1}
           value={digit}
           disabled={disabled}
           onChange={(e) => handleChange(index, e)}

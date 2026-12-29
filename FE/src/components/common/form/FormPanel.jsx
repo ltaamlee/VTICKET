@@ -29,6 +29,7 @@ function FormPanel({
     footer,
     loading = false,
     error = "",
+    noValidate = false,
     size = "md",
     submitText = "Lưu",
     cancelText = "Hủy",
@@ -97,6 +98,7 @@ function FormPanel({
                 {/* Body */}
                 <form
                     onSubmit={handleSubmit}
+                    noValidate={noValidate}
                     className="flex min-h-0 flex-1 flex-col"
                 >
                     <div

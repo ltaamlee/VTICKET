@@ -26,7 +26,7 @@ const DEFAULT_SETTINGS = {
             minLength: 8,
             requireUppercase: true,
             requireNumber: true,
-            requireSpecialChar: false,
+            requireSpecialChar: true,
         },
         loginProtection: {
             maxFailedAttempts: 5,

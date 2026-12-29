@@ -13,6 +13,7 @@ function CommentSection({
     postId,
     eventOrganizerId = null,
     comments = [],
+    targetCommentId = null,
     isAuthenticated = false,
     onRefreshPost,
     onRequireAuth,
@@ -95,6 +96,7 @@ function CommentSection({
                             postId={postId}
                             eventOrganizerId={eventOrganizerId}
                             depth={0}
+                            targetCommentId={targetCommentId}
                             activeReplyCommentId={activeReplyCommentId}
                             onActiveReplyChange={setActiveReplyCommentId}
                             isAuthenticated={isAuthenticated}

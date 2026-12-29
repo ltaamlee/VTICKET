@@ -8,6 +8,7 @@ import FormPanel, {
     FORM_PANEL_INPUT_CLASS,
     FORM_PANEL_LABEL_CLASS,
 } from "../../../../components/common/form/FormPanel";
+import { useAlert } from "../../../../contexts/AlertContext";
 import { generateSlug } from "../../../../utils/generateSlug";
 
 function CategoryFormPanel({
@@ -17,6 +18,7 @@ function CategoryFormPanel({
     onSuccess,
     onAlert,
 }) {
+    const { showAlert } = useAlert();
     const isEdit = mode === "edit";
     const [name, setName] = useState(category?.name || "");
     const [slug, setSlug] = useState(category?.slug || "");
@@ -24,20 +26,24 @@ function CategoryFormPanel({
     const [thumbnailFile, setThumbnailFile] = useState(null);
     const [uploading, setUploading] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
+
+    const notifyError = (message) => {
+        if (onAlert) {
+            onAlert("error", message);
+        } else {
+            showAlert("error", message);
+        }
+    };
 
     const handleImageSelected = async (file) => {
         setThumbnailFile(file);
         if (!file) return;
         try {
             setUploading(true);
-            setError("");
             const res = await uploadEventImage(file, "categories");
             setThumbnailUrl(res.data?.url || "");
         } catch (err) {
-            const message = err.message || "Không thể tải ảnh lên.";
-            setError(message);
-            onAlert?.("error", message);
+            notifyError(err.message || "Không thể tải ảnh lên.");
             setThumbnailFile(null);
         } finally {
             setUploading(false);
@@ -47,14 +53,18 @@ function CategoryFormPanel({
     const handleSubmit = async (e) => {
         e?.preventDefault();
 
-        if (!name.trim() || !slug.trim()) {
-            setError("Vui lòng nhập tên và slug danh mục.");
+        if (!name.trim()) {
+            notifyError("Vui lòng nhập tên danh mục.");
+            return;
+        }
+
+        if (!slug.trim()) {
+            notifyError("Vui lòng nhập slug danh mục.");
             return;
         }
 
         try {
             setLoading(true);
-            setError("");
 
             const payload = {
                 name: name.trim(),
@@ -78,13 +88,12 @@ function CategoryFormPanel({
                     : "Tạo danh mục thành công!"
             );
         } catch (err) {
-            const message =
+            notifyError(
                 err.message ||
                 (isEdit
                     ? "Không thể cập nhật danh mục."
-                    : "Không thể tạo danh mục.");
-            setError(message);
-            onAlert?.("error", message);
+                    : "Không thể tạo danh mục.")
+            );
         } finally {
             setLoading(false);
         }
@@ -96,7 +105,7 @@ function CategoryFormPanel({
             title={isEdit ? "Chỉnh sửa danh mục" : "Tạo danh mục"}
             onClose={onClose}
             onSubmit={handleSubmit}
-            error={error}
+            noValidate
             submitText={isEdit ? "Lưu thay đổi" : "Tạo danh mục"}
             loading={loading || uploading}
         >

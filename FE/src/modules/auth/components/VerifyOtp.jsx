@@ -1,94 +1,78 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { CheckCircle2, AlertCircle } from "lucide-react";
+import { useState } from "react";
 import { verifyOtp, resendOtp } from "../services/authService";
 import OtpInput from "./OtpInput";
-import { Alert } from "../../../components/common/Arlet";
+import { useAlert } from "../../../contexts/AlertContext";
 
 function VerifyOtp() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { showAlert } = useAlert();
 
   const [email] = useState(location.state?.email || '');
   const [otp, setOtp] = useState("");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
 
   const [loading, setLoading] = useState(false);
   const [resendLoading, setResendLoading] = useState(false);
-
-  useEffect(() => {
-    if (!success) return;
-    const timer = setTimeout(() => setSuccess(""), 4000);
-    return () => clearTimeout(timer);
-  }, [success]);
+  const [otpFocusKey, setOtpFocusKey] = useState(0);
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    setError("");
-    setSuccess("");
     setLoading(true);
 
     if (!email) {
-      setError("Email không tồn tại trong hệ thống. Vui lòng thử lại.");
+      showAlert("error", "Email không tồn tại trong hệ thống. Vui lòng thử lại.");
       setLoading(false);
       return;
     }
 
     if (!/^\d{6}$/.test(otp)) {
-      setError("Mã OTP phải là mã bao gồm 6 chữ số.");
+      setOtp("");
+      setOtpFocusKey((k) => k + 1);
+      showAlert("error", "Mã OTP phải là mã bao gồm 6 chữ số.");
       setLoading(false);
       return;
     }
 
     try {
       await verifyOtp(email, otp);
-      setSuccess("Xác thực OTP thành công! Bạn có thể đăng nhập ngay bây giờ.");
+      showAlert("success", "Xác thực OTP thành công! Bạn có thể đăng nhập ngay bây giờ.");
 
       setTimeout(() => {
         navigate("/login", { replace: true });
       }, 2000);
     } catch (error) {
-      setError(error.message || "Xác thực OTP thất bại. Vui lòng thử lại!");
+      setOtp("");
+      setOtpFocusKey((k) => k + 1);
+      showAlert("error", error.message || "Xác thực OTP thất bại. Vui lòng thử lại!");
     } finally {
       setLoading(false);
     }
-  }
+  };
+
   const handleResendOtp = async () => {
-    setError("");
-    setSuccess("");
     setResendLoading(true);
 
     if (!email) {
-      setError("Email không tồn tại trong hệ thống. Vui lòng thử lại.");
+      showAlert("error", "Email không tồn tại trong hệ thống. Vui lòng thử lại.");
       setResendLoading(false);
       return;
     }
 
     try {
       await resendOtp(email);
-      setSuccess("Mã OTP đã được gửi lại. Vui lòng kiểm tra email của bạn.");
+      setOtp("");
+      setOtpFocusKey((k) => k + 1);
+      showAlert("success", "Mã OTP đã được gửi lại. Vui lòng kiểm tra email của bạn.");
     } catch (error) {
-      setError(error.message || "Gửi lại OTP thất bại. Vui lòng thử lại!");
+      showAlert("error", error.message || "Gửi lại OTP thất bại. Vui lòng thử lại!");
     } finally {
       setResendLoading(false);
     }
-
   };
 
   return (
     <form onSubmit={handleVerifyOtp} className="space-y-5">
-      {success && (
-        <Alert
-          variant="success"
-          icon={CheckCircle2}
-          onClose={() => setSuccess("")}
-          className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-        >
-          {success}
-        </Alert>
-      )}
-
       <div className="mt-4">
         <label className="mb-2 block text-sm font-medium text-gray-700">
           Mã OTP
@@ -96,21 +80,12 @@ function VerifyOtp() {
 
         <OtpInput
           value={otp}
-          onChange={(val) => {
-            setOtp(val);
-            setError("");
-          }}
+          onChange={(val) => setOtp(val)}
           disabled={loading}
           autoFocus
+          focusTrigger={otpFocusKey}
         />
       </div>
-
-      {/* Error */}
-      {error && (
-        <Alert variant="error" icon={AlertCircle} duration={0} className="mb-4">
-          {error}
-        </Alert>
-      )}
 
       <button
         type="submit"
@@ -123,7 +98,7 @@ function VerifyOtp() {
       <p className="mt-5 text-center text-sm text-gray-500">
         Chưa nhận được mã?{" "}
         <button
-          type="submit"
+          type="button"
           onClick={handleResendOtp}
           disabled={resendLoading}
           className="font-semibold text-blue-600 hover:text-blue-700"

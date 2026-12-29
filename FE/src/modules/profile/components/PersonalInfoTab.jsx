@@ -54,7 +54,7 @@ export default function PersonalInfoTab({
             </div>
 
             {/* Form */}
-            <form onSubmit={handleSubmit} className="p-6">
+            <form onSubmit={handleSubmit} noValidate className="p-6">
                 <div className="grid gap-5 md:grid-cols-2">
                     {/* Họ và tên */}
                     <div>
@@ -83,7 +83,7 @@ export default function PersonalInfoTab({
                             htmlFor="profile-username"
                             className="mb-2 block text-sm font-medium text-gray-700"
                         >
-                            Tên tài khoản (Username)
+                            Tên tài khoản (Username) <span className="text-red-500">*</span>
                         </label>
 
                         <div className="relative">
@@ -95,16 +95,13 @@ export default function PersonalInfoTab({
                                 value={username}
                                 onChange={(e) => setUsername(e.target.value)}
                                 placeholder="VD: nguyenvana"
+                                required
                                 disabled={saving}
                                 minLength={3}
                                 maxLength={30}
                                 className={`${inputClass} pl-10`}
                             />
                         </div>
-
-                        <p className="mt-1.5 text-xs text-gray-400">
-                            3–30 ký tự (chữ cái, số, dấu chấm, gạch dưới, gạch ngang).
-                        </p>
                     </div>
 
                     {/* Email */}

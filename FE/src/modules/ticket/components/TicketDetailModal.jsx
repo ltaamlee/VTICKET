@@ -6,6 +6,7 @@ import {
     Repeat2,
     Ban,
 } from "lucide-react";
+import LocationLink from "../../../components/common/LocationLink";
 
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { formatResalePrice } from "../../resale/constants/resaleConstants";
@@ -139,7 +140,7 @@ export default function TicketDetailModal({ ticket, onClose }) {
                     {event.location && (
                         <InfoRow label="Địa điểm">
                             <span className="inline-flex items-start gap-1.5 text-right">
-                                <span>{event.location}</span>
+                                <LocationLink location={event.location} />
                             </span>
                         </InfoRow>
                     )}

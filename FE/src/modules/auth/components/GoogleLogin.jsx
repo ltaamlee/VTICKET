@@ -1,17 +1,16 @@
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { useLocation, useNavigate } from "react-router-dom";
-import { AlertCircle } from "lucide-react";
 import { useAuth } from "../../../contexts/AuthContext";
+import { useAlert } from "../../../contexts/AlertContext";
 import { googleLogin } from "../services/authService";
 import { getPostLoginRedirect } from "../utils/authRedirect";
-import { Alert } from "../../../components/common/Arlet";
 
 function GoogleLoginButton() {
     const { login: saveLogin } = useAuth();
+    const { showAlert } = useAlert();
     const navigate = useNavigate();
     const location = useLocation();
-    const [error, setError] = useState("");
 
     const handleSuccess = useCallback(
         async (credentialResponse) => {
@@ -23,6 +22,7 @@ function GoogleLoginButton() {
                     token: data.token,
                     user: data.user,
                 });
+                showAlert("success", "Đăng nhập thành công!");
 
                 const targetPath = getPostLoginRedirect(
                     data.user,
@@ -31,43 +31,32 @@ function GoogleLoginButton() {
                 navigate(targetPath, { replace: true });
             } catch (error) {
                 console.error("Google login error:", error);
-                setError(
+                showAlert(
+                    "error",
                     error.message ||
                     error.response?.data?.message ||
                     "Đăng nhập bằng Google thất bại."
                 );
             }
         },
-        [saveLogin, navigate, location.state]
+        [saveLogin, showAlert, navigate, location.state]
     );
 
     const handleError = useCallback(() => {
-        setError("Không thể đăng nhập bằng Google.");
-    }, []);
+        showAlert("error", "Không thể đăng nhập bằng Google.");
+    }, [showAlert]);
 
     return (
-        <>
-            {error && (
-                <Alert
-                    variant="error"
-                    icon={AlertCircle}
-                    onClose={() => setError("")}
-                    className="fixed top-4 right-4 z-50 max-w-sm shadow-lg"
-                >
-                    {error}
-                </Alert>
-            )}
-            <div className="flex justify-center">
-                <GoogleLogin
-                    onSuccess={handleSuccess}
-                    onError={handleError}
-                    text="continue_with"
-                    shape="rectangular"
-                    width="320"
-                    locale="vi"
-                />
-            </div>
-        </>
+        <div className="flex justify-center">
+            <GoogleLogin
+                onSuccess={handleSuccess}
+                onError={handleError}
+                text="continue_with"
+                shape="rectangular"
+                width="320"
+                locale="vi"
+            />
+        </div>
     );
 }
 

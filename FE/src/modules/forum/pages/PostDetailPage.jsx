@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import ConfirmModal from "../../../components/common/ConfirmModal";
 import CommentSection from "../components/comment/CommentSection";
@@ -10,6 +10,8 @@ import { usePostDetail } from "../hooks/usePostDetail";
 
 function PostDetailPage() {
     const { id } = useParams();
+    const [searchParams] = useSearchParams();
+    const targetCommentId = searchParams.get("commentId");
     const navigate = useNavigate();
     const {
         isAuthenticated,
@@ -29,8 +31,10 @@ function PostDetailPage() {
     const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
 
     useEffect(() => {
-        window.scrollTo(0, 0);
-    }, [id]);
+        if (!targetCommentId) {
+            window.scrollTo(0, 0);
+        }
+    }, [id, targetCommentId]);
 
     const handlePostUpdated = async () => {
         setIsEditModalOpen(false);
@@ -122,6 +126,7 @@ function PostDetailPage() {
                         eventOrganizerId={post.event?.organizerId}
                         comments={post.comments || []}
                         totalComments={post.totalComments ?? post.commentCount ?? 0}
+                        targetCommentId={targetCommentId}
                         isAuthenticated={isAuthenticated}
                         onRefreshPost={refreshPost}
                         onRequireAuth={redirectToLogin}
