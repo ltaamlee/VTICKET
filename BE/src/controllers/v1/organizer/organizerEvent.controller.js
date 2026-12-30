@@ -57,6 +57,19 @@ class OrganizerEventController {
         return sendResponse( res, 201, "Tạo sự kiện thành công", result );
     });
 
+    // Đồng bộ hạng vé độc lập cho sự kiện không dùng sơ đồ ghế
+    syncTicketTiers = asyncHandler(async (req, res) => {
+        const { id } = req.params;
+
+        const result = await this.organizerEventService.syncTicketTiers({
+            eventId: id,
+            organizerId: req.user.id,
+            tiers: req.body.ticketTiers,
+        });
+
+        return sendResponse(res, 200, "Cập nhật hạng vé thành công", result);
+    });
+
     // Cập nhật cấu hình bán lại vé (Resale) cho sự kiện
     updateResaleConfig = asyncHandler(async (req, res) => {
         const { id } = req.params;

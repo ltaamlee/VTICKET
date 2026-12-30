@@ -59,6 +59,16 @@ export const WITHDRAW_FILTERS = [
     { key: "PROCESSING", label: "Đang chi trả" },
     { key: "PAID", label: "Hoàn tất" },
     { key: "REJECTED", label: "Bị từ chối" },
-    { key: "CANCELLED", label: "Đã huỷ" },
-    { key: "FAILED", label: "Thất bại" },
 ];
+
+// Giao dịch ví hệ thống (admin): chỉ nạp / thanh toán / hoàn tiền / rút tiền.
+export const PLATFORM_WALLET_TX_FILTERS = [
+    { key: "all", label: "Tất cả" },
+    { key: "WALLET_TOPUP", label: "Nạp tiền" },
+    { key: "REFUND", label: "Hoàn tiền" },
+    { key: "WITHDRAW", label: "Rút tiền" },
+];
+
+export const PLATFORM_WALLET_TX_TYPES = PLATFORM_WALLET_TX_FILTERS
+    .map((item) => item.key)
+    .filter((key) => key !== "all");

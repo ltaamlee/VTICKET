@@ -339,6 +339,8 @@ model Event {
   category    Category @relation(fields: [categoryId], references: [id])
 
   location     String
+
+  onlineMeetingUrl String?
   eventType    EventType @default(OFFLINE)
   status       EventStatus @default(DRAFT)
   saleStartAt  DateTime?
@@ -512,8 +514,8 @@ model TicketType {
   event        Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
   sessionId    String?          @db.ObjectId
   session      EventSession?    @relation(fields: [sessionId], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  zoneId       String           @db.ObjectId
-  zone         Zone             @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  zoneId       String?          @db.ObjectId
+  zone         Zone?            @relation(fields: [zoneId], references: [id], onDelete: Cascade)
   name         String
   price        Float
   capacity     Int

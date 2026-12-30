@@ -9,6 +9,7 @@ import StatsGrid from "../../../components/common/stats/StatsGrid";
 import { getEventSessions } from "../services/ticketService";
 import { getEvents } from "../services/eventService";
 import TicketManagementPage from "./TicketManagementPage";
+import { isOnlineEvent } from "../../../utils/eventType";
 import CheckInManagementPage from "./CheckInManagementPage";
 import { formatDateTime } from "../../../utils/date";
 
@@ -131,9 +132,13 @@ function TicketWorkspacePage() {
         setSearchParams(next);
     };
 
+    const selectedEvent = events.find((event) => event.id === eventId) || null;
+    const isSelectedEventOnline = isOnlineEvent(selectedEvent);
     const tabs = [
         { id: TAB_REPORTS, label: "Quản lý vé", icon: Ticket },
-        { id: TAB_CHECK_IN, label: "Check-in", icon: QrCode },
+        ...(isSelectedEventOnline
+            ? []
+            : [{ id: TAB_CHECK_IN, label: "Check-in", icon: QrCode }]),
     ];
 
     return (
@@ -172,16 +177,18 @@ function TicketWorkspacePage() {
                     loading={statsLoading && !stats}
                 />
                 <StatCard
-                    label="Đã check-in"
-                    value={stats?.checkedIn ?? 0}
-                    detail={`Trên ${(stats?.sold ?? 0).toLocaleString("vi-VN")} vé đã bán`}
-                    icon={CheckCircle2}
-                    iconBg="bg-indigo-600"
+                    label={isSelectedEventOnline ? "Vé tham gia trực tuyến" : "Đã check-in"}
+                    value={isSelectedEventOnline ? (stats?.sold ?? 0) : (stats?.checkedIn ?? 0)}
+                    detail={isSelectedEventOnline
+                        ? "Sự kiện online không dùng check-in tại cổng"
+                        : `Trên ${(stats?.sold ?? 0).toLocaleString("vi-VN")} vé đã bán`}
+                    icon={isSelectedEventOnline ? Ticket : CheckCircle2}
+                    iconBg={isSelectedEventOnline ? "bg-violet-600" : "bg-indigo-600"}
                     loading={statsLoading && !stats}
                 />
             </StatsGrid>
 
-            <Tabs tabs={tabs} activeTab={activeTab} onChange={handleTabChange} />
+            <Tabs tabs={tabs} activeTab={isSelectedEventOnline ? TAB_REPORTS : activeTab} onChange={handleTabChange} />
 
                 <div className="flex w-full flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
                     <label className="w-full min-w-0 sm:w-80">
@@ -264,7 +271,7 @@ function TicketWorkspacePage() {
                             />
                         )}
                     </div>
-                    {eventId && activeTab === TAB_CHECK_IN && (
+                    {!isSelectedEventOnline && eventId && activeTab === TAB_CHECK_IN && (
                         <CheckInManagementPage
                             eventId={eventId}
                             sessions={sessions}

@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import RichText from "../../../../components/common/editor/RichText";
-import { Repeat2, X, CalendarDays, CalendarClock, MapPin, Tag, Clock, FileText, Link, Send, Image as ImageIcon, ClipboardCheck, Armchair, Users, Mail, Phone, ShieldCheck, AlertCircle, Video, Save, LoaderCircle, ExternalLink, ZoomIn } from "lucide-react";
+import { Repeat2, X, CalendarDays, CalendarClock, MapPin, Tag, Clock, FileText, Link, Send, Image as ImageIcon, ClipboardCheck, Armchair, Users, Mail, Phone, ShieldCheck, AlertCircle, Video, Save, LoaderCircle, ExternalLink, ZoomIn, Ticket } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
 import { Alert } from "../../../../components/common/Arlet";
@@ -24,10 +24,18 @@ import {
 import LocationLink from "../../../../components/common/LocationLink";
 import EventSeatMapTab from "./EventSeatMapTab";
 import { isOnlineEvent } from "../../../../utils/eventType";
+import { formatVND } from "../../../../utils/formatCurrency";
 
 const TAB_INFO = "info";
+const TAB_TICKETS = "tickets";
 const TAB_SEAT_MAP = "seat-map";
 const TAB_RESALE = "resale";
+
+const TICKET_TYPE_STATUS = {
+    ACTIVE: { label: "Đang bán", className: "bg-green-100 text-green-700" },
+    INACTIVE: { label: "Đã tắt", className: "bg-gray-100 text-gray-600" },
+    SOLD_OUT: { label: "Hết vé", className: "bg-red-100 text-red-700" },
+};
 
 function toLocalDateTime(value) {
     if (!value) return "";
@@ -263,6 +271,81 @@ function EventDetailModal({
     // Ưu tiên dữ liệu chi tiết, fallback về dữ liệu trong danh sách.
     const sessions = detail?.sessions || event.sessions || [];
 
+    // Hạng vé của sự kiện không gắn sơ đồ ghế (online: zoneId = null).
+    // Backend đồng bộ một dòng ticketType cho hạng vé tổng quát và
+    // một dòng riêng cho từng suất diễn (sessionId) nên gom theo tên.
+    const onlineTicketGroups = (() => {
+        const source = detail || event;
+        const types = (source.ticketTypes || source.ticketTiers || [])
+            .filter((type) => !type.zoneId);
+        const groups = new Map();
+
+        for (const type of types) {
+            const key = String(type.name || "").trim().toLowerCase();
+            if (!key) continue;
+            if (!groups.has(key)) {
+                groups.set(key, {
+                    name: type.name,
+                    price: Number(type.price) || 0,
+                    saleStartAt: type.saleStartAt || null,
+                    saleEndAt: type.saleEndAt || null,
+                    status: type.status || "ACTIVE",
+                    capacity: 0,
+                    soldQuantity: 0,
+                    bySession: new Map(),
+                });
+            }
+            const group = groups.get(key);
+            const capacity = Number(type.capacity) || 0;
+            const sold = Number(type.soldQuantity) || 0;
+            const sessionKey = type.sessionId || "";
+            const prev = group.bySession.get(sessionKey) || {
+                capacity: 0,
+                soldQuantity: 0,
+            };
+            prev.capacity += capacity;
+            prev.soldQuantity += sold;
+            group.bySession.set(sessionKey, prev);
+        }
+
+        return [...groups.values()].map((group) => {
+            // Không cộng dòng tổng quát (sessionId = null) cùng các dòng
+            // theo suất diễn: đó là cùng một hạng vé được lưu lặp, cộng
+            // cả hai sẽ nhân đôi sức chứa/đã bán. Có dòng theo suất diễn
+            // thì chỉ tính các dòng đó, không có thì lấy dòng tổng quát.
+            const sessionEntries = [...group.bySession.entries()].filter(
+                ([sessionId]) => sessionId
+            );
+            const generalEntry = group.bySession.get("");
+            const countedEntries = sessionEntries.length > 0
+                ? sessionEntries.map(([, entry]) => entry)
+                : [generalEntry].filter(Boolean);
+            let capacity = 0;
+            let soldQuantity = 0;
+            countedEntries.forEach((entry) => {
+                capacity += entry.capacity;
+                soldQuantity += entry.soldQuantity;
+            });
+            return {
+                ...group,
+                capacity,
+                soldQuantity,
+                sessionEntries: sessionEntries.map(([sessionId, entry]) => ({
+                    sessionId,
+                    ...entry,
+                })),
+                hasGeneralRow: Boolean(generalEntry),
+            };
+        });
+    })();
+
+    const sessionLabel = (sessionId) => {
+        if (!sessionId) return "Tất cả suất diễn";
+        const session = sessions.find((entry) => entry.id === sessionId);
+        if (!session) return "Suất diễn";
+        return formatDate(session.startAt);
+    };
+
     const status = EVENT_STATUS_META[currentStatus] || {
         label: "Chưa xác định",
         tone: "neutral",
@@ -380,13 +463,17 @@ function EventDetailModal({
                                     label: "Thông tin sự kiện",
                                     icon: FileText,
                                 },
-                                ...(!isOnline
+                                ...(isOnline
                                     ? [{
+                                        id: TAB_TICKETS,
+                                        label: "Vé",
+                                        icon: Ticket,
+                                    }]
+                                    : [{
                                         id: TAB_SEAT_MAP,
                                         label: "Sơ đồ ghế",
                                         icon: Armchair,
-                                    }]
-                                    : []),
+                                    }]),
                                 ...(!isAdmin
                                     ? [{
                                         id: TAB_RESALE,
@@ -708,6 +795,99 @@ function EventDetailModal({
                                 emptyText="Chưa có mô tả."
                             />
                         </div>
+                    </div>
+                )}
+
+                {/* TAB: VÉ (sự kiện online, không gắn sơ đồ ghế) */}
+                {isOnline && activeTab === TAB_TICKETS && (
+                    <div className="space-y-5 p-6">
+                        <div className="space-y-3">
+                            <SectionTitle icon={Ticket}>
+                                Hạng vé
+                            </SectionTitle>
+                            <p className="-mt-1 text-xs text-gray-500">
+                                Sự kiện trực tuyến không dùng sơ đồ ghế — khách mua theo hạng vé và số lượng.
+                                {!isAdmin && " Muốn sửa hạng vé, mở Sửa sự kiện → bước Hình ảnh và sơ đồ."}
+                            </p>
+                        </div>
+
+                        {onlineTicketGroups.length === 0 ? (
+                            <Alert variant="warning" title="Chưa có hạng vé">
+                                Sự kiện chưa có hạng vé nào. Hãy cấu hình hạng vé khi tạo/sửa sự kiện.
+                            </Alert>
+                        ) : (
+                            <div className="space-y-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+                                        {onlineTicketGroups.length} hạng vé
+                                    </span>
+                                    <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
+                                        {onlineTicketGroups.reduce((sum, g) => sum + g.capacity, 0).toLocaleString("vi-VN")} vé
+                                    </span>
+                                </div>
+
+                                <div className="overflow-x-auto rounded-xl">
+                                    <table className="data-table w-full min-w-[640px] table-fixed text-left text-xs">
+                                        <thead className="text-xs">
+                                            <tr>
+                                                <th className="w-12 px-4 py-3">STT</th>
+                                                <th className="px-4 py-3">Hạng vé</th>
+                                                <th className="w-28 px-4 py-3">Trạng thái</th>
+                                                <th className="w-24 px-4 py-3">Số lượng</th>
+                                                <th className="w-24 px-4 py-3">Đã bán</th>
+                                                <th className="w-24 px-4 py-3">Còn lại</th>
+                                                <th className="w-28 px-4 py-3 text-right">Giá vé</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-gray-100">
+                                            {onlineTicketGroups.map((group, index) => {
+                                                const statusMeta =
+                                                    TICKET_TYPE_STATUS[group.status] ||
+                                                    TICKET_TYPE_STATUS.ACTIVE;
+                                                const remaining = Math.max(
+                                                    group.capacity - group.soldQuantity,
+                                                    0
+                                                );
+                                                return (
+                                                    <Fragment key={group.name}>
+                                                        <tr>
+                                                            <td className="px-4 py-3 text-gray-500">{index + 1}</td>
+                                                            <td className="px-4 py-3 font-medium text-gray-800">
+                                                                <span className="flex items-center gap-2">
+                                                                    <Ticket size={14} className="shrink-0 text-blue-600" />
+                                                                    <span className="truncate">{group.name}</span>
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-4 py-3">
+                                                                <span className={"rounded-full px-2 py-0.5 text-[11px] font-medium " + statusMeta.className}>
+                                                                    {statusMeta.label}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-4 py-3 text-gray-600">{group.capacity.toLocaleString("vi-VN")}</td>
+                                                            <td className="px-4 py-3 text-gray-600">{group.soldQuantity.toLocaleString("vi-VN")}</td>
+                                                            <td className="px-4 py-3 text-gray-600">{remaining.toLocaleString("vi-VN")}</td>
+                                                            <td className="px-4 py-3 text-right font-medium text-gray-800">{formatVND(group.price)}</td>
+                                                        </tr>
+                                                        {group.sessionEntries?.length > 1 &&
+                                                            group.sessionEntries.map((entry) => (
+                                                                <tr key={entry.sessionId} className="bg-gray-50/60 text-gray-500">
+                                                                    <td className="px-4 py-2" />
+                                                                    <td className="py-2 pl-10 pr-4">{sessionLabel(entry.sessionId)}</td>
+                                                                    <td className="px-4 py-2" />
+                                                                    <td className="px-4 py-2">{entry.capacity.toLocaleString("vi-VN")}</td>
+                                                                    <td className="px-4 py-2">{entry.soldQuantity.toLocaleString("vi-VN")}</td>
+                                                                    <td className="px-4 py-2">{Math.max(entry.capacity - entry.soldQuantity, 0).toLocaleString("vi-VN")}</td>
+                                                                    <td className="px-4 py-2" />
+                                                                </tr>
+                                                            ))}
+                                                    </Fragment>
+                                                );
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 

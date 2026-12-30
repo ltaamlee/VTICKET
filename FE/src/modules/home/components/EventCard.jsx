@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 
+import { stripLocationUrl } from "../../../utils/eventLocation";
+
 function EventCard({ event }) {
   return (
     <div className="overflow-hidden rounded-xl bg-white shadow-sm transition hover:-translate-y-1 hover:shadow-lg">
@@ -28,7 +30,7 @@ function EventCard({ event }) {
 
         <div className="mt-4 space-y-2 text-sm text-gray-500">
           <p>📅 {event.date}</p>
-          <p>📍 {event.location}</p>
+          <p>📍 {stripLocationUrl(event.location) || "Đang cập nhật địa điểm"}</p>
         </div>
 
         <div className="mt-5 flex items-center justify-between">

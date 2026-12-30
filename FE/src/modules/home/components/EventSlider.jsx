@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Calendar, MapPin, ChevronLeft, ChevronRight, Ticket } from "lucide-react";
 import { getFeaturedEvents } from "../../event/services/eventService";
 import { truncateText } from "../../../utils/richText";
+import { stripLocationUrl } from "../../../utils/eventLocation";
 
 const defaultSlides = [
     {
@@ -115,10 +116,10 @@ function EventSlider() {
                                             <span>{event.date}</span>
                                         </div>
                                     )}
-                                    {event.location && (
+                                    {event.location && stripLocationUrl(event.location) && (
                                         <div className="flex items-center gap-1.5 font-medium">
                                             <MapPin className="h-4 w-4 text-emerald-400 shrink-0" />
-                                            <span className="line-clamp-1">{event.location}</span>
+                                            <span className="line-clamp-1">{stripLocationUrl(event.location)}</span>
                                         </div>
                                     )}
                                 </div>

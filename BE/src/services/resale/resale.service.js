@@ -81,6 +81,8 @@ class ResaleService extends BaseService{
                         name: true,
                         thumbnailUrl: true,
                         location: true,
+                        eventType: true,
+                        onlineMeetingUrl: true,
                         startAt: true,
                         endAt: true,
                         status: true,
@@ -137,6 +139,8 @@ class ResaleService extends BaseService{
                         name: true,
                         thumbnailUrl: true,
                         location: true,
+                        eventType: true,
+                        onlineMeetingUrl: true,
                         startAt: true,
                         endAt: true,
                         status: true,
@@ -333,6 +337,11 @@ class ResaleService extends BaseService{
                             id: true,
                             username: true,
                             email: true,
+                            profile: {
+                                select: {
+                                    fullName: true,
+                                },
+                            },
                             organizerProfile: {
                                 select: {
                                     organizationName: true,
@@ -994,6 +1003,8 @@ class ResaleService extends BaseService{
                             name: true,
                             thumbnailUrl: true,
                             location: true,
+                            eventType: true,
+                            onlineMeetingUrl: true,
                             startAt: true,
                             endAt: true,
                             status: true,
@@ -1077,6 +1088,10 @@ class ResaleService extends BaseService{
 
         for (const ticket of tickets) {
             const event = ticket.event || {};
+            const isOnline = event.eventType === "ONLINE" ||
+                ["online", "trực tuyến", "zoom", "meet"].some((keyword) =>
+                    String(event.location || "").toLowerCase().includes(keyword)
+                );
             const resale = ticket.resale;
             const policy = await resolvePolicy(event);
 
@@ -1089,6 +1104,8 @@ class ResaleService extends BaseService{
 
             decorated.push({
                 ...ticket,
+                // Vé online không dùng QR check-in nên không trả qrToken về client.
+                qrToken: isOnline ? null : ticket.qrToken,
                 canResell,
                 resaleBlockedReason: canResell || hasActiveResale ? null : policy.reason,
                 resaleDeadline: policy.deadline,

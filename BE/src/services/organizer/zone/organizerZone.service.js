@@ -744,8 +744,12 @@ class OrganizerZoneService extends BaseService {
                 },
             },
         });
+        // Hạng vé tổng quát (zoneId = null) do syncTicketTiers quản lý, không xóa ở đây.
+        const zoneBasedTypes = existingTicketTypes.filter(
+            (ticketType) => ticketType.zoneId
+        );
         const zoneIds = new Set(zones.map((zone) => zone.id));
-        const staleTypes = existingTicketTypes.filter(
+        const staleTypes = zoneBasedTypes.filter(
             (ticketType) => !zoneIds.has(ticketType.zoneId)
         );
 

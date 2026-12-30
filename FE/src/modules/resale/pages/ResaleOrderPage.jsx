@@ -17,6 +17,7 @@ import { getProfile } from "../../profile/services/profileService";
 import OrderBuyerInfoCard from "../../ticket/components/OrderBuyerInfoCard";
 import OrderStatusBadge from "../../ticket/components/OrderStatusBadge";
 import OrderSummaryCard from "../../ticket/components/OrderSummaryCard";
+import { formatDateTime } from "../../../utils/date";
 import { formatVND } from "../../../utils/formatCurrency";
 
 function money(amount) {

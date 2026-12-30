@@ -11,8 +11,7 @@ import {
     ArrowLeft,
     Ticket,
 } from "lucide-react";
-import LocationLink from "../../../../components/common/LocationLink";
-import { extractLocationUrl } from "../../../../utils/eventLocation";
+import { stripLocationUrl } from "../../../../utils/eventLocation";
 
 import EventBadge from "../common/EventBadge";
 import { formatVND } from "../../../../utils/formatCurrency";
@@ -203,47 +202,17 @@ export default function EventDetailHeader({
                                     <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-rose-500" />
 
                                     <div className="min-w-0 space-y-0.5">
-                                        {extractLocationUrl(event.location) ? (
-                                            <LocationLink
-                                                location={event.location}
-                                                className="inline-flex items-center gap-1.5 font-bold text-blue-600 hover:underline break-all"
-                                            />
-                                        ) : (
-                                            <>
-                                                <span className="block font-bold text-slate-900">
-                                                    {getLocationTitle(event.location)}
-                                                </span>
+                                        <span className="block font-bold text-slate-900">
+                                            {getLocationTitle(stripLocationUrl(event.location)) || "Địa điểm đang cập nhật"}
+                                        </span>
 
-                                                {getLocationSubtitle(event.location) && (
-                                                    <span className="block text-xs leading-relaxed text-slate-500">
-                                                        {getLocationSubtitle(event.location)}
-                                                    </span>
-                                                )}
-                                            </>
+                                        {getLocationSubtitle(stripLocationUrl(event.location)) && (
+                                            <span className="block text-xs leading-relaxed text-slate-500">
+                                                {getLocationSubtitle(stripLocationUrl(event.location))}
+                                            </span>
                                         )}
                                     </div>
                                 </div>
-
-                                {/* Organizer */}
-                                {event.organizer && (
-                                    <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-slate-600">
-                                        <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-400" />
-
-                                        <span>
-                                            Đơn vị tổ chức:{" "}
-                                            <strong className="font-semibold text-slate-800">
-                                                {event.organizer.name}
-                                            </strong>
-                                        </span>
-
-                                        {event.organizer.isVerified && (
-                                            <CheckCircle2
-                                                className="h-3.5 w-3.5 text-rose-500"
-                                                title="Đã xác minh"
-                                            />
-                                        )}
-                                    </div>
-                                )}
                             </div>
                         </div>
 

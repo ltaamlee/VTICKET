@@ -255,6 +255,30 @@ class AdminEventService extends BaseService {
                     },
                 },
 
+                ticketTypes: {
+                    orderBy: { createdAt: "asc" },
+                    select: {
+                        id: true,
+                        name: true,
+                        price: true,
+                        capacity: true,
+                        soldQuantity: true,
+                        saleStartAt: true,
+                        saleEndAt: true,
+                        status: true,
+                        sessionId: true,
+                        zoneId: true,
+                        zone: {
+                            select: {
+                                id: true,
+                                name: true,
+                                code: true,
+                                color: true,
+                            },
+                        },
+                    },
+                },
+
                 _count: {
                     select: {
                         posts: true,

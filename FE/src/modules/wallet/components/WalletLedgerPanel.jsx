@@ -7,13 +7,13 @@ import { Alert } from "../../../components/common/Arlet";
 import { useAuth } from "../../../contexts/AuthContext";
 import { useDefaultPageSize } from "../../../hooks/useDefaultPageSize";
 import { listAdminTopups, listWalletTransactions } from "../services/walletService";
-import { getUsers } from "../../admin/services/userService";
 import {
     formatVND,
     formatDateTime,
     WALLET_TX_LABELS,
     WALLET_TX_STATUS_META,
-    WALLET_TX_FILTERS,
+    PLATFORM_WALLET_TX_FILTERS,
+    WALLET_REFERENCE_TYPE_LABELS,
 } from "../constants/walletConstants";
 
 const TOPUP_FILTERS = [
@@ -31,14 +31,10 @@ const TOPUP_STATUS_META = {
     CANCELLED: { label: "Đã huỷ", cls: "bg-gray-100 text-gray-600" },
 };
 
-function FilterBar({ items, value, onChange, filterRoles }) {
-    const visibleItems = filterRoles
-        ? items.filter((item) => !item.roles || item.roles.includes(filterRoles))
-        : items;
-
+function FilterBar({ items, value, onChange }) {
     return (
         <div className="flex flex-wrap gap-1.5">
-            {visibleItems.map((item) => (
+            {items.map((item) => (
                 <button
                     key={item.key}
                     type="button"
@@ -63,8 +59,6 @@ function FilterBar({ items, value, onChange, filterRoles }) {
  */
 export default function WalletLedgerPanel({ kind = "transactions" }) {
     const pageSize = useDefaultPageSize();
-    const { user } = useAuth();
-    const filterRoles = user?.role || "ADMIN";
     const [rows, setRows] = useState([]);
     const [pagination, setPagination] = useState(null);
     const [page, setPage] = useState(1);
@@ -72,26 +66,8 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
     const [type, setType] = useState("all");
     const [keyword, setKeyword] = useState("");
     const [searchTerm, setSearchTerm] = useState("");
-    const [users, setUsers] = useState([]);
-    const [userId, setUserId] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
-
-    useEffect(() => {
-        if (kind !== "transactions") return undefined;
-        let cancelled = false;
-        // Chỉ Ban tổ chức có ví gắn với tiền hệ thống; ví khách hàng không liên quan.
-        getUsers({ page: 1, pageSize: 100, role: "ORGANIZER" })
-            .then((res) => {
-                if (!cancelled) setUsers(res.data?.users || []);
-            })
-            .catch(() => {
-                if (!cancelled) setUsers([]);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [kind]);
 
     const load = useCallback(async () => {
         try {
@@ -102,7 +78,7 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                 setRows(res.data?.topups || []);
                 setPagination(res.data?.pagination || null);
             } else {
-                const res = await listWalletTransactions({ page, pageSize, status, type, userId });
+                const res = await listWalletTransactions({ page, pageSize, status, type });
                 setRows(res.data?.transactions || []);
                 setPagination(res.data?.pagination || null);
             }
@@ -113,13 +89,13 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
         } finally {
             setLoading(false);
         }
-    }, [kind, page, pageSize, status, type, keyword, userId]);
+    }, [kind, page, pageSize, status, type, keyword]);
 
     useEffect(() => {
         load();
     }, [load]);
 
-    const filters = kind === "topups" ? TOPUP_FILTERS : WALLET_TX_FILTERS;
+    const filters = kind === "topups" ? TOPUP_FILTERS : PLATFORM_WALLET_TX_FILTERS;
 
     return (
         <section className="space-y-3">
@@ -128,7 +104,6 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
             <div className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
                 <FilterBar
                     items={filters}
-                    filterRoles={kind === "topups" ? null : filterRoles}
                     value={kind === "topups" ? status : type}
                     onChange={(key) => {
                         if (kind === "topups") setStatus(key);
@@ -161,39 +136,20 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                         </button>
                     </form>
                 ) : (
-                    <div className="flex w-full min-w-0 flex-col gap-2 lg:w-auto sm:flex-row sm:items-center">
-                        <select
-                            value={userId}
-                            onChange={(e) => {
-                                setUserId(e.target.value);
-                                setPage(1);
-                            }}
-                            aria-label="Lọc theo chủ ví"
-                            className="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-56"
-                        >
-                            <option value="">Mọi Ban tổ chức &amp; ví hệ thống</option>
-                            {users.map((u) => (
-                                <option key={u.id} value={u.id}>
-                                    {(u.profile?.fullName || u.email) +
-                                        (u.role?.roleName ? ` · ${u.role.roleName}` : "")}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            value={status}
-                            onChange={(e) => {
-                                setStatus(e.target.value);
-                                setPage(1);
-                            }}
-                            aria-label="Lọc theo trạng thái giao dịch"
-                            className="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-44"
-                        >
-                            <option value="all">Mọi trạng thái</option>
-                            <option value="COMPLETED">Hoàn tất</option>
-                            <option value="PENDING">Đang xử lý</option>
-                            <option value="REVERSED">Đã đảo</option>
-                        </select>
-                    </div>
+                    <select
+                        value={status}
+                        onChange={(e) => {
+                            setStatus(e.target.value);
+                            setPage(1);
+                        }}
+                        aria-label="Lọc theo trạng thái giao dịch"
+                        className="w-full min-w-0 rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 sm:w-44 lg:w-auto"
+                    >
+                        <option value="all">Mọi trạng thái</option>
+                        <option value="COMPLETED">Hoàn tất</option>
+                        <option value="PENDING">Đang xử lý</option>
+                        <option value="REVERSED">Đã đảo</option>
+                    </select>
                 )}
             </div>
 
@@ -303,23 +259,9 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                                                 </span>
                                             </td>
                                             <td className="px-4 py-3">
-                                                {row.wallet?.ownerType === "PLATFORM" ? (
-                                                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700">
-                                                        <Banknote className="h-3.5 w-3.5" /> Ví hệ thống
-                                                    </span>
-                                                ) : (
-                                                    <>
-                                                        <p className="truncate font-medium text-gray-800">
-                                                            {row.wallet?.user?.profile?.fullName || "—"}
-                                                        </p>
-                                                        <p className="truncate text-xs text-gray-500">
-                                                            {row.wallet?.user?.email}
-                                                            {row.wallet?.user?.role?.roleName
-                                                                ? ` · ${row.wallet.user.role.roleName}`
-                                                                : ""}
-                                                        </p>
-                                                    </>
-                                                )}
+                                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-violet-700">
+                                                    <Banknote className="h-3.5 w-3.5" /> Ví hệ thống
+                                                </span>
                                             </td>
                                             <td
                                                 className={`px-4 py-3 font-semibold ${
@@ -366,13 +308,11 @@ export default function WalletLedgerPanel({ kind = "transactions" }) {
                     </div>
                 )}
 
-                {pagination && pagination.totalPages > 1 && (
-                    <Pagination
-                        page={pagination.currentPage || 1}
-                        totalPages={pagination.totalPages || 1}
-                        onPageChange={setPage}
-                    />
-                )}
+                <Pagination
+                    page={pagination?.currentPage || 1}
+                    totalPages={pagination?.totalPages || 1}
+                    onPageChange={setPage}
+                />
             </div>
         </section>
     );

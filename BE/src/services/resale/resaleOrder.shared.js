@@ -68,20 +68,21 @@ const publicTicketDetails = {
 const ticketDetails = {
     select: {
         id: true,
-        ticketCode: true,
-        qrToken: true,
-        status: true,
-        event: {
-            select: {
-                id: true,
-                name: true,
-                thumbnailUrl: true,
-                location: true,
-                startAt: true,
-                endAt: true,
+                ticketCode: true,
+                qrToken: true,
                 status: true,
-            },
-        },
+                event: {
+                    select: {
+                        id: true,
+                        name: true,
+                        thumbnailUrl: true,
+                        location: true,
+                        onlineMeetingUrl: true,
+                        startAt: true,
+                        endAt: true,
+                        status: true,
+                    },
+                },
         ticketType: {
             select: {
                 id: true,

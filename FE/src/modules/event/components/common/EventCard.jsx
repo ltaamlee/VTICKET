@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Calendar, MapPin, Building2, CheckCircle2 } from "lucide-react";
 import EventBadge from "./EventBadge";
 import { formatVND } from "../../../../utils/formatCurrency";
+import { stripLocationUrl } from "../../../../utils/eventLocation";
 
 /**
  * EventCard - Thẻ sự kiện dùng trong danh sách, kết quả tìm kiếm và trang chủ
@@ -98,7 +99,9 @@ export default function EventCard({ event }) {
                 {/* Địa điểm */}
                 <div className="mt-2.5 flex items-start gap-1.5 text-xs text-gray-500">
                     <MapPin className="h-3.5 w-3.5 shrink-0 text-gray-400 mt-0.5" />
-                    <span className="whitespace-normal break-words leading-relaxed">{event.location || "Đang cập nhật địa điểm"}</span>
+                    <span className="whitespace-normal break-words leading-relaxed">
+                        {stripLocationUrl(event.location) || "Đang cập nhật địa điểm"}
+                    </span>
                 </div>
 
                 {/* Chân thẻ: Giá vé và Nút xem chi tiết */}

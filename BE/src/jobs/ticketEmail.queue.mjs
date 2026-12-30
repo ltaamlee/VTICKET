@@ -2,6 +2,8 @@ import { Queue } from "bullmq";
 import Redis from "ioredis";
 
 export const QUEUE_NAME = "ticket-email";
+export const AUTO_RECOVERY_COOLDOWN_MS = 5 * 60 * 1000;
+export const STALLED_SENDING_MS = 5 * 60 * 1000;
 
 export function createRedisConnection() {
     if (!process.env.REDIS_URL) throw new Error("Thiếu REDIS_URL");

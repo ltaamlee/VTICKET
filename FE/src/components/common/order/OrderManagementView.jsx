@@ -181,16 +181,6 @@ function OrderDetailView({ order, loading }) {
                                 </div>
                             );
                         })}
-
-                        {resaleLockedTickets.length > 0 && (
-                            <p className="rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-800">
-                                <span className="font-semibold">Vì sao vé đang “Đang giữ”?</span>{" "}
-                                {resaleLockedTickets.length} vé đang bị khóa trên sàn bán lại: người bán đã đăng bán
-                                chưa hủy tin, hoặc người mua đã đặt giữ chờ thanh toán. Vé chỉ mở lại QR (ISSUED)
-                                khi hủy tin bán lại hoặc giao dịch bán lại hoàn tất — trạng thái này không có nghĩa
-                                là vé chưa từng phát hành.
-                            </p>
-                        )}
                     </div>
                 ) : order.items?.length ? (
                     <div className="divide-y divide-gray-100">

@@ -2,6 +2,8 @@
  * EventMapper - Chịu trách nhiệm chuyển đổi và định dạng Entity Event từ DB sang DTO Response
  * Tuân thủ cấu trúc thư mục mappers/ của dự án (tương tự user.mapper.js, organizerRequest.mapper.js)
  */
+const { stripOnlineMeetingUrl } = require("../shared/onlineMeeting");
+
 class EventMapper {
     static getEventTicketTypes(event) {
         return (event.ticketTypes || []).filter(
@@ -109,7 +111,8 @@ class EventMapper {
             slug: event.slug,
             thumbnailUrl: event.thumbnailUrl || null,
             bannerUrl: event.bannerUrl || null,
-            location: event.location,
+            location: stripOnlineMeetingUrl(event.location) || event.location,
+            eventType: event.eventType || "OFFLINE",
             startAt: event.startAt,
             endAt: event.endAt,
             saleStartAt: event.saleStartAt,
@@ -128,8 +131,10 @@ class EventMapper {
                 id: event.organizerId,
                 name:
                     organizerProfile?.organizationName ||
+                    event.organizer?.profile?.fullName ||
                     event.organizer?.username ||
                     "Ban tổ chức",
+                fullName: event.organizer?.profile?.fullName || null,
                 logo: organizerProfile?.logo || null,
                 isVerified: Boolean(organizerProfile?.isVerified),
             },
@@ -177,7 +182,7 @@ class EventMapper {
                 saleStartAt: ticket.saleStartAt,
                 saleEndAt: ticket.saleEndAt,
                 status: ticket.status,
-                zoneId: ticket.zoneId,
+                zoneId: ticket.zoneId || null,
                 zone: ticket.zone
                     ? {
                           id: ticket.zone.id,

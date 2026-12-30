@@ -8,6 +8,7 @@ import {
     updateEvent,
     uploadEventImage,
     submitEvent,
+    syncTicketTiers,
 } from "../../services/eventService";
 import { createSession } from "../../services/eventSessionService";
 import { generateSlug } from "../../../../utils/generateSlug";
@@ -15,10 +16,12 @@ import EventBasicInfoSection from "../form/steps/EventBasicInfoSection";
 import EventScheduleSection from "../form/steps/EventScheduleSection";
 import EventImagesSection from "../form/steps/EventImagesSection";
 import EventSeatMapSection from "../form/steps/EventSeatMapSection";
+import EventTicketTiersSection from "../form/steps/EventTicketTiersSection";
 import EventSessionSection from "../form/steps/EventSessionSection";
 
 import { EVENT_DESCRIPTION_TEMPLATE } from "../../../../utils/eventDescriptionTemplate";
 import { isOnlineEvent } from "../../../../utils/eventType";
+import { stripLocationUrl } from "../../../../utils/eventLocation";
 
 function toLocalDateTime(date) {
     if (!date) return "";
@@ -66,6 +69,8 @@ function createInitialFormData(event, isEdit, categories) {
             bannerUrl: "",
             thumbnailUrl: "",
             seatMapId: "",
+            onlineMeetingUrl: "",
+            ticketTiers: [{ ...DEFAULT_TICKET_TIER }],
         };
     }
 
@@ -77,7 +82,8 @@ function createInitialFormData(event, isEdit, categories) {
         categoryId: resolveCategoryId(event, categories),
         description: event.description || "",
         eventType: isOnline ? "ONLINE" : "OFFLINE",
-        location: event.location || "",
+        location: stripLocationUrl(event.location) || event.location || "",
+        onlineMeetingUrl: event.onlineMeetingUrl || "",
         startAt: toLocalDateTime(event.startAt),
         endAt: toLocalDateTime(event.endAt),
         saleStartAt: toLocalDateTime(event.saleStartAt),
@@ -89,8 +95,36 @@ function createInitialFormData(event, isEdit, categories) {
         bannerUrl: event.bannerUrl || "",
         thumbnailUrl: event.thumbnailUrl || "",
         seatMapId: isOnline ? "" : (event.seatMapId || event.seatMap?.id || ""),
+        ticketTiers: dedupeTicketTiers(event.ticketTypes || event.ticketTiers || []),
     };
 }
+
+function dedupeTicketTiers(types = []) {
+    // Backend lưu một TicketType cho hạng vé tổng quát (sessionId = null)
+    // và một dòng riêng cho từng suất diễn cùng tên/giá/sức chứa.
+    // Form cấu hình chỉ cần MỘT dòng cho mỗi hạng vé; nếu nạp cả các
+    // dòng theo suất diễn thì xóa một dòng vẫn còn dòng trùng tên
+    // nên khi lưu backend giữ lại hạng đó (xóa không ăn).
+    const byName = new Map();
+    for (const type of types) {
+        if (!type || type.zoneId) continue;
+        const name = String(type.name || "").trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        const existing = byName.get(key);
+        // Ưu tiên dòng tổng quát (chưa gắn suất diễn) làm đại diện.
+        if (!existing || (existing.sessionId && !type.sessionId)) {
+            byName.set(key, type);
+        }
+    }
+    return [...byName.values()].map((type) => ({
+        name: type.name || "",
+        price: String(type.price ?? 0),
+        capacity: String(type.capacity ?? 0),
+    }));
+}
+
+const DEFAULT_TICKET_TIER = { name: "Vé tham gia", price: "0", capacity: "100" };
 
 function EventFormModal({
     mode = "create",
@@ -114,6 +148,9 @@ function EventFormModal({
 
     const [formData, setFormData] = useState(() =>
         createInitialFormData(event, isEdit, categories)
+    );
+    const [ticketTiers, setTicketTiers] = useState(
+        () => createInitialFormData(event, isEdit, categories).ticketTiers
     );
 
     const [bannerFile, setBannerFile] = useState(null);
@@ -160,6 +197,41 @@ function EventFormModal({
         }));
     };
 
+    const usesSeatMap = !isOnlineEvent(formData) && Boolean(formData.seatMapId);
+    const needsTicketTiers = !usesSeatMap;
+
+    const validateTicketTiers = () => {
+        const normalized = ticketTiers.map((tier) => ({
+            name: String(tier.name || "").trim(),
+            price: Number(tier.price),
+            capacity: Number(tier.capacity),
+        }));
+
+        if (normalized.length === 0) {
+            return "Vui lòng thêm ít nhất một hạng vé.";
+        }
+        if (normalized.some((tier) => !tier.name)) {
+            return "Vui lòng nhập tên cho mọi hạng vé.";
+        }
+        if (normalized.some((tier) => !Number.isFinite(tier.price) || tier.price < 0)) {
+            return "Giá vé không hợp lệ (phải ≥ 0).";
+        }
+        if (
+            normalized.some(
+                (tier) => !Number.isInteger(tier.capacity) || tier.capacity < 1
+            )
+        ) {
+            return "Số lượng vé phải là số nguyên ≥ 1.";
+        }
+        if (
+            new Set(normalized.map((tier) => tier.name.toLowerCase())).size !==
+            normalized.length
+        ) {
+            return "Tên hạng vé không được trùng nhau.";
+        }
+        return "";
+    };
+
     const handleSubmit = async (action) => {
         if (loading) return;
 
@@ -173,6 +245,11 @@ function EventFormModal({
             changeStep(step);
             onAlert?.("error", message);
         };
+
+        if (needsTicketTiers) {
+            const tierError = validateTicketTiers();
+            if (tierError) return showStepError(2, tierError);
+        }
 
         if (!formData.name.trim()) {
             return showStepError(0, "Vui lòng nhập tên sự kiện.");
@@ -192,6 +269,13 @@ function EventFormModal({
                 formData.eventType === "ONLINE"
                     ? "Vui lòng nhập nền tảng hoặc link sự kiện trực tuyến."
                     : "Vui lòng nhập địa điểm tổ chức."
+            );
+        }
+
+        if (formData.eventType === "ONLINE" && !(formData.onlineMeetingUrl || "").trim()) {
+            return showStepError(
+                0,
+                "Vui lòng nhập link tham gia trực tuyến (Zoom/Meet/Teams...). Link này sẽ gửi kèm trong vé và email cho người mua."
             );
         }
 
@@ -335,13 +419,29 @@ function EventFormModal({
 
                 bannerUrl,
                 thumbnailUrl,
-                seatMapId: isOnlineEvent(formData) ? null : (formData.seatMapId || null),
+                seatMapId: usesSeatMap ? formData.seatMapId : null,
+                onlineMeetingUrl: isOnlineEvent(formData)
+                    ? (formData.onlineMeetingUrl || "").trim() || null
+                    : null,
+                ticketTiers: needsTicketTiers
+                    ? ticketTiers.map((tier) => ({
+                          name: String(tier.name || "").trim(),
+                          price: Number(tier.price),
+                          capacity: Number(tier.capacity),
+                      }))
+                    : undefined,
             };
 
             let eventId = event?.id;
 
             if (isEdit) {
+                if (!event?.id) {
+                    throw new Error("Không xác định được sự kiện cần cập nhật");
+                }
                 await updateEvent(event.id, payload);
+                if (needsTicketTiers) {
+                    await syncTicketTiers(event.id, payload.ticketTiers);
+                }
 
                 if (action === "PENDING") {
                     await submitEvent(event.id);
@@ -368,6 +468,10 @@ function EventFormModal({
                 if (eventId) {
                     setCreatedEventId(eventId);
                 }
+            }
+
+            if (eventId && needsTicketTiers) {
+                await syncTicketTiers(eventId, payload.ticketTiers);
             }
 
             if (!eventId && draftSessions.length > 0) {
@@ -674,7 +778,7 @@ function EventFormModal({
                         setBannerFile={setBannerFile}
                         onAlert={onAlert}
                         seatMapSection={
-                            !isOnlineEvent(formData) ? (
+                            usesSeatMap ? (
                                 <EventSeatMapSection
                                     value={formData.seatMapId}
                                     eventId={isEdit ? event.id : undefined}
@@ -688,7 +792,12 @@ function EventFormModal({
                                     onManageSeatMaps={onManageSeatMaps}
                                     refreshKey={seatMapRefreshKey}
                                 />
-                            ) : null
+                            ) : (
+                                <EventTicketTiersSection
+                                    tiers={ticketTiers}
+                                    onChange={setTicketTiers}
+                                />
+                            )
                         }
                     />
                 </section>

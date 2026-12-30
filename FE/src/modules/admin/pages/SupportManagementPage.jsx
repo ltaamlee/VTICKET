@@ -325,7 +325,7 @@ export default function SupportManagementPage() {
         const replies = (selectedTicket.replies || []).map((r) => ({
             ...r,
             fromUser: false,
-            senderName: r.sender?.username ? `Bộ phận hỗ trợ ${r.sender.username}` : "Bộ phận hỗ trợ VTicket",
+            senderName: "Bộ phận hỗ trợ VTicket",
             senderEmail: r.sender?.email,
             contentHtml: r.contentHtml,
         }));
