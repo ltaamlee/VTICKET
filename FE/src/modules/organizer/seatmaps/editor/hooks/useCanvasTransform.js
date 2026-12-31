@@ -5,7 +5,7 @@ import {
     snapToGrid,
 } from "../../../../../constants/seatmapConstants";
 import { getSelectionBounds, scalePolygonPoints } from "../../../../../utils/canvas/canvasGeometry";
-import { getGroupCenter, rotateGroup, scaleGroup } from "../../../../../utils/canvas/groupTransform";
+import { getGroupCenter, getResizeAnchor, rotateGroup, scaleGroup } from "../../../../../utils/canvas/groupTransform";
 import { getCanvasPointer } from "../../../../../utils/canvas/konvaCoordinates";
 import { angleBetween, normalizeAngle } from "../../../../../utils/canvas/konvaCoordinates";
 
@@ -13,14 +13,6 @@ import { angleBetween, normalizeAngle } from "../../../../../utils/canvas/konvaC
  * ============================================================
  * HOOK THAO TÁC KÉO / DÃN / XOAY TRÊN CANVAS KONVA
  * ============================================================
- *
- * Thay thế toàn bộ logic pointermove/pointerup gắn vào `window`
- * của bản DOM/CSS cũ bằng cơ chế Konva:
- *  - `onPointerDown` trên shape -> bắt đầu thao tác.
- *  - `window` pointermove/pointerup -> tiếp tục & kết thúc thao tác.
- *
- * Toạ độ luôn được quy đổi về hệ toạ độ canvas (bỏ qua zoom/pan)
- * nhờ `getCanvasPointer`.
  */
 export default function useCanvasTransform({
     stageRef,
@@ -30,10 +22,11 @@ export default function useCanvasTransform({
     onUpdateZone,
     onUpdateZones,
     onBeforeDrag,
-    canvasWidth = 900,
-    canvasHeight = 600,
-    gridSize = 20,
-    minZoneSize = MIN_ZONE_SIZE,
+        canvasWidth = 900,
+        canvasHeight = 600,
+        gridSize = 20,
+        snapToGridEnabled = true,
+        minZoneSize = MIN_ZONE_SIZE,
 }) {
     // Ref giữ zones mới nhất (đọc trong handler, tránh stale closure).
     const zonesRef = useRef(zones);
@@ -208,19 +201,8 @@ export default function useCanvasTransform({
                 const center = getGroupCenter(members);
                 const groupBounds = getSelectionBounds(members);
 
-                // Điểm neo: góc / cạnh đối diệp với tay nắm đang kéo.
-                const anchor = {
-                    x: groupBounds.x,
-                    y: groupBounds.y,
-                };
-
-                if (handle.includes("e")) {
-                    anchor.x = groupBounds.right;
-                }
-
-                if (handle.includes("s")) {
-                    anchor.y = groupBounds.bottom;
-                }
+                // Điểm neo: góc/cạnh ĐỐI DIỆN với tay nắm đang kéo
+                const anchor = getResizeAnchor(groupBounds, handle);
 
                 dragRef.current = {
                     mode: "resizeGroup",
@@ -404,37 +386,6 @@ export default function useCanvasTransform({
         [stageRef, onSelectZone, onBeforeDrag, isLeftButton]
     );
 
-    /**
-     * Cập nhật vị trí trực tiếp trên node Konva trong lúc kéo
-     * (mượt hơn việc re-render từng frame).
-     */
-    const applyLivePositions = useCallback(
-        (positions) => {
-            const stage = stageRef.current;
-
-            if (!stage) return;
-
-            Object.entries(positions).forEach(([id, pos]) => {
-                const node = stage.findOne(`#zone-${id}`);
-
-                if (!node) return;
-
-                const zone = findZone(id);
-
-                if (!zone) return;
-
-                const width = Math.max(Number(zone.width) || 0, 1);
-                const height = Math.max(Number(zone.height) || 0, 1);
-
-                node.position({
-                    x: pos.posX + width / 2,
-                    y: pos.posY + height / 2,
-                });
-            });
-        },
-        [stageRef, findZone]
-    );
-
     // ===== Xử lý kéo trong lúc giữ chuột =====
 
     useEffect(() => {
@@ -525,8 +476,12 @@ export default function useCanvasTransform({
                     Math.min(point.y - current.offsetY, maxY)
                 );
 
-                const snappedX = snapToGrid(clampedX, gridSize);
-                const snappedY = snapToGrid(clampedY, gridSize);
+                const snappedX = snapToGridEnabled
+                    ? snapToGrid(clampedX, gridSize)
+                    : Math.round(clampedX);
+                const snappedY = snapToGridEnabled
+                    ? snapToGrid(clampedY, gridSize)
+                    : Math.round(clampedY);
 
                 const deltaX = snappedX - current.startPosX;
                 const deltaY = snappedY - current.startPosY;
@@ -565,10 +520,11 @@ export default function useCanvasTransform({
                     };
                 });
 
-                // Cập nhật trực tiếp lên node Konva (không re-render).
+                // Cập nhật state zones ngay trong lúc kéo để khung chọn
+                // (SelectionLayer / GroupTransformerLayer) đi theo.
                 current.positions = positions;
 
-                applyLivePositions(positions);
+                onUpdateZones?.(positions);
 
                 return;
             }
@@ -939,11 +895,11 @@ export default function useCanvasTransform({
         canvasWidth,
         canvasHeight,
         gridSize,
+        snapToGridEnabled,
         minZoneSize,
         onUpdateZone,
         onUpdateZones,
         findZone,
-        applyLivePositions,
     ]);
 
     return {

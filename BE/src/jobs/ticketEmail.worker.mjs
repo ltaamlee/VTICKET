@@ -2,7 +2,7 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { Worker } from "bullmq";
 import { fileURLToPath } from "node:url";
-import { createRedisConnection, createTicketEmailQueue, enqueueTicketEmail, QUEUE_NAME } from "./ticketEmail.queue.mjs";
+import { createRedisConnection, createTicketEmailQueue, enqueueTicketEmail, QUEUE_NAME, AUTO_RECOVERY_COOLDOWN_MS, STALLED_SENDING_MS } from "./ticketEmail.queue.mjs";
 import { createTicketEmailProcessor } from "./ticketEmail.processor.mjs";
 
 dotenv.config({ path: fileURLToPath(new URL("../../.env", import.meta.url)), override: true });
@@ -18,7 +18,7 @@ export async function startTicketEmailWorker({ disconnectPrisma = false } = {}) 
     const connection = createRedisConnection();
     const queue = createTicketEmailQueue(connection);
     queue.on("error", (error) => console.error("[TicketEmail] Lỗi queue:", error.code || error.name));
-    const worker = new Worker(QUEUE_NAME, createTicketEmailProcessor({ prisma, emailService }), {
+    const worker = new Worker(QUEUE_NAME, createTicketEmailProcessor({ prisma, emailService, queue }), {
         connection,
         concurrency,
     });
@@ -31,8 +31,13 @@ export async function startTicketEmailWorker({ disconnectPrisma = false } = {}) 
         if (dispatching) return;
         dispatching = (async () => {
             await prisma.ticketEmailDelivery.updateMany({
-                where: { status: "SENDING", updatedAt: { lt: new Date(Date.now() - 30 * 60 * 1000) } },
-                data: { status: "REVIEW_REQUIRED", lastError: "SMTP_RESULT_UNKNOWN" },
+                where: { status: "SENDING", updatedAt: { lt: new Date(Date.now() - STALLED_SENDING_MS) } },
+                data: { status: "RETRY_REQUESTED", lastError: null },
+            });
+            const autoRecoverCutoff = new Date(Date.now() - AUTO_RECOVERY_COOLDOWN_MS);
+            await prisma.ticketEmailDelivery.updateMany({
+                where: { status: "REVIEW_REQUIRED", lastError: "SMTP_RESULT_UNKNOWN", updatedAt: { lt: autoRecoverCutoff } },
+                data: { status: "RETRY_REQUESTED", lastError: null },
             });
             let lastId;
             do {
@@ -45,9 +50,20 @@ export async function startTicketEmailWorker({ disconnectPrisma = false } = {}) 
                 for (const record of records) {
                     const job = await queue.getJob(`order-${record.orderId}`);
                     const state = job && await job.getState();
-                    if (record.status === "RETRY_REQUESTED" && state === "failed") {
-                        await job.retry("failed", { resetAttemptsMade: true, resetAttemptsStarted: true });
+                    if (state === "waiting" || state === "delayed" || state === "active" || state === "prioritized") continue;
+                    if (record.status === "RETRY_REQUESTED") {
+                        if (state === "failed") {
+                            await job.retry("failed", { resetAttemptsMade: true, resetAttemptsStarted: true });
+                        } else {
+                            if (state === "completed") await job.remove();
+                            try {
+                                await enqueueTicketEmail(queue, record.orderId);
+                            } catch (error) {
+                                if (error?.message !== "Job already exists") throw error;
+                            }
+                        }
                     } else if (state === "failed" || state === "completed") {
+                        if (state === "completed" && record.status === "SENT") continue;
                         await prisma.ticketEmailDelivery.updateMany({
                             where: { id: record.id, status: record.status },
                             data: {

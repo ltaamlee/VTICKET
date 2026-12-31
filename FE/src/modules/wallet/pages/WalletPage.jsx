@@ -330,13 +330,11 @@ export default function WalletPage({ embedded = false }) {
                         </div>
                     )}
 
-                    {txPagination && txPagination.totalPages > 1 && (
-                        <Pagination
-                            page={txPagination.currentPage || 1}
-                            totalPages={txPagination.totalPages || 1}
-                            onPageChange={setTxPage}
-                        />
-                    )}
+                <Pagination
+                    page={txPagination?.currentPage || 1}
+                    totalPages={txPagination?.totalPages || 1}
+                    onPageChange={setTxPage}
+                />
                 </section>
             )}
 

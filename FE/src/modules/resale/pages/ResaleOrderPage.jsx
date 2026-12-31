@@ -17,6 +17,7 @@ import { getProfile } from "../../profile/services/profileService";
 import OrderBuyerInfoCard from "../../ticket/components/OrderBuyerInfoCard";
 import OrderStatusBadge from "../../ticket/components/OrderStatusBadge";
 import OrderSummaryCard from "../../ticket/components/OrderSummaryCard";
+import { formatDateTime } from "../../../utils/date";
 import { formatVND } from "../../../utils/formatCurrency";
 
 function money(amount) {
@@ -327,7 +328,7 @@ export default function ResaleOrderPage() {
                                             <p className="mt-1 text-xs text-slate-500">
                                                 Ghế {seat.rowLabel}
                                                 {seat.seatNumber}
-                                                {seat.zone?.name ? ` · ${seat.zone.name}` : ""}
+                                                {seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""}
                                             </p>
                                         )}
                                         {event.location && (

@@ -383,7 +383,7 @@ async function hasValidReservation(tx, order) {
     let total = 0;
     for (const item of order.orderItems) {
         const type = item.ticketType;
-        if (!type?.zone || !Number.isInteger(item.quantity) || item.quantity < 1 ||
+        if (!Number.isInteger(item.quantity) || item.quantity < 1 ||
             !Number.isSafeInteger(item.unitPrice) || item.unitPrice < 0 ||
             item.subtotal !== item.unitPrice * item.quantity ||
             item.tickets.length !== item.quantity) return false;
@@ -391,12 +391,13 @@ async function hasValidReservation(tx, order) {
         for (const ticket of item.tickets) {
             if (ticket.status !== "RESERVED" || ticket.userId !== order.userId ||
                 ticket.eventId !== type.eventId || ticket.ticketTypeId !== type.id) return false;
-            if (type.zone.type === "SEATED") {
+            const zoneType = type.zone?.type || "GENERAL";
+            if (zoneType === "SEATED") {
                 if (!ticket.seatId || ticket.seat?.zoneId !== type.zoneId) return false;
                 const key = `${type.eventId}:${type.sessionId || "event"}:${ticket.seatId}`;
                 if (!allocationKeys.has(key) || used.has(key)) return false;
                 used.add(key);
-            } else if (type.zone.type !== "STANDING" || ticket.seatId) return false;
+            } else if (zoneType === "STANDING" || (type.zoneId && ticket.seatId)) return false;
         }
     }
     return Number.isSafeInteger(total) && total === order.totalAmount && used.size === allocations.length;
@@ -416,13 +417,14 @@ async function validateBookingReservation(tx, reservation) {
     let total = 0;
     for (const item of reservation.items) {
         const type = types.find((entry) => entry.id === item.ticketTypeId);
-        if (!type?.zone || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
+        if (!type || !Number.isSafeInteger(item.quantity) || item.quantity < 1 ||
             !Number.isSafeInteger(item.unitPrice) || item.unitPrice < 0 ||
             item.subtotal !== item.unitPrice * item.quantity || !Array.isArray(item.seatIds)) {
             throw new ConflictException("Thông tin giữ vé không hợp lệ");
         }
         total += item.subtotal;
-        if (type.zone.type === "SEATED") {
+        const zoneType = type.zone?.type || "GENERAL";
+        if (zoneType === "SEATED") {
             if (item.seatIds.length !== item.quantity) throw new ConflictException("Thông tin giữ ghế không hợp lệ");
             const seats = await tx.seat.findMany({ where: { id: { in: item.seatIds }, zoneId: type.zoneId, status: "AVAILABLE" }, select: { id: true } });
             if (seats.length !== item.quantity) throw new ConflictException("Thông tin giữ ghế không hợp lệ");
@@ -431,7 +433,7 @@ async function validateBookingReservation(tx, reservation) {
                 if (!keys.has(key) || used.has(key)) throw new ConflictException("Thông tin giữ ghế không hợp lệ");
                 used.add(key);
             }
-        } else if (type.zone.type !== "STANDING" || item.seatIds.length) {
+        } else if (zoneType === "STANDING" || (type.zoneId && item.seatIds.length) || (zoneType === "GENERAL" && item.seatIds.length)) {
             throw new ConflictException("Thông tin giữ vé không hợp lệ");
         }
     }
@@ -561,11 +563,12 @@ async function createOrder({ userId, eventId, sessionId, items, bookingToken }) 
     let totalAmount = 0;
     for (const item of items) {
         const type = types.find((entry) => entry.id === item.ticketTypeId);
-        if (type.status !== "ACTIVE" || type.zone.type === "STAGE" ||
+        const isGeneral = !type.zone;
+        if (type.status !== "ACTIVE" || (!isGeneral && type.zone.type === "STAGE") ||
             !isOpen(type.saleStartAt, type.saleEndAt, preCheckNow)) {
             throw new ConflictException(`Hạng vé ${type.name} hiện không mở bán`);
         }
-        const manual = event.seatSelectionMode === "MANUAL" && type.zone.type === "SEATED";
+        const manual = !isGeneral && event.seatSelectionMode === "MANUAL" && type.zone.type === "SEATED";
         if (manual ? !Array.isArray(item.seatIds) || item.seatIds.length !== item.quantity : item.seatIds?.length) {
             throw new BadRequestException(manual ? `Vui lòng chọn đủ ghế cho hạng vé ${type.name}` : "Hạng vé này không cho chọn ghế");
         }
@@ -576,7 +579,7 @@ async function createOrder({ userId, eventId, sessionId, items, bookingToken }) 
         totalAmount += type.price * item.quantity;
     }
 
-    const seatedZoneIds = [...new Set(types.filter((t) => t.zone.type === "SEATED").map((t) => t.zoneId))];
+    const seatedZoneIds = [...new Set(types.filter((t) => t.zone?.type === "SEATED").map((t) => t.zoneId))];
     const seatsByZoneId = new Map();
     if (seatedZoneIds.length > 0) {
         const allZoneSeats = await prisma.seat.findMany({
@@ -619,7 +622,7 @@ async function createOrder({ userId, eventId, sessionId, items, bookingToken }) 
                 throw new ConflictException(`Hạng vé ${type.name} không còn đủ ${item.quantity} vé`);
             }
             let seats = [];
-            if (type.zone.type === "SEATED") {
+            if (type.zone?.type === "SEATED") {
                 const prefix = `${eventId}:${sessionId || "event"}:`;
                 const allSeats = seatsByZoneId.get(type.zoneId) || [];
                 const allocations = await tx.seatAllocation.findMany({
@@ -692,6 +695,7 @@ async function getAvailableSeats({ eventId, sessionId }) {
     return types.map((type) => ({
         ticketTypeId: type.id,
         zoneName: type.zone.name,
+        zoneCode: type.zone.code || null,
         seats: type.zone.seats.map((seat) => ({
             id: seat.id, rowLabel: seat.rowLabel, seatNumber: seat.seatNumber,
             available: seat.status === "AVAILABLE" && !occupied.has(seat.id),
@@ -733,7 +737,7 @@ async function getOrder({ userId, orderId, sync = false }) {
                 if (!type) throw new ConflictException("Thông tin hạng vé không còn hợp lệ");
                 return {
                     id: item.ticketTypeId, quantity: item.quantity, unitPrice: item.unitPrice, subtotal: item.subtotal,
-                    ticketType: { name: type.name, event: { id: type.event.id, name: type.event.name, location: type.event.location }, session: type.session, zone: { name: type.zone.name } },
+                    ticketType: { name: type.name, event: { id: type.event.id, name: type.event.name, location: type.event.location, onlineMeetingUrl: type.event.onlineMeetingUrl }, session: type.session, zone: type.zone ? { name: type.zone.name, code: type.zone.code || null } : null },
                     tickets: [],
                 };
             }),
@@ -780,13 +784,17 @@ async function getOrder({ userId, orderId, sync = false }) {
                     id: item.ticketType.event.id,
                     name: item.ticketType.event.name,
                     location: item.ticketType.event.location,
+                    onlineMeetingUrl: item.ticketType.event.onlineMeetingUrl,
                     thumbnailUrl: item.ticketType.event.thumbnailUrl,
                     bannerUrl: item.ticketType.event.bannerUrl,
                     startAt: item.ticketType.event.startAt,
                     endAt: item.ticketType.event.endAt,
                 },
                 session: item.ticketType.session,
-                zone: { name: item.ticketType.zone.name },
+                zone: item.ticketType.zone ? {
+                    name: item.ticketType.zone.name,
+                    code: item.ticketType.zone.code || null,
+                } : null,
             },
             tickets: order.status === "PAID" ? item.tickets.map((ticket) => ({
                 ticketCode: ticket.ticketCode,

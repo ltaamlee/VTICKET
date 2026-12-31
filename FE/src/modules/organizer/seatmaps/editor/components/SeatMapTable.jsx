@@ -43,11 +43,11 @@ function SeatMapTable({ seatMaps = [], loading = false, onEdit, onDuplicate, onD
                 <table className="data-table w-full min-w-[680px] table-fixed text-left text-sm text-gray-600">
                     <thead className="text-xs">
                         <tr>
-                            <th className="w-12 px-3 py-4 sm:px-4">STT</th>
-                            <th className="px-3 py-4 sm:px-4 lg:w-56">Tên sơ đồ</th>
+                            <th className="w-14 px-3 py-4 sm:px-4">STT</th>
+                            <th className="w-64 px-3 py-4 sm:px-4 lg:w-72">Tên sơ đồ</th>
                             <th className="hidden w-28 px-3 py-4 sm:table-cell sm:px-4">Khu vực</th>
-                            <th className="hidden w-20 px-3 py-4 md:table-cell md:px-4">Số chỗ</th>
-                            <th className="hidden px-3 py-4 lg:table-cell lg:px-4">Sự kiện đang dùng</th>
+                            <th className="hidden w-24 px-3 py-4 md:table-cell md:px-4">Số chỗ</th>
+                            <th className="hidden w-72 px-3 py-4 lg:table-cell lg:px-4">Sự kiện đang dùng</th>
                             <th className="w-28 px-3 py-4 sm:px-4">Trạng thái</th>
                             <th className="w-28 px-2 py-4 text-center">Thao tác</th>
                         </tr>

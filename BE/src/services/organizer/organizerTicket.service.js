@@ -390,13 +390,17 @@ class OrganizerTicketService extends BaseService {
             select: {
                 id: true, eventId: true, ticketTypeId: true, status: true,
                 userId: true,
-                event: { select: { name: true } },
+                event: { select: { name: true, eventType: true, onlineMeetingUrl: true } },
                 ticketType: { select: { eventId: true, sessionId: true, session: { select: { eventId: true } } } },
             },
         });
 
         if (!ticket) {
             this.throwError("Không tìm thấy vé", 404);
+        }
+
+        if (ticket.event?.eventType === "ONLINE") {
+            this.throwError("Sự kiện trực tuyến không hỗ trợ check-in tại cổng", 409);
         }
 
         if (!ticket.ticketType || ticket.ticketType.eventId !== ticket.eventId ||

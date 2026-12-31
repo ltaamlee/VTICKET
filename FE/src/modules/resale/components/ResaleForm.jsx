@@ -129,7 +129,7 @@ export default function ResaleForm({ ticket, onClose, onSuccess, onError }) {
                         <p className="font-semibold text-gray-700">
                             Ghế {seat.rowLabel}
                             {seat.seatNumber}
-                            {seat.zone?.name ? ` · ${seat.zone.name}` : ""}
+                            {seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""}
                         </p>
                     )}
                 </div>

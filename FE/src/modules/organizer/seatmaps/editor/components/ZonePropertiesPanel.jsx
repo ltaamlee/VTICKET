@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { X, Trash2, Copy, Lock, Trash } from "lucide-react";
 import CurrencyInput from "../../../../../components/common/form/CurrencyInput";
 import {
@@ -11,12 +11,7 @@ import ZoneShapeIcon from "./ZoneShapeIcon";
 import PolygonPresetPicker from "./PolygonPresetPicker";
 import SeatGridPanel from "./SeatGridPanel";
 import { lettersToRowLabel } from "../../../../../utils/seats/seatKeys";
-import {
-    blockSeatCell,
-    removeSeatCell,
-    restoreSeatCell,
-    unblockSeatCell,
-} from "../../../../../utils/seats/seatLayout";
+import { applySeatCellTool } from "../../../../../utils/seats/seatLayout";
 import {
     DEFAULT_SHAPE,
     PRESET_SIZE_HINT,
@@ -24,10 +19,7 @@ import {
     ZONE_TYPES,
 } from "../../../../../constants/seatmapConstants";
 import { formatVND } from "../../../../../utils/formatCurrency";
-import {
-    allocateNewZoneIdentities,
-    parseZoneCode,
-} from "../../../../../utils/seats/zoneIdentity";
+import { allocateNewZoneIdentities } from "../../../../../utils/seats/zoneIdentity";
 
 const inputClass =
     "w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none transition focus:border-blue-400 focus:ring-2 focus:ring-blue-50";
@@ -44,6 +36,7 @@ export default function ZonePropertiesPanel({
     onChange,
     onClose,
     onDelete,
+    onDeleteSelected,
     onDuplicate,
     seatTool = "none",
     onSeatToolChange,
@@ -57,39 +50,52 @@ export default function ZonePropertiesPanel({
         [onSeatToolChange]
     );
 
+    const manuallyEditedCodeIdsRef = useRef(new Set());
+
+    const regenerateCodeForName = useCallback(
+        (nameValue) => {
+            const otherZones = allZones.filter(
+                (item) => item.id !== zone.id
+            );
+            const [identity] = allocateNewZoneIdentities(otherZones, [
+                { name: nameValue, code: "" },
+            ]);
+            return identity?.code;
+        },
+        [allZones, zone.id]
+    );
+
     /**
-     * Đổi tên khu vực -> tự tạo mã hiển thị có đánh số theo chỗ còn trống
-     * nếu mã đang trống hoặc vẫn ăn theo tên cũ. Cho phép chỉnh tay sau đó.
+     * Đổi tên khu vực -> tự sinh lại mã theo TÊN MỚI (kể cả zone đã
+     * lưu), trừ khi người dùng vừa tự sửa mã trong phiên này.
      */
     const handleNameChange = useCallback(
         (value) => {
-            const currentCode = String(zone.code || "").trim();
-            const previousSlug = generateSlug(zone.name || "");
-            const autoCode = !currentCode || currentCode === previousSlug;
-
-            let nextCode;
-            if (autoCode) {
-                const otherZones = allZones.filter(
-                    (item) => item.id !== zone.id
-                );
-                const parsed = parseZoneCode(currentCode);
-                const prefix =
-                    parsed?.prefix ||
-                    generateSlug(value) ||
-                    "khuvuc";
-
-                [nextCode] = allocateNewZoneIdentities(
-                    otherZones,
-                    [{ code: `${prefix}1` }]
-                ).map((item) => item.code);
-            }
+            const autoCode = !manuallyEditedCodeIdsRef.current.has(zone.id);
+            const nextCode = autoCode
+                ? regenerateCodeForName(value)
+                : undefined;
 
             onChange(zone.id, {
                 name: value,
-                ...(autoCode && { code: nextCode }),
+                ...(autoCode && nextCode && { code: nextCode }),
             });
         },
-        [zone.id, zone.name, zone.code, allZones, onChange]
+        [zone.id, onChange, regenerateCodeForName]
+    );
+
+    const handleCodeChange = useCallback(
+        (value) => {
+            // Người dùng tự sửa mã trong phiên này: ghi nhớ để các
+            // lần đổi tên sau không ghi đè. Xoá trắng = bật lại tự sinh.
+            if (String(value || "").trim()) {
+                manuallyEditedCodeIdsRef.current.add(zone.id);
+            } else {
+                manuallyEditedCodeIdsRef.current.delete(zone.id);
+            }
+            onChange(zone.id, { code: value });
+        },
+        [zone.id, onChange]
     );
 
     if (!zone) return null;
@@ -97,51 +103,59 @@ export default function ZonePropertiesPanel({
     const isStage = zone.type === "STAGE";
     const isMulti = selectedCount > 1;
 
+    /** Áp dụng patch cho TẤT CẢ zone đang chọn (chỉnh sửa hàng loạt). */
+    const handleBulkChange = (patch) => {
+        onChange(zone.id, patch, { allSelected: true });
+    };
+
+    const applyZoneChange = isMulti ? handleBulkChange : onChange;
+
+    /** Đổi loại một ô ghế (STANDARD / VIP / WHEELCHAIR) trực tiếp trên lưới. */
+    const handleSeatTypeChange = (cell, seatType) => {
+        const prevTypes =
+            zone.seatTypes && typeof zone.seatTypes === "object"
+                ? zone.seatTypes
+                : {};
+
+        if (seatType === "STANDARD") {
+            const next = { ...prevTypes };
+            delete next[cell.key];
+            onChange(zone.id, { seatTypes: next });
+            return;
+        }
+
+        onChange(zone.id, {
+            seatTypes: { ...prevTypes, [cell.key]: seatType },
+        });
+    };
+
+    /** Thêm / bớt 1 đỉnh của đa giác. */
+    const handlePolygonVertex = (action) => {
+        const points = Array.isArray(zone.points)
+            ? zone.points.map((p) => ({ x: p.x, y: p.y }))
+            : buildPresetPoints("HEXAGON", zone.width, zone.height);
+
+        if (action === "add") {
+            const a = points[points.length - 1] || { x: 0, y: 0 };
+            const b = points[0] || { x: zone.width, y: 0 };
+
+            points.push({
+                x: Math.round((a.x + b.x) / 2),
+                y: Math.round((a.y + b.y) / 2),
+            });
+        } else if (action === "remove" && points.length > 3) {
+            points.pop();
+        }
+
+        onChange(zone.id, { shape: "POLYGON", points });
+    };
+
     /**
-     * Xử lý bấm vào 1 ô trong lưới ghế.
-     * Bấm lần 2 vào cùng ô sẽ bỏ khoá / khôi phục.
+     * Xử lý bấm vào 1 ô trong lưới ghế bên panel phải.
      */
     const handleSeatCellClick = (cell) => {
-        if (seatTool === "none") return;
-
-        const blockedSeats = zone.blockedSeats || [];
-        const removedSeats = zone.removedSeats || [];
-
-        // Ô đã bị xoá -> luôn cho phép khôi phục, bất kể công cụ nào.
-        if (cell.removed) {
-            onChange(zone.id, {
-                ...restoreSeatCell(blockedSeats, removedSeats, cell.key),
-            });
-
-            return;
-        }
-
-        if (seatTool === "block") {
-            const next = cell.blocked
-                ? unblockSeatCell(
-                    blockedSeats,
-                    removedSeats,
-                    cell.key
-                )
-                : blockSeatCell(
-                    blockedSeats,
-                    removedSeats,
-                    cell.key
-                );
-
-            onChange(zone.id, next);
-
-            return;
-        }
-
-        // seatTool === "remove"
-        const next = removeSeatCell(
-            blockedSeats,
-            removedSeats,
-            cell.key
-        );
-
-        onChange(zone.id, next);
+        const patch = applySeatCellTool(zone, cell, seatTool);
+        if (patch) onChange(zone.id, patch);
     };
 
     const handleTypeChange = (type) => {
@@ -273,35 +287,29 @@ export default function ZonePropertiesPanel({
     };
 
     /**
-     * Đổi số hàng / số ghế mỗi hàng.
-     *
+     * Đổi số hàng / số ghế mỗi hàng
      * Các ô đã khoá hoặc đã xoá nằm ngoài lưới mới sẽ bị loại bỏ
      * (tránh tồn đọng key không còn ý nghĩa).
      */
     const handleGridSizeChange = (patch) => {
-        const nextRowCount = Math.max(
-            0,
-            Number(
-                patch.rowCount ?? zone.rowCount ?? 0
-            ) || 0
-        );
+        const parseCount = (value) =>
+            Math.max(0, Math.floor(Number(value) || 0));
 
-        const nextSeatPerRow = Math.max(
-            0,
-            Number(
-                patch.seatPerRow ?? zone.seatPerRow ?? 0
-            ) || 0
-        );
+        const nextRowCount = patch.rowCount !== undefined
+            ? parseCount(patch.rowCount)
+            : Math.max(0, Math.floor(Number(zone.rowCount) || 0));
+
+        const nextSeatPerRow = patch.seatPerRow !== undefined
+            ? parseCount(patch.seatPerRow)
+            : Math.max(0, Math.floor(Number(zone.seatPerRow) || 0));
 
         // Chỉ giữ lại các ô còn nằm trong lưới mới.
-        // Nhãn hàng là CHỮ CÁI (A, B, C...) -> phải đổi sang số
-        // để so sánh với rowCount.
+        // Key có dạng "A|3": hàng là CHỮ CÁI, cột là SỐ.
         const isInsideGrid = (key) => {
-            const [row, col] = String(key)
-                .split("|")
-                .map((value) => Number(value) || 0);
+            const [rowLabel, colPart] = String(key).split("|");
 
-            const rowNumber = lettersToRowLabel(row);
+            const rowNumber = lettersToRowLabel(rowLabel);
+            const col = Number(colPart) || 0;
 
             return (
                 rowNumber >= 1 &&
@@ -311,10 +319,19 @@ export default function ZonePropertiesPanel({
             );
         };
 
+        const normalizeField = (field, nextCount) => {
+            if (!(field in patch)) return {};
+
+            const raw = String(patch[field] ?? "").trim();
+
+            return {
+                [field]: raw === "" ? "" : nextCount,
+            };
+        };
+
         onChange(zone.id, {
-            ...patch,
-            rowCount: nextRowCount,
-            seatPerRow: nextSeatPerRow,
+            ...normalizeField("rowCount", nextRowCount),
+            ...normalizeField("seatPerRow", nextSeatPerRow),
             // Kích thước ô giữ nguyên -> khối tự phình/co theo lưới.
             // Ô luôn VUÔNG: cạnh = min(rộng/cột, cao/hàng).
             ...(() => {
@@ -439,13 +456,40 @@ export default function ZonePropertiesPanel({
                 {/* Tên + Mã */}
                 <div className="space-y-3">
                     {isMulti && (
-                        <div className="rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
-                            Đang chọn{" "}
-                            <span className="font-bold">
-                                {selectedCount}
-                            </span>{" "}
-                            khu vực. Các thuộc tính bên dưới áp dụng
-                            cho khối đầu tiên.
+                        <div className="space-y-2 rounded-lg bg-blue-50 px-3 py-2 text-[11px] text-blue-700">
+                            <p>
+                                Đang chọn{" "}
+                                <span className="font-bold">
+                                    {selectedCount}
+                                </span>{" "}
+                            </p>
+                            <div className="flex flex-wrap gap-1.5">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        handleBulkChange({ isLocked: true })
+                                    }
+                                    className="rounded border border-blue-200 bg-white px-2 py-1 font-medium hover:bg-blue-100"
+                                >
+                                    Khóa tất cả
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        handleBulkChange({ isLocked: false })
+                                    }
+                                    className="rounded border border-blue-200 bg-white px-2 py-1 font-medium hover:bg-blue-100"
+                                >
+                                    Mở khóa tất cả
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={onDeleteSelected}
+                                    className="rounded border border-red-200 bg-white px-2 py-1 font-medium text-red-600 hover:bg-red-50"
+                                >
+                                    Xóa tất cả
+                                </button>
+                            </div>
                         </div>
                     )}
 
@@ -461,20 +505,15 @@ export default function ZonePropertiesPanel({
                     </div>
 
                     <div>
-                        <label className={labelClass}>Mã hiển thị (tự sinh)</label>
+                        <label className={labelClass}>Mã khu vực (dùng sinh số ghế)</label>
                         <input
                             value={zone.code || ""}
                             placeholder="VD: A1, VIP-1, Tầng 2"
                             onChange={(e) =>
-                                onChange(zone.id, {
-                                    code: e.target.value,
-                                })
+                                handleCodeChange(e.target.value)
                             }
                             className={inputClass}
                         />
-                        <p className="mt-1 text-[11px] text-gray-400">
-                            Dùng để rút gọn tên khu vực trên sơ đồ. Tự sinh theo tên; bạn có thể sửa tay.
-                        </p>
                     </div>
                 </div>
 
@@ -534,6 +573,27 @@ export default function ZonePropertiesPanel({
                             Chọn mẫu rồi kéo các đỉnh trên canvas để chỉnh
                             chi tiết.
                         </p>
+
+                        <div className="flex items-center gap-1.5">
+                            <button
+                                type="button"
+                                onClick={() => handlePolygonVertex("add")}
+                                className="rounded border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50"
+                            >
+                                + Thêm đỉnh
+                            </button>
+                            <button
+                                type="button"
+                                disabled={(zone.points || []).length <= 3}
+                                onClick={() => handlePolygonVertex("remove")}
+                                className="rounded border border-gray-200 px-2 py-1 text-[11px] font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                            >
+                                − Bớt đỉnh
+                            </button>
+                            <span className="ml-auto text-[10px] text-gray-400">
+                                {(zone.points || []).length} đỉnh
+                            </span>
+                        </div>
                     </>
                 )}
 
@@ -545,7 +605,7 @@ export default function ZonePropertiesPanel({
                             type="color"
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                onChange(zone.id, {
+                                applyZoneChange(zone.id, {
                                     color: e.target.value,
                                 })
                             }
@@ -555,7 +615,7 @@ export default function ZonePropertiesPanel({
                         <input
                             value={zone.color || "#3b82f6"}
                             onChange={(e) =>
-                                onChange(zone.id, {
+                                applyZoneChange(zone.id, {
                                     color: e.target.value,
                                 })
                             }
@@ -574,7 +634,7 @@ export default function ZonePropertiesPanel({
                         <CurrencyInput
                             value={zone.price || 0}
                             onChange={(price) =>
-                                onChange(zone.id, { price })
+                                applyZoneChange(zone.id, { price })
                             }
                             className={inputClass}
                         />
@@ -672,19 +732,72 @@ export default function ZonePropertiesPanel({
                                 </div>
                             </div>
 
+                            {/* Loại ghế trên lưới (STANDARD / VIP / WHEELCHAIR) */}
+                            <div className="mt-3">
+                                <label className="mb-1.5 block text-[11px] font-medium text-gray-500">
+                                    Loại ghế trên lưới
+                                </label>
+                                <div className="grid grid-cols-3 gap-1">
+                                    {[
+                                        { value: "STANDARD", label: "Thường" },
+                                        { value: "VIP", label: "VIP" },
+                                        {
+                                            value: "WHEELCHAIR",
+                                            label: "Xe lăn",
+                                        },
+                                    ].map((item) => (
+                                        <button
+                                            key={item.value}
+                                            type="button"
+                                            onClick={() =>
+                                                handleSeatToolChange(
+                                                    `type:${item.value}`
+                                                )
+                                            }
+                                            className={`rounded border px-1.5 py-1 text-[10px] font-medium transition ${
+                                                seatTool ===
+                                                `type:${item.value}`
+                                                    ? "border-purple-500 bg-purple-50 text-purple-700"
+                                                    : "border-gray-200 text-gray-500 hover:bg-gray-50"
+                                            }`}
+                                        >
+                                            {item.label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+
                             <SeatGridPanel
                                 zone={zone}
                                 tool={seatTool}
                                 onCellClick={handleSeatCellClick}
                             />
 
-                            <p className="mt-2 text-[10px] leading-relaxed text-gray-400">
-                                {seatTool === "block"
-                                    ? "Bấm vào ghế để khoá (không bán vé). Bấm lần 2 để bỏ khoá."
-                                    : seatTool === "remove"
-                                        ? "Bấm vào ô để xoá ghế (tạo hàng so le). Bấm lần 2 để khôi phục."
-                                        : "Chọn công cụ khoá hoặc xoá rồi bấm vào ô tương ứng."}
-                            </p>
+                            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[10px] leading-relaxed text-gray-400">
+                                    {seatTool.startsWith("type:")
+                                        ? "Bấm vào ghế để đổi loại (Thường / VIP / Xe lăn). Có thể bấm nhiều ghế."
+                                        : seatTool === "block"
+                                          ? "Bấm vào ghế để khoá (không bán vé). Bấm lần 2 để bỏ khoá."
+                                          : seatTool === "remove"
+                                            ? "Bấm vào ghế để xoá (tạo vết khuyết). Muốn khôi phục thì bấm ô × ở lưới bên trên hoặc nút bên cạnh."
+                                            : "Chọn công cụ khoá, xoá hoặc loại ghế rồi bấm vào ô tương ứng."}
+                                </p>
+
+                                {zone.removedSeats?.length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            onChange(zone.id, {
+                                                removedSeats: [],
+                                            })
+                                        }
+                                        className="shrink-0 rounded border border-rose-200 bg-rose-50 px-2 py-1 text-[10px] font-medium text-rose-600 transition hover:bg-rose-100"
+                                    >
+                                        Khôi phục {zone.removedSeats.length} ô đã xoá
+                                    </button>
+                                )}
+                            </div>
                         </div>
 
                         {/* Chiều đánh số ghế khi trả vé ngẫu nhiên */}
@@ -778,59 +891,6 @@ export default function ZonePropertiesPanel({
                                         <option value="LETTERS">Chữ cái (A, B, C)</option>
                                         <option value="NUMBERS">Số (1, 2, 3)</option>
                                     </select>
-                                </div>
-                            </div>
-
-                            {/* 3. Bỏ qua số kiêng kị (Skip numbers) */}
-                            <div>
-                                <label className="mb-1 block text-[11px] font-medium text-gray-500">
-                                    Bỏ qua số kiêng kị
-                                </label>
-                                <div className="flex items-center gap-3">
-                                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={(zone.numberingConfig?.skipNumbers || []).includes(13)}
-                                            onChange={(e) => {
-                                                const prev = zone.numberingConfig?.skipNumbers || [];
-                                                const next = e.target.checked
-                                                    ? [...new Set([...prev, 13])]
-                                                    : prev.filter((n) => n !== 13);
-                                                onChange(zone.id, {
-                                                    numberingConfig: {
-                                                        ...(zone.numberingConfig || {}),
-                                                        skipNumbers: next,
-                                                    },
-                                                });
-                                            }}
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-0"
-                                        />
-                                        Bỏ số 13
-                                    </label>
-
-                                    <label className="inline-flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            checked={
-                                                (zone.numberingConfig?.skipNumbers || []).includes(4) &&
-                                                (zone.numberingConfig?.skipNumbers || []).includes(14)
-                                            }
-                                            onChange={(e) => {
-                                                const prev = zone.numberingConfig?.skipNumbers || [];
-                                                const next = e.target.checked
-                                                    ? [...new Set([...prev, 4, 14])]
-                                                    : prev.filter((n) => n !== 4 && n !== 14);
-                                                onChange(zone.id, {
-                                                    numberingConfig: {
-                                                        ...(zone.numberingConfig || {}),
-                                                        skipNumbers: next,
-                                                    },
-                                                });
-                                            }}
-                                            className="rounded border-gray-300 text-blue-600 focus:ring-0"
-                                        />
-                                        Bỏ số 4 & 14
-                                    </label>
                                 </div>
                             </div>
                         </div>
@@ -952,43 +1012,6 @@ export default function ZonePropertiesPanel({
                     </div>
                 </div>
 
-                {/* Seat information */}
-                {zone.type === "SEATED" && (
-                    <div className="space-y-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-700">
-                        <div>
-                            Tổng ghế trong lưới:{" "}
-                            <span className="font-bold">
-                                {(
-                                    (Number(zone.rowCount) || 0) *
-                                    (Number(zone.seatPerRow) || 0)
-                                ).toLocaleString("vi-VN")}
-                            </span>
-                        </div>
-
-                        {(zone.blockedSeats?.length > 0 ||
-                            zone.removedSeats?.length > 0) && (
-                                <div className="space-y-0.5 text-[11px] text-blue-600">
-                                    {zone.blockedSeats?.length > 0 && (
-                                        <p>
-                                            Ghế bị khoá:{" "}
-                                            <span className="font-bold">
-                                                {zone.blockedSeats.length}
-                                            </span>
-                                        </p>
-                                    )}
-
-                                    {zone.removedSeats?.length > 0 && (
-                                        <p>
-                                            Ô đã xoá:{" "}
-                                            <span className="font-bold">
-                                                {zone.removedSeats.length}
-                                            </span>
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                    </div>
-                )}
             </div>
         </div>
     );

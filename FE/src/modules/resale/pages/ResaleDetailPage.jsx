@@ -233,7 +233,7 @@ export default function ResaleDetailPage() {
                                         <InfoItem
                                             label="Ghế"
                                             value={`${seat.rowLabel}${seat.seatNumber}${
-                                                seat.zone?.name ? ` · ${seat.zone.name}` : ""
+                                                seat.zone?.code || seat.zone?.name ? ` · ${seat.zone.code || seat.zone.name}` : ""
                                             }`}
                                         />
                                     )}

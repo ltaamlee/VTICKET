@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import { Path, Rect, Ellipse } from "react-konva";
 
-import { buildShape, } from "../../../../../utils/canvas/shapeGeometry";
+import { buildShape } from "../../../../../utils/canvas/shapeGeometry";
 import {
     buildZonePath,
     zoneHasHoles,
@@ -52,6 +52,8 @@ function ZoneShape({
         [shape, w, h, points, holes]
     );
 
+    const hasHoles = zoneHasHoles({ holes });
+
     const common = {
         fill: color,
         stroke,
@@ -62,6 +64,23 @@ function ZoneShape({
         onPointerDown,
         onClick,
     };
+
+    // Konva Rect / Ellipse KHÔNG hỗ trợ lỗ (holes). Khi có lỗ
+    // (ô ghế bị xoá hoặc lỗ thiết kế) luôn vẽ bằng Path + evenodd
+    // để phần nền bị cắt thật, không còn vòng mờ đè lên.
+    if (hasHoles) {
+        if (!path) return null;
+
+        return (
+            <Path
+                {...common}
+                data={path}
+                x={x}
+                y={y}
+                fillRule={fillRule ?? "evenodd"}
+            />
+        );
+    }
 
     if (data.tag === "rect") {
         return (
@@ -94,18 +113,7 @@ function ZoneShape({
 
     if (!path) return null;
 
-    return (
-        <Path
-            {...common}
-            data={path}
-            x={x}
-            y={y}
-            fillRule={
-                fillRule ??
-                (zoneHasHoles({ holes }) ? "evenodd" : undefined)
-            }
-        />
-    );
+    return <Path {...common} data={path} x={x} y={y} />;
 }
 
 export default memo(ZoneShape);

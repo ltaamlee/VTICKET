@@ -26,10 +26,22 @@ const SEAT_MAP_STATUS = {
 export default function EventSeatMapTab({ event, seatMap, isAdmin = false }) {
     const ZONES_PAGE_SIZE = useDefaultPageSize();
     const [page, setPage] = useState(1);
+
     const zones = seatMap?.zones || [];
-    const totalPages = Math.max(1, Math.ceil(zones.length / ZONES_PAGE_SIZE));
+
+    const displayZones = zones.filter((zone) => zone.type !== "STAGE");
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(displayZones.length / ZONES_PAGE_SIZE)
+    );
+
     const currentPage = Math.min(page, totalPages);
-    const visibleZones = zones.slice((currentPage - 1) * ZONES_PAGE_SIZE, currentPage * ZONES_PAGE_SIZE);
+
+    const visibleZones = displayZones.slice(
+        (currentPage - 1) * ZONES_PAGE_SIZE,
+        currentPage * ZONES_PAGE_SIZE
+    );
 
     if (isOnlineEvent(event)) {
         return (
@@ -48,20 +60,21 @@ export default function EventSeatMapTab({ event, seatMap, isAdmin = false }) {
             </p>
         );
     }
+
     const seatMapStatus = SEAT_MAP_STATUS[seatMap.status] || {
         label: "Chưa xác định",
         className: "bg-gray-100 text-gray-600",
     };
 
-    const totalCapacity = zones
-        .filter((zone) => zone.type !== "STAGE")
-        .reduce((sum, zone) => {
-            if (zone.type === "SEATED") {
-                return sum + (Number(zone.rowCount) || 0) * (Number(zone.seatPerRow) || 0);
-            }
+    const totalCapacity = displayZones.reduce((sum, zone) => {
+        if (zone.type === "SEATED") {
+            return sum +
+                (Number(zone.rowCount) || 0) *
+                (Number(zone.seatPerRow) || 0);
+        }
 
-            return sum + (Number(zone.capacity) || 0);
-        }, 0);
+        return sum + (Number(zone.capacity) || 0);
+    }, 0);
 
     return (
         <div className="space-y-5">
@@ -72,13 +85,15 @@ export default function EventSeatMapTab({ event, seatMap, isAdmin = false }) {
 
                     <div>
                         <p className="text-xs text-gray-400">Sơ đồ đang dùng</p>
-                        <p className="mt-0.5 text-sm font-semibold text-gray-800">{seatMap.name}</p>
+                        <p className="mt-0.5 text-sm font-semibold text-gray-800">
+                            {seatMap.name}
+                        </p>
                     </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                     <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-                        {zones.length} khu vực
+                        {displayZones.length} khu vực
                     </span>
 
                     <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700">
@@ -91,77 +106,72 @@ export default function EventSeatMapTab({ event, seatMap, isAdmin = false }) {
                 </div>
             </div>
 
-            {/* Hình ảnh sơ đồ */}
+            {/* Hình ảnh sơ đồ*/}
             <SeatMapPreview seatMap={seatMap} />
 
             {/* Bảng giá vé theo khu vực */}
-            {zones.length > 0 && (
-                <>
-                    <div className="hidden overflow-x-auto rounded-xl md:block">
-                        <table className="data-table w-full min-w-[520px] table-fixed text-left text-xs">
-                            <thead className="text-xs">
-                                <tr>
-                                    <th className="px-4 py-3">STT</th>
-                                    <th className="px-4 py-3">Khu vực</th>
-                                    <th className="px-4 py-3">Loại</th>
-                                    <th className="px-4 py-3">Sức chứa</th>
-                                    <th className="px-4 py-3 text-right">Giá vé</th>
-                                </tr>
-                            </thead>
+            {displayZones.length > 0 && (
+                <div className="hidden overflow-x-auto rounded-xl md:block">
+                    <table className="data-table w-full min-w-[520px] table-fixed text-left text-xs">
+                        <thead className="text-xs">
+                            <tr>
+                                <th className="px-4 py-3">STT</th>
+                                <th className="px-4 py-3">Khu vực</th>
+                                <th className="px-4 py-3">Loại</th>
+                                <th className="px-4 py-3">Sức chứa</th>
+                                <th className="px-4 py-3 text-right">Giá vé</th>
+                            </tr>
+                        </thead>
 
-                            <tbody className="divide-y divide-gray-100">
-                                {visibleZones.map((zone, index) => {
-                                    const isStage = zone.type === "STAGE";
+                        <tbody className="divide-y divide-gray-100">
+                            {visibleZones.map((zone, index) => {
+                                const capacity =
+                                    zone.type === "SEATED"
+                                        ? (Number(zone.rowCount) || 0) *
+                                          (Number(zone.seatPerRow) || 0)
+                                        : Number(zone.capacity) || 0;
 
-                                    const capacity =
-                                        zone.type === "SEATED"
-                                            ? (Number(zone.rowCount) || 0) * (Number(zone.seatPerRow) || 0)
-                                            : Number(zone.capacity) || 0;
+                                return (
+                                    <tr key={zone.id}>
+                                        <td className="px-4 py-3 text-gray-500">
+                                            {(currentPage - 1) * ZONES_PAGE_SIZE + index + 1}
+                                        </td>
 
-                                    return (
-                                        <tr key={zone.id}>
-                                            <td className="px-4 py-3 text-gray-500">
-                                                {(currentPage - 1) * ZONES_PAGE_SIZE + index + 1}
-                                            </td>
-                                            <td className="px-4 py-3 font-medium text-gray-800">
-                                                <span className="flex items-center gap-2">
-                                                    <span
-                                                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                                                        style={{
-                                                            backgroundColor: zone.color || "#3b82f6",
-                                                        }}
-                                                    />
-                                                    {zone.name}
-                                                </span>
-                                            </td>
+                                        <td className="px-4 py-3 font-medium text-gray-800">
+                                            <span className="flex items-center gap-2">
+                                                <span
+                                                    className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                                    style={{
+                                                        backgroundColor: zone.color || "#3b82f6",
+                                                    }}
+                                                />
+                                                {zone.name}
+                                            </span>
+                                        </td>
 
-                                            <td className="px-4 py-3 text-gray-600">
-                                                {ZONE_TYPE_LABEL[zone.type] || "Khác"}
-                                            </td>
+                                        <td className="px-4 py-3 text-gray-600">
+                                            {ZONE_TYPE_LABEL[zone.type] || "Khác"}
+                                        </td>
 
-                                            <td className="px-4 py-3 text-gray-600">
-                                                {isStage ? (
-                                                    <span className="text-gray-300">—</span>
-                                                ) : (
-                                                    capacity.toLocaleString("vi-VN")
-                                                )}
-                                            </td>
+                                        <td className="px-4 py-3 text-gray-600">
+                                            {capacity.toLocaleString("vi-VN")}
+                                        </td>
 
-                                            <td className="px-4 py-3 text-right font-medium text-gray-800">
-                                                {isStage ? (
-                                                    <span className="text-gray-300">—</span>
-                                                ) : (
-                                                    formatVND(zone.price)
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                        <Pagination page={currentPage} totalPages={totalPages} onPageChange={setPage} />
-                    </div>
-                </>
+                                        <td className="px-4 py-3 text-right font-medium text-gray-800">
+                                            {formatVND(zone.price)}
+                                        </td>
+                                    </tr>
+                                );
+                            })}
+                        </tbody>
+                    </table>
+
+                    <Pagination
+                        page={currentPage}
+                        totalPages={totalPages}
+                        onPageChange={setPage}
+                    />
+                </div>
             )}
         </div>
     );

@@ -91,8 +91,7 @@ class EventSessionService extends BaseService {
                         data: {
                             eventId,
                             sessionId: session.id,
-                            zoneId: ticketType.zoneId,
-                            name: ticketType.name,
+                            zoneId: ticketType.zoneId,                            name: ticketType.name,
                             price: ticketType.price,
                             capacity: ticketType.capacity,
                             saleStartAt: ticketType.saleStartAt,
@@ -226,8 +225,7 @@ class EventSessionService extends BaseService {
                         data: {
                             eventId,
                             sessionId: session.id,
-                            zoneId: ticketType.zoneId,
-                            name: ticketType.name,
+                            zoneId: ticketType.zoneId,                            name: ticketType.name,
                             price: ticketType.price,
                             capacity: ticketType.capacity,
                             saleStartAt: ticketType.saleStartAt,

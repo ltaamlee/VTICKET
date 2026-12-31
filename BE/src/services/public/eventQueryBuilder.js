@@ -296,6 +296,11 @@ class EventQueryBuilder {
                     id: true,
                     username: true,
                     email: true,
+                    profile: {
+                        select: {
+                            fullName: true,
+                        },
+                    },
                     organizerProfile: {
                         select: {
                             organizationName: true,
@@ -319,6 +324,7 @@ class EventQueryBuilder {
                     status: true,
                     saleStartAt: true,
                     saleEndAt: true,
+                    zoneId: true,
                 },
             },
         };
@@ -342,6 +348,11 @@ class EventQueryBuilder {
                     id: true,
                     username: true,
                     email: true,
+                    profile: {
+                        select: {
+                            fullName: true,
+                        },
+                    },
                     organizerProfile: true,
                 },
             },

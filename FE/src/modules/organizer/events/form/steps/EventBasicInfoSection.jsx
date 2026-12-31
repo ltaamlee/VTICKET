@@ -3,8 +3,6 @@ import { MapPin, Video, Globe, Building } from "lucide-react";
 import { inputClass, labelClass } from "../../modals/formStyles";
 import TextEditor from "../../../../../components/common/editor/TextEditor";
 import { isOnlineEvent } from "../../../../../utils/eventType";
-import LocationLink from "../../../../../components/common/LocationLink";
-import { extractLocationUrl } from "../../../../../utils/eventLocation";
 
 const ONLINE_PLATFORMS = [
     "Google Meet",
@@ -173,7 +171,7 @@ export default function EventBasicInfoSection({
                 <label className={`${labelClass} flex items-center gap-1`}>
                     <h4>
                         {isOnline
-                            ? "Nền tảng / Link tham gia trực tuyến"
+                            ? "Nền tảng tổ chức trực tuyến"
                             : "Địa điểm tổ chức"}
 
                         <span className="text-red-500">*</span>
@@ -199,7 +197,7 @@ export default function EventBasicInfoSection({
                         onChange={handleChange}
                         placeholder={
                             isOnline
-                                ? "Ví dụ: Zoom, Google Meet hoặc link sự kiện..."
+                                ? "Ví dụ: Google Meet, Zoom Meeting..."
                                 : "Nhập địa điểm tổ chức (địa chỉ, hội trường...)"
                         }
                         className={`${inputClass} pl-10`}
@@ -208,19 +206,28 @@ export default function EventBasicInfoSection({
                 </div>
 
                 {isOnline && (
-                    <div className="mt-2 space-y-1.5">
-                        {extractLocationUrl(formData.location) && (
-                            <div>
-                                <LocationLink
-                                    location={formData.location}
-                                    label="Mở thử đường link"
-                                    className="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:underline"
-                                    iconSize={13}
-                                />
-                            </div>
-                        )}
+                    <div className="mt-3 space-y-2">
+                        <label className="block">
+                            <span className="mb-1 block text-xs font-medium text-gray-700">
+                                Link tham gia trực tuyến (chỉ gửi trong vé)
+                            </span>
+                            <input
+                                name="onlineMeetingUrl"
+                                type="url"
+                                value={formData.onlineMeetingUrl || ""}
+                                onChange={handleChange}
+                                placeholder="https://meet.google.com/... hoặc https://zoom.us/j/..."
+                                className={inputClass}
+                            />
+                            <span className="mt-1 block text-[11px] text-gray-500">
+                                Link này không hiển thị công khai trên thẻ sự kiện hay trang giới thiệu;
+                                chỉ người đã mua vé xem được trong chi tiết vé và email nhận vé.
+                            </span>
+                        </label>
                         <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[11px] text-gray-400">Gợi ý nhanh:</span>
+                            <span className="text-[11px] text-gray-400">
+                                Gợi ý nền tảng:
+                            </span>
                             {ONLINE_PLATFORMS.map((platform) => (
                                 <button
                                     key={platform}

@@ -70,8 +70,8 @@ function SeatMapEditorPage() {
     };
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center gap-3">
+        <div className="flex h-[calc(100vh-24px)] min-h-[480px] flex-col gap-2 overflow-hidden">
+            <div className="flex shrink-0 items-center gap-3">
                 <Button
                     variant="secondary"
                     onClick={handleClose}
@@ -87,25 +87,29 @@ function SeatMapEditorPage() {
             </div>
 
             {loading ? (
-                <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-gray-200 bg-white text-sm text-gray-500">
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white text-sm text-gray-500">
                     Đang tải sơ đồ ghế...
                 </div>
             ) : seatMapId && !seatMapExists ? (
-                <Alert variant="warning">
-                    Không tìm thấy sơ đồ ghế cần chỉnh sửa.
-                </Alert>
+                <div className="flex-1 overflow-auto">
+                    <Alert variant="warning">
+                        Không tìm thấy sơ đồ ghế cần chỉnh sửa.
+                    </Alert>
+                </div>
             ) : !editorOpen ? (
-                <div className="flex min-h-[420px] items-center justify-center rounded-xl border border-gray-200 bg-white text-sm text-gray-500">
+                <div className="flex flex-1 items-center justify-center rounded-xl border border-gray-200 bg-white text-sm text-gray-500">
                     Đang chuẩn bị trình thiết kế...
                 </div>
             ) : (
-                <SeatMapEditor
-                    seatMap={seatMaps.editingSeatMap}
-                    saving={saving}
-                    onClose={handleClose}
-                    onSave={handleSaveSeatMap}
-                    onAlert={handleAlert}
-                />
+                <div className="min-h-0 flex-1">
+                    <SeatMapEditor
+                        seatMap={seatMaps.editingSeatMap}
+                        saving={saving}
+                        onClose={handleClose}
+                        onSave={handleSaveSeatMap}
+                        onAlert={handleAlert}
+                    />
+                </div>
             )}
         </div>
     );

@@ -11,8 +11,8 @@ try {
     const result = await prisma.ticketEmailDelivery.updateMany({
         where: {
             orderId,
-            status: "FAILED",
-            lastError: { in: ["SMTP_REJECTED", "SMTP_NOT_CONFIGURED", "PREPARATION_FAILED", "JOB_FAILED"] },
+            status: { in: ["FAILED", "REVIEW_REQUIRED"] },
+            lastError: { in: ["SMTP_REJECTED", "SMTP_NOT_CONFIGURED", "PREPARATION_FAILED", "JOB_FAILED", "SMTP_RESULT_UNKNOWN"] },
         },
         data: { status: "RETRY_REQUESTED", lastError: null },
     });

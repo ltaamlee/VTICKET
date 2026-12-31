@@ -34,6 +34,7 @@ export default function SeatGridPanel({
         seatPerRow: zone?.seatPerRow,
         removedSeats: zone?.removedSeats,
         blockedSeats: zone?.blockedSeats,
+        seatTypes: zone?.seatTypes,
 
         // Cấu hình đánh số ghế.
         numberingMode: zone?.numberingMode,
@@ -49,6 +50,8 @@ export default function SeatGridPanel({
     }
 
     const isInteractive = tool !== "none";
+
+    const seatTypes = zone?.seatTypes || {};
 
     // Nhãn hàng A, B, C... kể cả khi toàn bộ ghế trong hàng bị xóa.
     const rowLabels = Array.from({ length: grid.rows }, (_, i) => {
@@ -117,6 +120,7 @@ export default function SeatGridPanel({
                             rowIndex={rowIndex}
                             rowLabel={rowLabels[rowIndex]}
                             grid={grid}
+                            seatTypes={seatTypes}
                             isInteractive={isInteractive}
                             onCellClick={onCellClick}
                         />
@@ -127,8 +131,7 @@ export default function SeatGridPanel({
             {/* Thông tin ô đã xóa */}
             {removedCount > 0 && (
                 <p className="mt-1.5 text-[10px] text-gray-400">
-                    Có {removedCount} ô đã xoá (vòng tròn nét đứt).
-                    Bấm vào ô để khôi phục.
+                    Có {removedCount} ô đã xoá. Bấm vào ô × để khôi phục từng ô.
                 </p>
             )}
         </div>
@@ -148,6 +151,7 @@ function RowCells({
     rowIndex,
     rowLabel,
     grid,
+    seatTypes,
     isInteractive,
     onCellClick,
 }) {
@@ -185,6 +189,8 @@ function RowCells({
                     ? `${cell.rowLabel}-${cell.seatNumber}`
                     : positionLabel;
 
+                const seatType = seatTypes[cell.key] || "STANDARD";
+
                 let title;
 
                 if (isRemoved) {
@@ -192,7 +198,11 @@ function RowCells({
                 } else if (cell.blocked) {
                     title = `Ghế ${seatLabel} đang bị khoá`;
                 } else {
-                    title = `Ghế ${seatLabel}`;
+                    title = `Ghế ${seatLabel}${
+                        seatType !== "STANDARD"
+                            ? ` · ${seatType === "VIP" ? "VIP" : "Xe lăn"}`
+                            : ""
+                    }`;
                 }
 
                 return (
@@ -214,7 +224,11 @@ function RowCells({
                                 ? "border-dashed border-rose-300 bg-white/60 text-rose-400 hover:border-rose-400 hover:bg-rose-50"
                                 : cell.blocked
                                   ? "border-slate-500 bg-slate-600 text-white"
-                                  : "border-white/80 bg-white text-slate-800 hover:border-blue-400 hover:text-blue-600"
+                                  : seatType === "VIP"
+                                    ? "border-purple-400 bg-purple-100 text-purple-800"
+                                    : seatType === "WHEELCHAIR"
+                                      ? "border-cyan-400 bg-cyan-100 text-cyan-800"
+                                      : "border-white/80 bg-white text-slate-800 hover:border-blue-400 hover:text-blue-600"
                         } ${
                             isInteractive
                                 ? "cursor-pointer"

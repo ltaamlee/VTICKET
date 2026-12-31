@@ -8,6 +8,8 @@ import {
     AlignStartHorizontal,
     AlignStartVertical,
     AlignVerticalDistributeCenter,
+    ArrowDown,
+    ArrowUp,
     Blend,
     BringToFront,
     CircleSlash,
@@ -16,6 +18,8 @@ import {
     FlipHorizontal2,
     FlipVertical2,
     Group,
+    RotateCcw,
+    RotateCw,
     Scissors,
     SendToBack,
     Ungroup,
@@ -26,10 +30,10 @@ import {
 // ============================================================
 
 const TOOL_CLASS =
-    "flex h-8 w-8 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 transition-all duration-150 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-40";
+    "flex h-7 w-7 items-center justify-center rounded-md border border-gray-200 bg-white text-gray-500 transition-all duration-150 hover:border-blue-300 hover:bg-blue-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 disabled:cursor-not-allowed disabled:opacity-40";
 
 const LABEL_CLASS =
-    "mb-1.5 block text-[10px] font-semibold uppercase tracking-wider text-gray-400";
+    "mb-0.5 block text-[9px] font-semibold uppercase tracking-wide text-gray-400";
 
 const ALIGN_TOOLS = [
     { icon: AlignStartVertical, title: "Căn trái", value: "left" },
@@ -78,12 +82,20 @@ const DISTRIBUTE_TOOLS = [
 
 const LAYER_TOOLS = [
     { icon: BringToFront, title: "Đưa lên trên cùng", value: "front" },
+    { icon: ArrowUp, title: "Đưa lên 1 lớp", value: "forward" },
+    { icon: ArrowDown, title: "Đưa xuống 1 lớp", value: "backward" },
     { icon: SendToBack, title: "Đưa xuống dưới cùng", value: "back" },
 ];
 
 const FLIP_TOOLS = [
     { icon: FlipHorizontal2, title: "Lật ngang", value: "horizontal" },
     { icon: FlipVertical2, title: "Lật dọc", value: "vertical" },
+];
+
+const ROTATE_TOOLS = [
+    { icon: RotateCcw, title: "Xoay trái 90°", value: -90 },
+    { icon: RotateCw, title: "Xoay phải 90°", value: 90 },
+    { icon: RotateCcw, title: "Đặt lại góc xoay 0°", value: 0 },
 ];
 
 // ============================================================
@@ -154,6 +166,7 @@ export default function CanvasArrangeToolbar({
     onDistribute,
     onReorder,
     onFlip,
+    onRotate,
     onAlert,
 }) {
     // --------------------------------------------------------
@@ -219,12 +232,17 @@ export default function CanvasArrangeToolbar({
         onDistribute?.(direction);
     };
 
+    const handleFlip = (axis) => {
+        if (!requireSelection(1, "Lật")) return;
+        onFlip?.(axis);
+    };
+
     // --------------------------------------------------------
     // RENDER
     // --------------------------------------------------------
 
     return (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl px-3 py-2.5">
+        <div className="flex flex-nowrap items-center gap-x-3 overflow-x-auto rounded-lg px-2 py-1.5">
 
             {/* GROUP */}
             <ToolSection title="Nhóm">
@@ -285,7 +303,17 @@ export default function CanvasArrangeToolbar({
             <ToolSection title="Thứ tự lớp">
                 <ToolGroup
                     items={LAYER_TOOLS}
+                    disabled={selectedCount === 0}
                     onAction={onReorder}
+                />
+            </ToolSection>
+
+            {/* ROTATE */}
+            <ToolSection title="Xoay">
+                <ToolGroup
+                    items={ROTATE_TOOLS}
+                    disabled={selectedCount === 0}
+                    onAction={onRotate}
                 />
             </ToolSection>
 
@@ -293,7 +321,8 @@ export default function CanvasArrangeToolbar({
             <ToolSection title="Lật">
                 <ToolGroup
                     items={FLIP_TOOLS}
-                    onAction={onFlip}
+                    disabled={selectedCount === 0}
+                    onAction={handleFlip}
                 />
             </ToolSection>
         </div>

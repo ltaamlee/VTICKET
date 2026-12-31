@@ -7,6 +7,13 @@ import { Building2, CheckCircle2, Globe } from "lucide-react";
 export default function EventOrganizerCard({ organizer }) {
     if (!organizer) return null;
 
+    const organizerName =
+        organizer.name ||
+        organizer.fullName ||
+        organizer.username ||
+        "Ban tổ chức";
+    const avatarInitial = organizerName.trim().charAt(0).toUpperCase();
+
     return (
         <div>
             <h2 className="text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
@@ -19,17 +26,17 @@ export default function EventOrganizerCard({ organizer }) {
                     {organizer.logo ? (
                         <img
                             src={organizer.logo}
-                            alt={organizer.name}
+                            alt={organizerName}
                             className="h-full w-full object-cover"
                         />
                     ) : (
-                        (organizer.name || "B").charAt(0).toUpperCase()
+                        avatarInitial
                     )}
                 </div>
 
                 <div className="flex-1 space-y-2">
                     <div className="flex items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-900">{organizer.name}</h3>
+                        <h3 className="text-lg font-bold text-slate-900">{organizerName}</h3>
                         {organizer.isVerified && (
                             <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-600/20">
                                 <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />

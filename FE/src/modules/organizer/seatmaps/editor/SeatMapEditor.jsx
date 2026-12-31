@@ -1,30 +1,36 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Save,
     Magnet,
+    MousePointer2,
+    Hand,
+    Eye,
+    ZoomIn,
+    ZoomOut,
+    Maximize2,
+    Focus,
     Ruler,
     Undo2,
     Redo2,
     Copy,
     CopyPlus,
     ClipboardPaste,
+    Scissors,
     Lock,
+    LockOpen,
     Trash,
+    X,
 } from "lucide-react";
 
 import Button from "../../../../components/common/button/Button";
+import SeatMapPreview from "../../seatmaps/components/SeatMapPreview";
 import SeatMapCanvas from "./canvas/SeatMapCanvas";
 import SeatMapSidebar from "./components/SeatMapSidebar";
 import ZonePropertiesPanel from "./components/ZonePropertiesPanel";
 import CanvasArrangeToolbar from "./components/CanvasArrangeToolbar";
 import useSeatMapEditor from "./hooks/useSeatMapEditor";
 import { GRID_SIZE } from "../../../../constants/seatmapConstants";
-import {
-    blockSeatCell,
-    removeSeatCell,
-    restoreSeatCell,
-    unblockSeatCell,
-} from "../../../../utils/seats/seatLayout";
+import { applySeatCellTool } from "../../../../utils/seats/seatLayout";
 
 /**
  * Phím tắt:
@@ -50,6 +56,8 @@ function SeatMapEditor({
     onAlert,
     saving = false,
 }) {
+    const [previewOpen, setPreviewOpen] = useState(false);
+    const [status, setStatus] = useState(seatMap?.status || "DRAFT");
     const [name, setName] = useState(seatMap?.name || "");
 
     /**
@@ -61,6 +69,31 @@ function SeatMapEditor({
     const [seatTool, setSeatTool] = useState("none");
 
     const editor = useSeatMapEditor({ seatMap });
+
+    // Theo dõi thay đổi để cảnh báo khi đóng / quay lại.
+    const [dirty, setDirty] = useState(false);
+    const savedSnapshotRef = useRef(null);
+
+    useEffect(() => {
+        savedSnapshotRef.current = JSON.stringify({
+            name: seatMap?.name || "",
+            status: seatMap?.status || "DRAFT",
+            canvasWidth: seatMap?.canvasWidth || 900,
+            canvasHeight: seatMap?.canvasHeight || 600,
+            zones: seatMap?.zones || [],
+        });
+        setDirty(false);
+    }, [seatMap]);
+
+    const handleRequestClose = useCallback(() => {
+        if (dirty && !window.confirm(
+            "Sơ đồ có thay đổi chưa lưu. Bạn có chắc muốn quay lại không?"
+        )) {
+            return;
+        }
+
+        onClose?.();
+    }, [dirty, onClose]);
 
     const {
         zones,
@@ -75,33 +108,58 @@ function SeatMapEditor({
         updateZones,
         addZone,
         removeZone,
+        removeSelectedZones,
         canvasWidth,
         setCanvasWidth,
         canvasHeight,
         setCanvasHeight,
         showGrid,
         setShowGrid,
+        snapToGrid,
+        setSnapToGrid,
+        panMode,
+        setPanMode,
+        viewportRef,
         totalSeats,
         undo,
         redo,
         canUndo,
         canRedo,
         pushHistory,
+        recordHistory,
         copyZone,
         pasteZone,
         duplicateZone,
         duplicateZoneById,
-        copyWholeMap,
-        pasteWholeMap,
         groupSelection,
         ungroupSelection,
         alignSelection,
         distributeSelection,
         reorderSelection,
         flipSelection,
+        rotateSelection,
         combineSelection,
         splitSelection,
     } = editor;
+
+    // Theo dõi thay đổi để cảnh báo khi đóng / quay lại
+    // (phải đặt SAU khi destructured zones/canvasWidth/canvasHeight).
+    const currentSnapshot = useMemo(
+        () =>
+            JSON.stringify({
+                name,
+                status,
+                canvasWidth,
+                canvasHeight,
+                zones,
+            }),
+        [name, status, canvasWidth, canvasHeight, zones]
+    );
+
+    useEffect(() => {
+        if (savedSnapshotRef.current === null) return;
+        setDirty(currentSnapshot !== savedSnapshotRef.current);
+    }, [currentSnapshot]);
 
     // ===== DUPLICATE ZONE =====
 
@@ -110,6 +168,96 @@ function SeatMapEditor({
             duplicateZoneById(zoneId);
         },
         [duplicateZoneById]
+    );
+
+    // ===== TOOLBAR ACTIONS =====
+
+    const toggleZoneLock = useCallback(() => {
+        if (selectedZones.length === 0) return;
+
+        const willLock = selectedZones.some((zone) => !zone.isLocked);
+
+        recordHistory();
+        updateZones(
+            Object.fromEntries(
+                selectedZones.map((zone) => [
+                    zone.id,
+                    { isLocked: willLock },
+                ])
+            )
+        );
+    }, [selectedZones, recordHistory, updateZones]);
+
+    const cutSelection = useCallback(() => {
+        if (selectedZoneIds.length === 0) return;
+
+        copyZone();
+        removeSelectedZones();
+    }, [selectedZoneIds, copyZone, removeSelectedZones]);
+
+    const handleViewportReady = useCallback((viewport) => {
+        viewportRef.current = viewport;
+    }, [viewportRef]);
+
+    // Zoom / Pan phím tắt (Ctrl+=, Ctrl+-, Ctrl+0).
+    useEffect(() => {
+        const handleKeyDown = (event) => {
+            const tag = event.target?.tagName;
+
+            if (
+                tag === "INPUT" ||
+                tag === "SELECT" ||
+                tag === "TEXTAREA"
+            ) {
+                return;
+            }
+
+            const meta = event.ctrlKey || event.metaKey;
+            const vp = viewportRef.current;
+
+            if (!meta || !vp) return;
+
+            if (event.key === "=" || event.key === "+") {
+                event.preventDefault();
+                vp.zoomIn();
+            } else if (event.key === "-") {
+                event.preventDefault();
+                vp.zoomOut();
+            } else if (event.key === "0") {
+                event.preventDefault();
+                vp.fitToScreen();
+            }
+        };
+
+        window.addEventListener("keydown", handleKeyDown);
+
+        return () =>
+            window.removeEventListener("keydown", handleKeyDown);
+    }, [viewportRef]);
+
+    // ===== PROPERTY PANEL =====
+
+    /** Cập nhật thuộc tính từ panel: ghi 1 bước undo cho mỗi thay đổi. */
+    const handlePropertyChange = useCallback(
+        (zoneId, patch, options) => {
+            recordHistory();
+
+            if (options?.allSelected && selectedZoneIds.length > 1) {
+                const idSet = new Set(selectedZoneIds);
+
+                updateZones(
+                    Object.fromEntries(
+                        zones
+                            .filter((z) => idSet.has(z.id))
+                            .map((z) => [z.id, patch])
+                    )
+                );
+                return;
+            }
+
+            updateZone(zoneId, patch);
+        },
+        [recordHistory, updateZones, updateZone, zones, selectedZoneIds]
     );
 
     // ===== SEAT CELL OPERATIONS =====
@@ -124,7 +272,6 @@ function SeatMapEditor({
         (zone, cell) => {
             if (seatTool === "none") return;
 
-            // Không cho phép chỉnh sửa ghế trong Zone đã khóa.
             if (zone.isLocked) {
                 onAlert?.(
                     "warning",
@@ -133,53 +280,13 @@ function SeatMapEditor({
                 return;
             }
 
-            const blockedSeats = zone.blockedSeats || [];
-            const removedSeats = zone.removedSeats || [];
+            const patch = applySeatCellTool(zone, cell, seatTool);
+            if (!patch) return;
 
-            // Khôi phục ô ghế đã xóa.
-            if (cell.removed) {
-                updateZone(
-                    zone.id,
-                    restoreSeatCell(
-                        blockedSeats,
-                        removedSeats,
-                        cell.key
-                    )
-                );
-                return;
-            }
-
-            // Khóa / mở khóa ghế.
-            if (seatTool === "block") {
-                const next = cell.blocked
-                    ? unblockSeatCell(
-                          blockedSeats,
-                          removedSeats,
-                          cell.key
-                      )
-                    : blockSeatCell(
-                          blockedSeats,
-                          removedSeats,
-                          cell.key
-                      );
-
-                updateZone(zone.id, next);
-                return;
-            }
-
-            // Xóa ghế.
-            if (seatTool === "remove") {
-                updateZone(
-                    zone.id,
-                    removeSeatCell(
-                        blockedSeats,
-                        removedSeats,
-                        cell.key
-                    )
-                );
-            }
+            recordHistory();
+            updateZone(zone.id, patch);
         },
-        [seatTool, updateZone, onAlert]
+        [seatTool, updateZone, recordHistory, onAlert]
     );
 
     // ===== BOOLEAN OPERATIONS =====
@@ -271,7 +378,7 @@ function SeatMapEditor({
 
         const payload = {
             name: name.trim(),
-            status: seatMap?.status || "DRAFT",
+            status,
             canvasWidth,
             canvasHeight,
 
@@ -354,6 +461,28 @@ function SeatMapEditor({
 
                     // Trạng thái khóa Zone.
                     isLocked: zone.isLocked === true,
+
+                    // Cấu hình đánh số ghế Pretix.
+                    numberingMode: zone.numberingMode || "SEQUENTIAL",
+                    numberingConfig: zone.numberingConfig || {},
+
+                    // Giữ nguyên danh sách ghế đã lưu (bao gồm VIP / WHEELCHAIR
+                    // và trạng thái RESERVED / BOOKED) khi có.
+                    ...(Array.isArray(zone.seats) && zone.seats.length > 0
+                        ? {
+                              seats: zone.seats.map((seat) => ({
+                                  rowLabel: String(seat.rowLabel ?? ""),
+                                  seatNumber: String(seat.seatNumber ?? ""),
+                                  type:
+                                      zone.seatTypes?.[
+                                          `${seat.rowLabel}|${seat.seatNumber}`
+                                      ] || seat.type || "STANDARD",
+                                  status: seat.status || "AVAILABLE",
+                                  posX: Number(seat.posX) || 0,
+                                  posY: Number(seat.posY) || 0,
+                              })),
+                          }
+                        : {}),
                 };
             }),
         };
@@ -364,7 +493,49 @@ function SeatMapEditor({
     if (!open) return null;
 
     return (
-        <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-white">
+        <div className="flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+            {previewOpen && (
+                <div
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6"
+                    onClick={() => setPreviewOpen(false)}
+                >
+                    <div
+                        className="flex max-h-[90vh] w-full max-w-5xl flex-col overflow-hidden rounded-xl bg-white shadow-xl"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <div className="flex shrink-0 items-center justify-between border-b border-gray-100 px-5 py-3">
+                            <div>
+                                <h3 className="text-sm font-semibold text-gray-900">
+                                    Xem trước: {name || "Sơ đồ ghế"}
+                                </h3>
+                                <p className="text-xs text-gray-400">
+                                    {zones.length} khu vực · {totalSeats} ghế
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setPreviewOpen(false)}
+                                className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100"
+                                title="Đóng xem trước"
+                            >
+                                <X size={16} />
+                            </button>
+                        </div>
+                        <div className="min-h-0 flex-1 overflow-auto p-5">
+                            <SeatMapPreview
+                                seatMap={{
+                                    name,
+                                    status,
+                                    canvasWidth,
+                                    canvasHeight,
+                                    zones,
+                                }}
+                                bordered
+                            />
+                        </div>
+                    </div>
+                </div>
+            )}
             {/* ===== MAIN CONTENT ===== */}
             <div className="grid min-h-0 flex-1 grid-cols-1 overflow-hidden lg:grid-cols-[280px_minmax(0,1fr)_300px]">
                 {/* ===== LEFT SIDEBAR ===== */}
@@ -379,13 +550,17 @@ function SeatMapEditor({
                         totalSeats={totalSeats}
                         zones={zones}
                         onAddZone={addZone}
+                        onSelectZone={selectZone}
+                        selectedZoneIds={selectedZoneIds}
+                        onReorder={reorderSelection}
+                        onDeleteZone={removeZone}
                     />
                 </aside>
 
                 {/* ===== CENTER CANVAS ===== */}
                 <section className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-gray-50">
                     {/* ===== MAIN TOOLBAR ===== */}
-                    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-200 bg-white px-3 py-2">
+                    <div className="flex shrink-0 flex-nowrap items-center gap-1.5 overflow-x-auto border-b border-gray-200 bg-white px-2 py-1">
                         {/* Undo / Redo */}
                         <div className="flex items-center rounded-lg border border-gray-200">
                             <button
@@ -393,7 +568,7 @@ function SeatMapEditor({
                                 onClick={undo}
                                 disabled={!canUndo}
                                 title="Hoàn tác (Ctrl+Z)"
-                                className="rounded-l-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                                className="rounded-l-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
                             >
                                 <Undo2 size={15} />
                             </button>
@@ -402,22 +577,106 @@ function SeatMapEditor({
                                 onClick={redo}
                                 disabled={!canRedo}
                                 title="Làm lại (Ctrl+Y)"
-                                className="rounded-r-lg border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                                className="rounded-r-lg border-l border-gray-200 p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
                             >
                                 <Redo2 size={15} />
                             </button>
                         </div>
 
-                        {/* Copy / Paste / Duplicate */}
+                        {/* Pointer / Pan */}
+                        <div className="flex items-center rounded-lg border border-gray-200">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setSeatTool("none");
+                                    setPanMode(false);
+                                }}
+                                title="Chọn / Con trỏ (thoát chế độ Khóa, Xóa ghế)"
+                                className={`rounded-l-lg p-2 transition ${
+                                    seatTool === "none" && !panMode
+                                        ? "bg-blue-50 text-blue-700"
+                                        : "text-gray-500 hover:bg-gray-100"
+                                }`}
+                            >
+                                <MousePointer2 size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                        setSeatTool("none");
+                        viewportRef.current?.togglePanMode();
+                    }}
+                                title="Bàn tay: kéo di chuyển canvas (hoặc giữ Space)"
+                                className={`rounded-r-lg border-l border-gray-200 p-2 transition ${
+                                    seatTool === "none" && panMode
+                                        ? "bg-blue-50 text-blue-700"
+                                        : "text-gray-500 hover:bg-gray-100"
+                                }`}
+                            >
+                                <Hand size={15} />
+                            </button>
+                        </div>
+
+                        {/* Zoom presets */}
+                        <div className="flex items-center rounded-lg border border-gray-200">
+                            <button
+                                type="button"
+                                onClick={() => viewportRef.current?.zoomIn()}
+                                title="Phóng to (Ctrl+=)"
+                                className="rounded-l-lg p-1.5 text-gray-500 hover:bg-gray-100"
+                            >
+                                <ZoomIn size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => viewportRef.current?.zoomOut()}
+                                title="Thu nhỏ (Ctrl+-)"
+                                className="border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100"
+                            >
+                                <ZoomOut size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => viewportRef.current?.fitToScreen()}
+                                title="Vừa khít màn hình (Ctrl+0)"
+                                className="border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100"
+                            >
+                                <Maximize2 size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                disabled={selectedZones.length === 0}
+                                onClick={() =>
+                                    viewportRef.current?.fitBounds(
+                                        editor.selectionBounds
+                                    )
+                                }
+                                title="Zoom theo vùng đang chọn"
+                                className="rounded-r-lg border-l border-gray-200 p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                            >
+                                <Focus size={15} />
+                            </button>
+                        </div>
+
+                        {/* Copy / Cut / Paste / Duplicate */}
                         <div className="flex items-center rounded-lg border border-gray-200">
                             <button
                                 type="button"
                                 onClick={copyZone}
                                 disabled={selectedZoneIds.length === 0}
                                 title="Copy khu vực (Ctrl+C)"
-                                className="rounded-l-lg p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                                className="rounded-l-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
                             >
                                 <Copy size={15} />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={cutSelection}
+                                disabled={selectedZoneIds.length === 0}
+                                title="Cắt khu vực (Ctrl+X)"
+                                className="border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                            >
+                                <Scissors size={15} />
                             </button>
                             <button
                                 type="button"
@@ -432,9 +691,42 @@ function SeatMapEditor({
                                 onClick={duplicateZone}
                                 disabled={selectedZoneIds.length === 0}
                                 title="Nhân bản khu vực (Ctrl+D)"
-                                className="rounded-r-lg border-l border-gray-200 p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                                className="rounded-r-lg border-l border-gray-200 p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
                             >
                                 <CopyPlus size={15} />
+                            </button>
+                        </div>
+
+                        {/* Lock / Delete */}
+                        <div className="flex items-center rounded-lg border border-gray-200">
+                            <button
+                                type="button"
+                                onClick={toggleZoneLock}
+                                disabled={selectedZones.length === 0}
+                                title={
+                                    selectedZones.some(
+                                        (zone) => !zone.isLocked
+                                    )
+                                        ? "Khóa khu vực đang chọn"
+                                        : "Mở khóa khu vực đang chọn"
+                                }
+                                className="rounded-l-lg p-1.5 text-gray-500 hover:bg-gray-100 disabled:opacity-40"
+                            >
+                                {selectedZones.length > 0 &&
+                                selectedZones.every((zone) => zone.isLocked) ? (
+                                    <LockOpen size={15} />
+                                ) : (
+                                    <Lock size={15} />
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={removeSelectedZones}
+                                disabled={selectedZoneIds.length === 0}
+                                title="Xóa khu vực đang chọn (Delete)"
+                                className="rounded-r-lg border-l border-gray-200 p-1.5 text-red-500 hover:bg-red-50 disabled:opacity-40"
+                            >
+                                <Trash size={15} />
                             </button>
                         </div>
 
@@ -459,40 +751,58 @@ function SeatMapEditor({
                             </button>
                         </div>
 
-                        {/* Copy / Paste whole map */}
+                        {/* Grid hiển thị & Snap-to-Grid độc lập */}
                         <div className="flex items-center rounded-lg border border-gray-200">
                             <button
                                 type="button"
-                                onClick={copyWholeMap}
-                                title="Copy toàn bộ sơ đồ để dán sang sơ đồ khác"
-                                className="rounded-l-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
+                                onClick={() => setShowGrid((prev) => !prev)}
+                                className={`rounded-l-lg flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition ${
+                                    showGrid
+                                        ? "bg-blue-50 text-blue-700"
+                                        : "text-gray-500 hover:bg-gray-50"
+                                }`}
+                                title="Ẩn / hiện đường lưới"
                             >
-                                Copy sơ đồ
+                                <Ruler size={14} />
+                                Lưới {GRID_SIZE}px
                             </button>
                             <button
                                 type="button"
-                                onClick={pasteWholeMap}
-                                title="Dán toàn bộ sơ đồ đã copy"
-                                className="rounded-r-lg border-l border-gray-200 px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
+                                onClick={() => setSnapToGrid((prev) => !prev)}
+                                className={`rounded-r-lg border-l border-gray-200 flex items-center gap-1.5 px-3 py-2 text-xs font-medium transition ${
+                                    snapToGrid
+                                        ? "bg-blue-50 text-blue-700"
+                                        : "text-gray-500 hover:bg-gray-50"
+                                }`}
+                                title="Bật / tắt dính vào lưới khi kéo"
                             >
-                                Dán sơ đồ
+                                <Magnet size={14} />
+                                Snap
                             </button>
                         </div>
 
-                        {/* Grid */}
-                        <button
-                            type="button"
-                            onClick={() => setShowGrid((prev) => !prev)}
-                            className={`flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
-                                showGrid
-                                    ? "border-blue-300 bg-blue-50 text-blue-700"
-                                    : "border-gray-200 text-gray-500 hover:bg-gray-50"
-                            }`}
-                            title={`Dính vào lưới ${GRID_SIZE}px`}
-                        >
-                            <Magnet size={14} />
-                            Lưới {GRID_SIZE}px
-                        </button>
+                        {/* Preview & Trạng thái */}
+                        <div className="flex items-center rounded-lg border border-gray-200">
+                            <button
+                                type="button"
+                                onClick={() => setPreviewOpen(true)}
+                                title="Xem trước sơ đồ"
+                                className="flex items-center gap-1.5 rounded-l-lg px-3 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100"
+                            >
+                                <Eye size={14} />
+                                Preview
+                            </button>
+                            <select
+                                value={status}
+                                onChange={(e) => setStatus(e.target.value)}
+                                title="Trạng thái sơ đồ"
+                                className="rounded-r-lg border-l border-gray-200 bg-white px-2 py-2 text-xs font-medium text-gray-600 outline-none"
+                            >
+                                <option value="DRAFT">Bản nháp</option>
+                                <option value="READY">Sẵn sàng</option>
+                                <option value="ARCHIVED">Lưu trữ</option>
+                            </select>
+                        </div>
 
                         {/* Seat tools */}
                         <div className="flex items-center rounded-lg border border-gray-200">
@@ -540,7 +850,7 @@ function SeatMapEditor({
                     </div>
 
                     {/* ===== ARRANGE TOOLBAR ===== */}
-                    <div className="shrink-0 overflow-x-auto border-b border-gray-200 bg-white px-3 py-2">
+                    <div className="shrink-0 overflow-x-auto border-b border-gray-200 bg-white px-2 py-0.5">
                         <CanvasArrangeToolbar
                             selectedCount={selectedZoneIds.length}
                             hasGroup={selectedZones.some((zone) => zone.groupId)}
@@ -559,12 +869,13 @@ function SeatMapEditor({
                             onDistribute={distributeSelection}
                             onReorder={reorderSelection}
                             onFlip={flipSelection}
+                            onRotate={rotateSelection}
                             onAlert={onAlert}
                         />
                     </div>
 
                     {/* ===== CANVAS ===== */}
-                    <div className="min-h-0 min-w-0 flex-1 overflow-auto p-4">
+                    <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
                         <SeatMapCanvas
                             zones={zones}
                             selectedZoneIds={selectedZoneIds}
@@ -576,6 +887,9 @@ function SeatMapEditor({
                             canvasWidth={canvasWidth}
                             canvasHeight={canvasHeight}
                             showGrid={showGrid}
+                            snapToGridEnabled={snapToGrid}
+                            panMode={panMode}
+                            onViewportReady={handleViewportReady}
                             seatTool={seatTool}
                             onSeatCellClick={handleSeatCellClick}
                         />
@@ -589,9 +903,10 @@ function SeatMapEditor({
                             zone={selectedZone}
                             allZones={zones}
                             selectedCount={selectedZoneIds.length}
-                            onChange={updateZone}
+                            onChange={handlePropertyChange}
                             onClose={() => selectZone(null)}
                             onDelete={removeZone}
+                            onDeleteSelected={removeSelectedZones}
                             onDuplicate={handleDuplicateById}
                             seatTool={seatTool}
                             onSeatToolChange={setSeatTool}
@@ -610,12 +925,12 @@ function SeatMapEditor({
             </div>
 
             {/* ===== FOOTER ===== */}
-            <footer className="flex shrink-0 items-center justify-end gap-3 border-t border-gray-200 bg-white px-5 py-3">
+            <footer className="fixed inset-x-0 bottom-0 z-30 flex shrink-0 items-center justify-end gap-3 border-t border-gray-200 bg-white px-4 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
                 <div className="flex items-center gap-2">
                     <Button
                         type="button"
                         variant="secondary"
-                        onClick={onClose}
+                        onClick={handleRequestClose}
                         disabled={saving}
                     >
                         Hủy

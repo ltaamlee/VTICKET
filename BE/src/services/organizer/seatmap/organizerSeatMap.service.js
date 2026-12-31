@@ -6,6 +6,11 @@ const organizerZoneService = require("../zone/organizerZone.service");
 
 const { SEAT_MAP_STATUSES: SEAT_MAP_STATUS_VALUES } = require("../../../shared/constants");
 
+const SEAT_MAP_TRANSACTION_OPTIONS = {
+    maxWait: 15000,
+    timeout: 120000,
+};
+
 class OrganizerSeatMapService extends BaseService {
     validateOrganizer(organizerId) {
         if (!organizerId) {
@@ -36,8 +41,8 @@ class OrganizerSeatMapService extends BaseService {
                 zones: {
                     orderBy: [{ zIndex: "asc" }, { createdAt: "asc" }],
                     include: {
-                        _count: {
-                            select: { seats: true },
+                        seats: {
+                            orderBy: [{ order: "asc" }],
                         },
                     },
                 },
@@ -52,7 +57,7 @@ class OrganizerSeatMapService extends BaseService {
             event: seatMap.events[0] || null,
             zoneCount: seatMap.zones.length,
             seatCount: seatMap.zones.reduce(
-                (total, zone) => total + zone._count.seats,
+                (total, zone) => total + zone.seats.length,
                 0
             ),
             capacity: seatMap.zones.reduce(
@@ -63,7 +68,7 @@ class OrganizerSeatMapService extends BaseService {
             zones: seatMap.zones.map((zone) => ({
                 ...zone,
                 isLocked: zone.isLocked === true,
-                seatCount: zone._count.seats,
+                seatCount: zone.seats.length,
             })),
         }));
     }
@@ -144,33 +149,33 @@ class OrganizerSeatMapService extends BaseService {
             );
         }
 
-        try {
-            return await prisma.$transaction(async (tx) => {
-                const seatMap = await tx.seatMap.create({
-                    data: {
-                        name: normalizedName,
-                        status: SEAT_MAP_STATUS_VALUES.includes(status)
-                            ? status
-                            : "DRAFT",
-                        organizerId,
-                        canvasWidth: canvas.width,
-                        canvasHeight: canvas.height,
-                    },
-                });
-
-                await organizerZoneService.createZonesForSeatMap({
-                    tx,
-                    seatMapId: seatMap.id,
-                    zones,
-                });
-
-                return tx.seatMap.findUnique({
-                    where: { id: seatMap.id },
-                    include: {
-                        zones: { include: { seats: true } },
-                    },
-                });
+    try {
+        return await prisma.$transaction(async (tx) => {
+            const seatMap = await tx.seatMap.create({
+                data: {
+                    name: normalizedName,
+                    status: SEAT_MAP_STATUS_VALUES.includes(status)
+                        ? status
+                        : "DRAFT",
+                    organizerId,
+                    canvasWidth: canvas.width,
+                    canvasHeight: canvas.height,
+                },
             });
+
+            await organizerZoneService.createZonesForSeatMap({
+                tx,
+                seatMapId: seatMap.id,
+                zones,
+            });
+
+            return tx.seatMap.findUnique({
+                where: { id: seatMap.id },
+                include: {
+                    zones: { include: { seats: true } },
+                },
+            });
+        }, SEAT_MAP_TRANSACTION_OPTIONS);
         } catch (error) {
             this.handlePrismaError(error);
         }
@@ -269,10 +274,7 @@ class OrganizerSeatMapService extends BaseService {
                         },
                     });
                 },
-                {
-                    maxWait: 10000,
-                    timeout: 20000,
-                }
+                SEAT_MAP_TRANSACTION_OPTIONS
             );
         } catch (error) {
             this.handlePrismaError(error);
@@ -343,13 +345,13 @@ class OrganizerSeatMapService extends BaseService {
                     zones: source.zones,
                 });
 
-                return tx.seatMap.findUnique({
-                    where: { id: duplicate.id },
-                    include: {
-                        zones: { include: { seats: true } },
-                    },
-                });
+            return tx.seatMap.findUnique({
+                where: { id: duplicate.id },
+                include: {
+                    zones: { include: { seats: true } },
+                },
             });
+        }, SEAT_MAP_TRANSACTION_OPTIONS);
         } catch (error) {
             this.handlePrismaError(error);
         }

@@ -167,19 +167,37 @@ class ZoneBuilderService {
         };
     }
 
-    // Chuẩn bị dữ liệu Seat theo cấu trúc nested create của Prisma.
-    buildSeatCreateData(zone, zoneIndex = 0) {
-        return {
-            create: this.buildSeats(zone, zoneIndex).map((seat) => ({
-                rowLabel: seat.rowLabel,
-                seatNumber: seat.seatNumber,
-                type: seat.type,
-                status: seat.status,
-                posX: seat.posX,
-                posY: seat.posY,
-                order: seat.order,
-            })),
-        };
+    /** Chuyển danh sách seat đã build thành payload cho createMany. */
+    buildSeatCreateData(zone, zoneIndex = 0, seatsOverride = null) {
+        const seats = seatsOverride || this.buildSeats(zone, zoneIndex);
+
+        return seats.map((seat) => ({
+            rowLabel: seat.rowLabel,
+            seatNumber: seat.seatNumber,
+            type: seat.type,
+            status: seat.status,
+            posX: seat.posX,
+            posY: seat.posY,
+            order: seat.order,
+        }));
+    }
+
+    /**
+     * Tạo zone + toàn bộ ghế     */
+    async createZoneWithSeats(tx, seatMapId, zone, zoneIndex = 0) {
+        const created = await tx.zone.create({
+            data: { ...this.buildZoneData(zone), seatMapId },
+        });
+
+        const seats = this.buildSeatCreateData(zone, zoneIndex);
+
+        if (seats.length > 0) {
+            await tx.seat.createMany({
+                data: seats.map((seat) => ({ ...seat, zoneId: created.id })),
+            });
+        }
+
+        return created;
     }
 }
 

@@ -1,10 +1,21 @@
 import { memo, useRef, useState } from "react";
-import { Armchair, Grid3x3, Drama, Shapes } from "lucide-react";
+import {
+    Armchair,
+    ArrowDown,
+    ArrowUp,
+    Grid3x3,
+    Drama,
+    Eye,
+    EyeOff,
+    Layers,
+    Shapes,
+    Trash2,
+} from "lucide-react";
+import ZoneShapeIcon from "../components/ZoneShapeIcon";
 import {
     ZONE_SHAPES,
     buildPresetPoints,
 } from "../../../../../utils/canvas/shapeGeometry";
-import ZoneShapeIcon from "../components/ZoneShapeIcon";
 import PolygonPresetPicker from "./PolygonPresetPicker";
 import { allocateNewZoneIdentities } from "../../../../../utils/seats/zoneIdentity";
 import {
@@ -35,6 +46,12 @@ function SeatMapSidebar({
     // Thêm khu vực
     zones = [],
     onAddZone,
+
+    // Danh sách lớp / chọn nhanh
+    onSelectZone,
+    selectedZoneIds = [],
+    onReorder,
+    onDeleteZone,
 }) {
     const [newShape, setNewShape] = useState(DEFAULT_SHAPE);
     const newShapeRef = useRef(DEFAULT_SHAPE);
@@ -253,6 +270,134 @@ function SeatMapSidebar({
                     />
                 )}
             </div>
+
+            {/* Danh sách lớp / Zone tree */}
+            <div className="px-4 py-4">
+                <div className="mb-2 flex items-center justify-between">
+                    <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
+                        <Layers size={14} />
+                        Danh sách khu vực
+                    </h3>
+                    <span className="rounded bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-500">
+                        {zones.length}
+                    </span>
+                </div>
+
+                {zones.length === 0 ? (
+                    <p className="text-xs text-gray-400">
+                        Chưa có khu vực. Nhấn một loại khu vực ở trên để thêm.
+                    </p>
+                ) : (
+                    <ul className="space-y-1">
+                        {[...zones]
+                            .sort(
+                                (a, b) =>
+                                    (Number(b.zIndex) || 0) -
+                                    (Number(a.zIndex) || 0)
+                            )
+                            .map((zone, displayIndex, list) => (
+                                <li
+                                    key={zone.id}
+                                    className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-xs transition ${
+                                        selectedZoneIds.includes(zone.id)
+                                            ? "border-blue-300 bg-blue-50 text-blue-800"
+                                            : "border-gray-100 bg-white text-gray-700 hover:bg-gray-50"
+                                    }`}
+                                >
+                                    <button
+                                        type="button"
+                                        onClick={(event) =>
+                                            onSelectZone?.(zone.id, {
+                                                additive:
+                                                    event.shiftKey ||
+                                                    event.ctrlKey ||
+                                                    event.metaKey,
+                                            })
+                                        }
+                                        className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                                        title={`Chọn ${zone.name} (Shift để chọn nhiều)`}
+                                    >
+                                        <ZoneShapeIcon
+                                            shape={zone.shape || DEFAULT_SHAPE}
+                                            color={zone.color}
+                                            size={16}
+                                        />
+                                        <span className="truncate font-medium">
+                                            {zone.name}
+                                        </span>
+                                        {zone.code && (
+                                            <span
+                                                className="shrink-0 rounded bg-gray-100 px-1 py-px font-mono text-[9px] font-medium text-gray-500"
+                                                title="Mã khu vực dùng để sinh nhãn ghế (tên hiển thị được phép trùng)"
+                                            >
+                                                {zone.code}
+                                            </span>
+                                        )}
+                                        {zone.isLocked && (
+                                            <EyeOff
+                                                size={12}
+                                                className="shrink-0 text-amber-600"
+                                                title="Đang khóa"
+                                            />
+                                        )}
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        disabled={displayIndex === 0}
+                                        onClick={() =>
+                                            onReorder?.("forward", [zone.id])
+                                        }
+                                        title="Đưa lên 1 lớp"
+                                        className="rounded p-0.5 text-gray-400 hover:bg-gray-100 disabled:opacity-30"
+                                    >
+                                        <ArrowUp size={12} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        disabled={
+                                            displayIndex === list.length - 1
+                                        }
+                                        onClick={() =>
+                                            onReorder?.("backward", [zone.id])
+                                        }
+                                        title="Đưa xuống 1 lớp"
+                                        className="rounded p-0.5 text-gray-400 hover:bg-gray-100 disabled:opacity-30"
+                                    >
+                                        <ArrowDown size={12} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            onReorder?.(
+                                                zone.isLocked
+                                                    ? "unlock"
+                                                    : "lock",
+                                                [zone.id]
+                                            )
+                                        }
+                                        title={
+                                            zone.isLocked
+                                                ? "Mở khóa"
+                                                : "Khóa khu vực"
+                                        }
+                                        className="rounded p-0.5 text-gray-400 hover:bg-gray-100"
+                                    >
+                                        <Eye size={12} />
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onDeleteZone?.(zone.id)}
+                                        title="Xóa khu vực"
+                                        className="rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                                    >
+                                        <Trash2 size={12} />
+                                    </button>
+                                </li>
+                            ))}
+                    </ul>
+                )}
+            </div>
         </div>
     );
 }
@@ -263,11 +408,15 @@ function areEqual(prev, next) {
         prev.canvasWidth === next.canvasWidth &&
         prev.canvasHeight === next.canvasHeight &&
         prev.totalSeats === next.totalSeats &&
-        prev.zones?.length === next.zones?.length &&
+        prev.zones === next.zones &&
+        prev.selectedZoneIds === next.selectedZoneIds &&
         prev.onNameChange === next.onNameChange &&
         prev.onCanvasWidthChange === next.onCanvasWidthChange &&
         prev.onCanvasHeightChange === next.onCanvasHeightChange &&
-        prev.onAddZone === next.onAddZone
+        prev.onAddZone === next.onAddZone &&
+        prev.onSelectZone === next.onSelectZone &&
+        prev.onReorder === next.onReorder &&
+        prev.onDeleteZone === next.onDeleteZone
     );
 }
 

@@ -7,9 +7,8 @@
  *  - Stage (pixel màn hình, đã áp zoom/pan)
  *  - Canvas (toạ độ logic của sơ đồ, 0..canvasWidth)
  *
- * Trong React Konva, mọi toạ độ sự kiện đều được trả về theo
- * toạ độ "absolute" của node (tức đã bỏ qua transform của
- * chính node nhưng vẫn còn transform của Stage).
+ * Khi Stage nằm trong vùng cuộn native (overflow: auto), toạ độ
+ * con trỏ từ Konva đã trừ scrollLeft/scrollTop của phần tử chứa.
  */
 
 /**
@@ -33,13 +32,36 @@ function stageToCanvasPoint(stage, pointer) {
 
 /**
  * Lấy toạ độ con trỏ hiện tại trên canvas.
+ * Dùng pointermove toàn cục khi kéo nên tự tính theo rect của stage
+ * (Konva chỉ cập nhật getPointerPosition() khi sự kiện đi qua stage).
  */
 export function getCanvasPointer(stage) {
     if (!stage) return { x: 0, y: 0 };
 
     const pointer = stage.getPointerPosition();
 
-    return stageToCanvasPoint(stage, pointer);
+    if (pointer) return stageToCanvasPoint(stage, pointer);
+
+    const lastPos = stage.getStage?.()?.pointerPos;
+
+    return stageToCanvasPoint(stage, lastPos);
+}
+
+/**
+ * Tính toạ độ canvas từ toạ độ client (clientX / clientY), dùng cho
+ * các listener gắn trên window trong lúc kéo.
+ */
+export function clientToCanvasPoint(stage, clientX, clientY) {
+    if (!stage) return { x: 0, y: 0 };
+
+    const rect = stage.container()?.getBoundingClientRect();
+
+    if (!rect) return { x: 0, y: 0 };
+
+    return stageToCanvasPoint(stage, {
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+    });
 }
 
 /**

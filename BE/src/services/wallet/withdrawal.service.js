@@ -733,10 +733,17 @@ async function listAllWithdrawRequests({ status, keyword, organizerId, page = 1,
     const pageSize = await resolvePageSize(requestedPageSize);
 
     // Trang admin hiển thị yêu cầu rút của Ban tổ chức / Admin.
+    // Lọc trực tiếp bằng roleId thay vì joined `user.role.roleName`: Prisma 5 + MongoDB
+    // sinh $size trên $lookup bị null khi kết hợp với OR ở root, gây lỗi
+    // "The argument to $size must be an array, but was of type: null".
+    const adminRoles = await prisma.role.findMany({
+        where: { roleName: { in: ["ORGANIZER", "ADMIN"] } },
+        select: { id: true },
+    });
     const where = {
         user: {
+            roleId: { in: adminRoles.map((role) => role.id) },
             ...(organizerId && String(organizerId).trim() ? { id: String(organizerId).trim() } : {}),
-            role: { roleName: { in: ["ORGANIZER", "ADMIN"] } },
         },
     };
     if (status && status !== "all") where.status = status;

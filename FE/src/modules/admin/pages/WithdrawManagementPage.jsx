@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Wallet, ListOrdered, ArrowLeftRight } from "lucide-react";
+import { TrendingUp, Wallet, ListOrdered, ArrowLeftRight } from "lucide-react";
 
+import ConfirmModal from "../../../components/common/ConfirmModal";
 import Pagination from "../../../components/common/Pagination";
 import StatCard from "../../../components/common/stats/StatCard";
 import StatsGrid from "../../../components/common/stats/StatsGrid";
@@ -51,6 +52,9 @@ export default function WithdrawManagementPage() {
     const [notice, setNotice] = useState(null);
     const [processingId, setProcessingId] = useState(null);
     const [detailTarget, setDetailTarget] = useState(null);
+    const [approveTarget, setApproveTarget] = useState(null);
+    const [rejectTarget, setRejectTarget] = useState(null);
+    const [rejectReason, setRejectReason] = useState("");
     const [organizerId, setOrganizerId] = useState("");
     const [organizers, setOrganizers] = useState([]);
     const [tab, setTab] = useState("withdrawals");
@@ -119,14 +123,9 @@ export default function WithdrawManagementPage() {
         await Promise.all([loadRequests(), loadSummary(), refreshPendingCounts()]);
     };
 
-    const handleApprove = async (request) => {
-        if (
-            !window.confirm(
-                `Duyệt và chi trả yêu cầu rút ${request.requestCode} (${formatVND(request.amount)})?`,
-            )
-        ) {
-            return;
-        }
+    const handleApprove = async () => {
+        const request = approveTarget;
+        if (!request) return;
         try {
             setProcessingId(request.id);
             const res = await approveWithdrawal(request.id);
@@ -141,6 +140,7 @@ export default function WithdrawManagementPage() {
                           : `${request.requestCode}: Đã duyệt và gửi lệnh chi trả.`,
             });
             await refresh();
+            setApproveTarget(null);
         } catch (err) {
             setNotice({ variant: "error", message: err.message || "Duyệt yêu cầu thất bại" });
         } finally {
@@ -148,17 +148,19 @@ export default function WithdrawManagementPage() {
         }
     };
 
-    const handleReject = async (request) => {
-        const reason = window.prompt(`Nhập lý do từ chối yêu cầu ${request.requestCode}:`, "");
-        if (reason === null) return;
+    const handleReject = async () => {
+        const request = rejectTarget;
+        if (!request) return;
         try {
             setProcessingId(request.id);
-            await rejectWithdrawal(request.id, reason);
+            await rejectWithdrawal(request.id, rejectReason.trim());
             setNotice({
                 variant: "warning",
                 message: `${request.requestCode}: Đã từ chối yêu cầu rút tiền và hoàn tiền giữ về ví.`,
             });
             await refresh();
+            setRejectTarget(null);
+            setRejectReason("");
         } catch (err) {
             setNotice({ variant: "error", message: err.message || "Từ chối yêu cầu thất bại" });
         } finally {
@@ -202,14 +204,17 @@ export default function WithdrawManagementPage() {
                         icon="approve"
                         variant="approve"
                         title="Duyệt & chi trả"
-                        onClick={() => handleApprove(request)}
+                        onClick={() => setApproveTarget(request)}
                         disabled={processingId === request.id}
                     />
                     <IconButton
                         icon="reject"
                         variant="reject"
                         title="Từ chối"
-                        onClick={() => handleReject(request)}
+                        onClick={() => {
+                            setRejectReason("");
+                            setRejectTarget(request);
+                        }}
                         disabled={processingId === request.id}
                     />
                 </>
@@ -241,7 +246,15 @@ export default function WithdrawManagementPage() {
                 </Alert>
             )}
 
-            <StatsGrid columns={3}>
+            <StatsGrid columns={4}>
+                <StatCard
+                    label="Doanh thu toàn hệ thống"
+                    value={summary?.systemRevenue ?? 0}
+                    icon={TrendingUp}
+                    iconBg="bg-indigo-600"
+                    formatValue={formatVND}
+                    detail="Tổng doanh thu vé + phí sàn đã ghi sổ"
+                />
                 <StatCard
                     label="Số dư ví hệ thống"
                     value={summary?.platformWallet?.balance ?? 0}
@@ -267,7 +280,12 @@ export default function WithdrawManagementPage() {
             {/* Tab: yêu cầu rút tiền | nạp ví | sổ cái giao dịch */}
             <Tabs
                 tabs={[
-                    { id: "withdrawals", label: "Yêu cầu rút tiền", icon: ListOrdered },
+                    {
+                        id: "withdrawals",
+                        label: "Yêu cầu rút tiền",
+                        icon: ListOrdered,
+                        badge: summary?.withdraw?.pendingCount ?? 0,
+                    },
                     { id: "transactions", label: "Giao dịch ví", icon: ArrowLeftRight },
                 ]}
                 activeTab={tab}
@@ -451,7 +469,7 @@ export default function WithdrawManagementPage() {
                     </>
                 )}
 
-                {pagination && pagination.totalPages > 1 && (
+                {pagination && (
                     <Pagination
                         page={pagination.currentPage || 1}
                         totalPages={pagination.totalPages || 1}
@@ -468,6 +486,47 @@ export default function WithdrawManagementPage() {
                     onChanged={refresh}
                 />
             )}
+
+            <ConfirmModal
+                isOpen={Boolean(approveTarget)}
+                onClose={() => setApproveTarget(null)}
+                onConfirm={handleApprove}
+                title="Duyệt và chi trả yêu cầu rút tiền"
+                message={`Duyệt và chi trả yêu cầu rút ${approveTarget?.requestCode || ""} (${formatVND(approveTarget?.amount || 0)})?`}
+                description="Tiền sẽ được chuyển đến tài khoản đã đăng ký qua cổng chi trả. Hành động này không thể hoàn tác."
+                variant="warning"
+                confirmText="Duyệt & chi trả"
+                loading={Boolean(approveTarget && processingId === approveTarget.id)}
+            />
+
+            <ConfirmModal
+                isOpen={Boolean(rejectTarget)}
+                onClose={() => {
+                    setRejectTarget(null);
+                    setRejectReason("");
+                }}
+                onConfirm={handleReject}
+                title="Từ chối yêu cầu rút tiền"
+                message={`Từ chối yêu cầu rút ${rejectTarget?.requestCode || ""}?`}
+                description="Tiền đang giữ sẽ được hoàn lại vào ví của Ban tổ chức."
+                variant="danger"
+                confirmText="Từ chối"
+                loading={Boolean(rejectTarget && processingId === rejectTarget.id)}
+            >
+                <label className="mt-4 block">
+                    <span className="mb-1.5 block text-sm font-medium text-gray-700">
+                        Lý do từ chối
+                    </span>
+                    <textarea
+                        value={rejectReason}
+                        onChange={(e) => setRejectReason(e.target.value)}
+                        rows={3}
+                        maxLength={255}
+                        placeholder="Nhập lý do từ chối để Ban tổ chức đối chiếu..."
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                    />
+                </label>
+            </ConfirmModal>
             </>
             )}
         </div>

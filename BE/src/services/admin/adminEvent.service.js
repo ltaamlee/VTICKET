@@ -232,6 +232,7 @@ class AdminEventService extends BaseService {
                                 holes: true,
                                 flipX: true,
                                 flipY: true,
+                                isLocked: true,
                                 removedSeats: true,
                                 blockedSeats: true,
                                 seatNumbering: true,
@@ -249,6 +250,30 @@ class AdminEventService extends BaseService {
                         _count: {
                             select: {
                                 zones: true,
+                            },
+                        },
+                    },
+                },
+
+                ticketTypes: {
+                    orderBy: { createdAt: "asc" },
+                    select: {
+                        id: true,
+                        name: true,
+                        price: true,
+                        capacity: true,
+                        soldQuantity: true,
+                        saleStartAt: true,
+                        saleEndAt: true,
+                        status: true,
+                        sessionId: true,
+                        zoneId: true,
+                        zone: {
+                            select: {
+                                id: true,
+                                name: true,
+                                code: true,
+                                color: true,
                             },
                         },
                     },
@@ -313,6 +338,7 @@ class AdminEventService extends BaseService {
                         holes: true,
                         flipX: true,
                         flipY: true,
+                        isLocked: true,
                         removedSeats: true,
                         blockedSeats: true,
                         seatNumbering: true,

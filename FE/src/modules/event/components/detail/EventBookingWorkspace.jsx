@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, MapPin, Minus, Plus, RotateCcw } from "lucide-react";
+import { CalendarDays, Minus, Plus, RotateCcw } from "lucide-react";
 import SeatMapPreview from "../../../organizer/seatmaps/components/SeatMapPreview";
 import { formatVND as money } from "../../../../utils/formatCurrency";
+import { formatSeatLabel } from "../../../../utils/seats/zoneIdentity";
 import { getAvailableSeats } from "../../services/eventService";
 
 function isAvailable(type, now) {
@@ -16,13 +17,17 @@ export default function EventBookingWorkspace({
     quantities, selectedSeats, onQuantityChange, onSeatToggle, onRefreshSeats,
     onBuy, buying, error, disabled, maxTickets, now, pendingOrderId, orderStatus, expired, onRestart,
 }) {
+    const hasSeatMap = Boolean(event?.seatMap);
+    const manual = hasSeatMap && event.seatSelectionMode === "MANUAL";
     const [activeTypeId, setActiveTypeId] = useState("");
     const [groups, setGroups] = useState([]);
-    const [loadingSeats, setLoadingSeats] = useState(event.seatSelectionMode === "MANUAL");
+    const [loadingSeats, setLoadingSeats] = useState(manual);
     const [seatError, setSeatError] = useState("");
     const [zoom, setZoom] = useState(100);
-    const manual = event.seatSelectionMode === "MANUAL";
-    const types = useMemo(() => ticketTypes.filter((type) => type.zone?.type !== "STAGE"), [ticketTypes]);
+    const types = useMemo(
+        () => ticketTypes.filter((type) => type.zone?.type !== "STAGE"),
+        [ticketTypes]
+    );
 
     useEffect(() => {
         if (!manual) return;
@@ -60,7 +65,7 @@ export default function EventBookingWorkspace({
             const type = selectedType || preferred;
             const selected = Boolean(selectedType);
             seats[`${seat.rowLabel}|${seat.seatNumber}`] = {
-                id: seat.id, typeId: type?.id, label: `${zone.name} ${seat.rowLabel}${seat.seatNumber}`,
+                id: seat.id, typeId: type?.id, label: formatSeatLabel(zone, seat.rowLabel, seat.seatNumber),
                 available: seat.available, selected,
                 canSelect: Boolean(type && (selected || (seat.available && isAvailable(type, now)))),
             };
@@ -89,8 +94,8 @@ export default function EventBookingWorkspace({
     };
 
     return (
-        <main className="flex flex-1 flex-col bg-slate-100 text-slate-900 lg:flex-row">
-            <section className="min-w-0 flex-1 p-3 sm:p-5">
+        <main className={`flex flex-1 flex-col bg-slate-100 text-slate-900 lg:flex-row ${hasSeatMap ? "" : "lg:justify-center"}`}>
+            <section className={hasSeatMap ? "min-w-0 flex-1 p-3 sm:p-5" : "hidden"}>
                 <div className="flex items-center justify-between gap-3">
                     <Link
                         to={eventPath}
@@ -100,62 +105,76 @@ export default function EventBookingWorkspace({
                     </Link>
                     <div className="min-w-0 text-right sm:text-center">
                         <h1 className="truncate text-sm font-bold text-slate-900 sm:text-base">
-                            {manual ? "Chọn ghế hoặc khu vực" : "Chọn khu vực"}
+                            {hasSeatMap
+                                ? (manual ? "Chọn ghế hoặc khu vực" : "Chọn khu vực")
+                                : "Chọn hạng vé"}
                         </h1>
                         <p className="text-[11px] text-slate-500">
-                            {manual ? "Bấm vào ghế hoặc khu vực để chọn vé" : "Bấm vào khu vực để chọn vé"}
+                            {hasSeatMap
+                                ? (manual ? "Bấm vào ghế hoặc khu vực để chọn vé" : "Bấm vào khu vực để chọn vé")
+                                : "Chọn hạng vé và số lượng phù hợp"}
                         </p>
                     </div>
                     <span className="hidden w-20 shrink-0 sm:block" />
                 </div>
 
-                {manual && (
-                    <div className="mt-4 flex flex-wrap justify-center gap-2 text-[11px] font-medium">
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
-                            <span className="h-2.5 w-2.5 rounded-full border border-slate-300 bg-white" />
-                            Đang trống
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-indigo-700">
-                            <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
-                            Đang chọn
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-600">
-                            <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
-                            Không chọn được
-                        </span>
-                    </div>
-                )}
+                {hasSeatMap && (
+                    <>
+                        {manual && (
+                            <div className="mt-4 flex flex-wrap justify-center gap-2 text-[11px] font-medium">
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-slate-600">
+                                    <span className="h-2.5 w-2.5 rounded-full border border-slate-300 bg-white" />
+                                    Đang trống
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-indigo-700">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-indigo-500" />
+                                    Đang chọn
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-600">
+                                    <span className="h-2.5 w-2.5 rounded-full bg-rose-400" />
+                                    Không chọn được
+                                </span>
+                            </div>
+                        )}
 
-                <div className="mt-4 flex items-center justify-center gap-2">
-                    <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm">
-                        <button type="button" aria-label="Thu nhỏ sơ đồ" onClick={() => setZoom((value) => Math.max(100, value - 50))} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><Minus size={16} /></button>
-                        <button type="button" aria-label="Đặt lại kích thước sơ đồ" onClick={() => setZoom(100)} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><RotateCcw size={16} /></button>
-                        <button type="button" aria-label="Phóng to sơ đồ" onClick={() => setZoom((value) => Math.min(300, value + 50))} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><Plus size={16} /></button>
-                    </div>
-                    {manual && (
-                        <button type="button" onClick={onRefreshSeats} disabled={buying} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 disabled:opacity-50">
-                            Cập nhật ghế
-                        </button>
-                    )}
-                </div>
+                        <div className="mt-4 flex items-center justify-center gap-2">
+                            <div className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white p-1 shadow-sm">
+                                <button type="button" aria-label="Thu nhỏ sơ đồ" onClick={() => setZoom((value) => Math.max(100, value - 50))} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><Minus size={16} /></button>
+                                <button type="button" aria-label="Đặt lại kích thước sơ đồ" onClick={() => setZoom(100)} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><RotateCcw size={16} /></button>
+                                <button type="button" aria-label="Phóng to sơ đồ" onClick={() => setZoom((value) => Math.min(300, value + 50))} className="rounded-full p-1.5 text-slate-600 transition hover:bg-slate-100"><Plus size={16} /></button>
+                            </div>
+                            {manual && (
+                                <button type="button" onClick={onRefreshSeats} disabled={buying} className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 disabled:opacity-50">
+                                    Cập nhật ghế
+                                </button>
+                            )}
+                        </div>
 
-                <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-                    {loadingSeats && <p className="py-3 text-center text-sm text-slate-500">Đang tải tình trạng ghế...</p>}
-                    {seatError && <p role="alert" className="py-3 text-center text-sm text-rose-600">{seatError}. Hãy cập nhật ghế để thử lại.</p>}
-                    {event.seatMap ? (
-                        <div className="overflow-auto">
-                            <div style={{ width: `${zoom}%` }} className="mx-auto">
-                                <SeatMapPreview seatMap={event.seatMap} showCapacity={false}
-                                    className="!border-0 !bg-transparent"
-                                    bookingInteraction={interaction} />
+                        <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+                            {loadingSeats && <p className="py-3 text-center text-sm text-slate-500">Đang tải tình trạng ghế...</p>}
+                            {seatError && <p role="alert" className="py-3 text-center text-sm text-rose-600">{seatError}. Hãy cập nhật ghế để thử lại.</p>}
+                            <div className="overflow-auto">
+                                <div style={{ width: `${zoom}%` }} className="mx-auto">
+                                    <SeatMapPreview seatMap={event.seatMap} showCapacity={false}
+                                        className="!border-0 !bg-transparent"
+                                        bookingInteraction={interaction} />
+                                </div>
                             </div>
                         </div>
-                    ) : <p className="py-10 text-center text-sm text-slate-500">Sự kiện không có sơ đồ. Chọn hạng vé trong bảng giá.</p>}
-                </div>
+                    </>
+                )}
             </section>
 
-            <aside className="flex w-full shrink-0 flex-col border-t border-slate-200 bg-white lg:min-h-[calc(100vh-64px)] lg:w-[380px] lg:border-l lg:border-t-0">
+            <aside className={`flex w-full shrink-0 flex-col border-slate-200 bg-white lg:min-h-[calc(100vh-64px)] ${hasSeatMap ? "border-t lg:w-[380px] lg:border-l lg:border-t-0" : "mx-auto w-full max-w-xl border-x lg:shadow-sm"}`}>
                 <div className="px-5 pt-5">
+                    {!hasSeatMap && (
+                        <Link
+                            to={eventPath}
+                            className="mb-4 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-slate-300 hover:text-slate-900"
+                        >
+                            ← Trở về
+                        </Link>
+                    )}
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                         Sự kiện
                     </p>
@@ -190,10 +209,11 @@ export default function EventBookingWorkspace({
                         Giá vé
                     </h2>
                     {types.length === 0 && <p className="text-sm text-slate-500">Chưa có hạng vé.</p>}
-                    <div className="space-y-2">
+                            <div className="space-y-2">
                         {types.map((type) => {
                             const available = isAvailable(type, now);
                             const quantity = quantities[type.id] || 0;
+                            const color = type.zone?.color || "#4f46e5";
                             const selectSeats = manual && type.zone?.type === "SEATED";
                             const selectedForType = selectedSeats[type.id] || [];
                             const nextSeat = selectSeats && groups.find((group) => group.ticketTypeId === type.id)?.seats?.find(
@@ -204,7 +224,7 @@ export default function EventBookingWorkspace({
                                     <button type="button" disabled={disabled || buying || !available}
                                         onClick={() => setActiveTypeId(type.id)}
                                         className="flex w-full items-center gap-2 text-left disabled:opacity-50">
-                                        <span className="h-5 w-8 shrink-0 rounded-md" style={{ backgroundColor: type.zone?.color || event.seatMap?.zones?.find((zone) => zone.id === type.zoneId)?.color || "#64748b" }} />
+                                        <span className="h-5 w-8 shrink-0 rounded-md" style={{ backgroundColor: color }} />
                                         <span className="min-w-0 flex-1 font-semibold text-slate-800">{type.name}{!available ? " · Không mở bán" : ""}</span>
                                         <span className="shrink-0 font-semibold text-slate-900">{money(type.price)}</span>
                                     </button>
@@ -236,7 +256,7 @@ export default function EventBookingWorkspace({
                     <div className="mt-5 space-y-2 border-t border-slate-200 pt-4 text-sm">
                         {types.filter((type) => quantities[type.id] > 0).map((type) => {
                             const group = groups.find((entry) => entry.ticketTypeId === type.id);
-                            const labels = (group?.seats || []).filter((seat) => (selectedSeats[type.id] || []).includes(seat.id)).map((seat) => `${seat.rowLabel}${seat.seatNumber}`);
+                            const labels = (group?.seats || []).filter((seat) => (selectedSeats[type.id] || []).includes(seat.id)).map((seat) => formatSeatLabel({ code: group?.zoneCode || type.zone?.code, name: type.zone?.name }, seat.rowLabel, seat.seatNumber));
                             return <div key={type.id}>
                                 <div className="flex justify-between gap-2 text-slate-700"><span>{type.name} × {quantities[type.id]}</span><span className="font-semibold">{money(Number(type.price) * quantities[type.id])}</span></div>
                                 {labels.length > 0 && <p className="mt-1 text-xs text-slate-500">Ghế: {labels.join(", ")}</p>}

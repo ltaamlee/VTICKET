@@ -152,13 +152,11 @@ export default function WithdrawHistory({ refreshKey = 0 }) {
                 </ul>
             )}
 
-            {pagination && pagination.totalPages > 1 && (
-                <Pagination
-                    page={page}
-                    totalPages={pagination.totalPages}
-                    onPageChange={setPage}
-                />
-            )}
+            <Pagination
+                page={page}
+                totalPages={pagination?.totalPages || 1}
+                onPageChange={setPage}
+            />
 
             {detailId && (
                 <MyWithdrawDetailPanel

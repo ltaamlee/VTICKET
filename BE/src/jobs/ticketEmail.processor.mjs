@@ -1,6 +1,59 @@
 import QRCode from "qrcode";
 import { UnrecoverableError } from "bullmq";
 import emailTemplates from "../shared/emailTemplates.js";
+import onlineMeeting from "../shared/onlineMeeting.js";
+
+const { extractOnlineMeetingUrl, stripOnlineMeetingUrl } = onlineMeeting;
+
+/**
+ * Link tham gia trực tuyến của sự kiện kèm vé.
+ * Ưu tiên trường onlineMeetingUrl đã lưu; với dữ liệu cũ link còn nằm
+ * trong ô location (BTC dán vào địa điểm) thì tự trích xuất để vé
+ * gửi qua email không bao giờ thiếu link khi sự kiện là trực tuyến.
+ */
+function resolveOnlineMeetingUrl(event) {
+    if (!event) return "";
+    if (event.onlineMeetingUrl) return event.onlineMeetingUrl;
+    const location = String(event.location || "");
+    const isOnline =
+        event.eventType === "ONLINE" ||
+        ["online", "trực tuyến", "zoom", "meet"].some((keyword) =>
+            location.toLowerCase().includes(keyword)
+        );
+    if (!isOnline) return "";
+    return extractOnlineMeetingUrl(location) || "";
+}
+
+function publicLocationText(event, meetingUrl) {
+    const location = String(event?.location || "").trim();
+    if (!meetingUrl) return location;
+    // Đã có link riêng thì không để link lặp lại trong dòng địa điểm.
+    return stripOnlineMeetingUrl(location) || "Trực tuyến";
+}
+import { QUEUE_NAME, enqueueTicketEmail, AUTO_RECOVERY_COOLDOWN_MS, STALLED_SENDING_MS } from "./ticketEmail.queue.mjs";
+
+function isUnclassifiedSmtpError(error) {
+    if (!error || typeof error !== "object") return false;
+    if (Number.isInteger(error.responseCode) && error.responseCode >= 400 && error.responseCode < 600) return false;
+    if (["SMTP_NOT_CONFIGURED", "ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EPIPE", "ESOCKET"].includes(error.code)) return false;
+    return true;
+}
+
+async function requeueDelivery(queue, record) {
+    const existingJob = await queue.getJob(`order-${record.orderId}`);
+    const state = existingJob && await existingJob.getState();
+    if (state === "waiting" || state === "delayed" || state === "active" || state === "prioritized") return;
+    if (state === "failed") {
+        await existingJob.retry("failed", { resetAttemptsMade: true, resetAttemptsStarted: true });
+        return;
+    }
+    if (state === "completed") await existingJob.remove();
+    try {
+        await enqueueTicketEmail(queue, record.orderId);
+    } catch (error) {
+        if (error?.message !== "Job already exists") throw error;
+    }
+}
 
 const {
     BRAND,
@@ -51,11 +104,23 @@ async function prepareEmail(prisma, orderId) {
         if (item.tickets.length !== item.quantity) throw new Error("Đơn hàng thiếu vé");
         for (const ticket of item.tickets) {
             if (!["ISSUED", "CHECKED_IN"].includes(ticket.status)) throw new Error("Vé chưa được phát hành");
-            const cid = `ticket-${ticket.id}@vticket`;
-            attachments.push({ filename: `${ticket.ticketCode}.png`, content: await QRCode.toBuffer(ticket.qrToken), cid });
             const session = item.ticketType.session;
             const startAt = session?.startAt || item.ticketType.event.startAt;
-            const seat = ticket.seat ? `${ticket.seat.rowLabel}${ticket.seat.seatNumber}` : "";
+            const zoneCode = item.ticketType.zone?.code || item.ticketType.zone?.name || "";
+            const seat = ticket.seat
+                ? [zoneCode, `${ticket.seat.rowLabel}${ticket.seat.seatNumber}`].filter(Boolean).join(" · ")
+                : "";
+            const meetingUrl = resolveOnlineMeetingUrl(item.ticketType.event);
+            const isOnline = Boolean(meetingUrl) || item.ticketType.event.eventType === "ONLINE";
+            let cid = null;
+            if (!isOnline) {
+                cid = `ticket-${ticket.id}@vticket`;
+                attachments.push({
+                    filename: `${ticket.ticketCode}.png`,
+                    content: await QRCode.toBuffer(ticket.qrToken),
+                    cid,
+                });
+            }
             ticketIndex += 1;
             sections.push(renderTicketCard({
                 eventName: item.ticketType.event.name,
@@ -67,9 +132,11 @@ async function prepareEmail(prisma, orderId) {
                 timeText: new Date(startAt).toLocaleTimeString("vi-VN", {
                     hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh",
                 }),
-                zoneName: item.ticketType.zone?.name || "",
+                zoneName: zoneCode,
                 seatLabel: seat,
-                locationName: item.ticketType.event.location || "",
+                locationName: publicLocationText(item.ticketType.event, meetingUrl),
+                onlineMeetingUrl: meetingUrl,
+                imageUrl: isOnline ? "" : item.ticketType.event.thumbnailUrl || "",
                 qrCid: cid,
                 badge: totalTickets > 1 ? `Vé ${ticketIndex}/${totalTickets}` : "",
             }));
@@ -107,15 +174,33 @@ const METHOD_LABEL = {
            </table>`
         : "";
 
-    // Thông tin sự kiện
+    const meetingUrl = resolveOnlineMeetingUrl(event);
+    const onlineHtml = meetingUrl
+        ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;background:#EFF6FF;border:1px solid #BFDBFE;border-radius:8px;">
+             <tr>
+               <td style="padding:16px 18px;">
+                 <div style="font-size:12px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#1D4ED8;">Tham gia sự kiện trực tuyến</div>
+                 <p style="margin:8px 0 0;font-size:14px;line-height:1.6;color:#334155;">Bấm nút bên dưới hoặc mở link sau để tham dự đúng thời gian diễn ra sự kiện. Hãy lưu email này để không thất lạc link.</p>
+                 <p style="margin:10px 0 0;word-break:break-all;"><a href="${escapeHtml(meetingUrl)}" style="font-size:14px;font-weight:700;color:#1D4ED8;">${escapeHtml(meetingUrl)}</a></p>
+                 ${renderButton({ href: meetingUrl, label: "Tham gia sự kiện ngay" })}
+               </td>
+             </tr>
+           </table>`
+        : "";
+
+    // Thông tin sự kiện (link trực tuyến còn nằm trong từng thẻ vé ở dưới)
+    const eventInfoRows = [
+        ["Sự kiện", escapeHtml(event.name)],
+        ["Thời gian", `${escapeHtml(eventDate)} · ${escapeHtml(eventTime)}`],
+        ["Địa điểm", escapeHtml(publicLocationText(event, meetingUrl) || "Chưa cập nhật")],
+        ["Mã đơn hàng", escapeHtml(order.orderCode), { mono: true }],
+    ];
+    if (meetingUrl) {
+        eventInfoRows.push(["Link tham gia", `<a href="${escapeHtml(meetingUrl)}" style="color:#1D4ED8;font-weight:700;word-break:break-all;">${escapeHtml(meetingUrl)}</a>`]);
+    }
     const eventInfoHtml = renderInfoTable({
         heading: "Thông tin sự kiện",
-        rows: [
-            ["Sự kiện", escapeHtml(event.name)],
-            ["Thời gian", `${escapeHtml(eventDate)} · ${escapeHtml(eventTime)}`],
-            ["Địa điểm", escapeHtml(event.location || "Chưa cập nhật")],
-            ["Mã đơn hàng", escapeHtml(order.orderCode), { mono: true }],
-        ],
+        rows: eventInfoRows,
     });
 
     // Thông tin người nhận vé
@@ -161,16 +246,19 @@ const METHOD_LABEL = {
         <p style="margin:0 0 6px;font-size:15px;color:#0F172A;">Xin chào <strong>${escapeHtml(buyerName || "Quý khách")}</strong>,</p>
         <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#334155;">
             Cảm ơn bạn đã mua vé tại VTicket. Đơn hàng <strong>${escapeHtml(order.orderCode)}</strong> đã được thanh toán thành công.
-            Vui lòng xuất trình mã QR tại cổng soát vé.
+            ${meetingUrl
+                ? "Đây là sự kiện trực tuyến — vui lòng tham dự qua link bên dưới. Giữ lại mã vé trong email này để đối chiếu khi cần."
+                : "Vui lòng xuất trình mã QR tại cổng soát vé."}
         </p>
         ${bannerHtml}
+        ${onlineHtml}
         ${eventInfoHtml}
         ${recipientHtml}
         ${sections.join("")}
         ${paymentHtml}
-        <p style="margin:4px 0 18px;font-size:13px;line-height:1.6;color:#64748B;">
+        ${meetingUrl ? "" : `<p style="margin:4px 0 18px;font-size:13px;line-height:1.6;color:#64748B;">
             Vui lòng không chia sẻ mã QR cho bất kỳ ai. Nếu bạn cần hỗ trợ, hãy liên hệ ban tổ chức hoặc bộ phận chăm sóc khách hàng của VTicket!
-        </p>
+        </p>`}
         ${renderButton({ href: link, label: "Xem chi tiết đơn hàng" })}
         <p style="margin:20px 0 0;font-size:14px;color:#334155;">Trân trọng,</p>
         <p style="margin:2px 0 0;font-size:14px;font-weight:700;color:#0F172A;">Đội ngũ VTicket</p>
@@ -188,7 +276,7 @@ const METHOD_LABEL = {
     };
 }
 
-export function createTicketEmailProcessor({ prisma, emailService }) {
+export function createTicketEmailProcessor({ prisma, emailService, queue = null }) {
     return async (job) => {
         const orderId = job.data.orderId;
         if (typeof orderId !== "string" || !/^[a-f\d]{24}$/i.test(orderId)) {
@@ -196,12 +284,38 @@ export function createTicketEmailProcessor({ prisma, emailService }) {
         }
         const delivery = await prisma.ticketEmailDelivery.findUnique({ where: { orderId } });
         if (!delivery) throw new UnrecoverableError("Không tìm thấy yêu cầu gửi vé");
-        if (["SENT", "FAILED", "REVIEW_REQUIRED"].includes(delivery.status)) return;
-        if (delivery.status === "SENDING") {
-            await prisma.ticketEmailDelivery.updateMany({
-                where: { orderId, status: "SENDING" },
-                data: { status: "REVIEW_REQUIRED", lastError: "SMTP_RESULT_UNKNOWN" },
+        if (["SENT", "FAILED"].includes(delivery.status)) return;
+
+        // Trạng thái cần đối soát trước đây có thể do job bị stall khi đang SENDING.
+        // Cho phép tự khôi phục có giới hạn thay vì kẹt vĩnh viễn.
+        if (delivery.status === "REVIEW_REQUIRED") {
+            const eligible = delivery.lastError === "SMTP_RESULT_UNKNOWN" &&
+                Date.now() - delivery.updatedAt.getTime() >= AUTO_RECOVERY_COOLDOWN_MS;
+            if (!eligible || !queue) return;
+            const reclaimed = await prisma.ticketEmailDelivery.updateMany({
+                where: { id: delivery.id, status: "REVIEW_REQUIRED", lastError: "SMTP_RESULT_UNKNOWN" },
+                data: { status: "RETRY_REQUESTED", lastError: null },
             });
+            if (reclaimed.count === 1) {
+                await requeueDelivery(queue, delivery);
+            }
+            return;
+        }
+
+        if (delivery.status === "SENDING") {
+            const stale = Date.now() - delivery.updatedAt.getTime() >= STALLED_SENDING_MS;
+            if (stale && queue) {
+                await prisma.ticketEmailDelivery.updateMany({
+                    where: { id: delivery.id, status: "SENDING" },
+                    data: { status: "RETRY_REQUESTED", lastError: null },
+                });
+                await requeueDelivery(queue, delivery);
+            } else {
+                await prisma.ticketEmailDelivery.updateMany({
+                    where: { id: delivery.id, status: "SENDING" },
+                    data: { status: "REVIEW_REQUIRED", lastError: "SMTP_RESULT_UNKNOWN" },
+                });
+            }
             throw new UnrecoverableError("Kết quả gửi thư không xác định; cần đối soát");
         }
         if (!["PENDING", "RETRY_REQUESTED"].includes(delivery.status)) throw new UnrecoverableError("Trạng thái gửi vé không hợp lệ");
@@ -227,11 +341,16 @@ export function createTicketEmailProcessor({ prisma, emailService }) {
             await emailService.sendTicketEmail(message);
         } catch (error) {
             const rejected = Number.isInteger(error.responseCode) && error.responseCode >= 400 && error.responseCode < 600;
-            const safeToRetry = rejected || error.code === "SMTP_NOT_CONFIGURED";
+            const transient = ["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "EPIPE", "ESOCKET"].includes(error.code) ||
+                isUnclassifiedSmtpError(error);
+            const safeToRetry = rejected || transient || error.code === "SMTP_NOT_CONFIGURED";
+            const status = safeToRetry
+                ? (finalAttempt || error.code === "SMTP_NOT_CONFIGURED" ? "FAILED" : "PENDING")
+                : "REVIEW_REQUIRED";
             await prisma.ticketEmailDelivery.updateMany({
                 where: { orderId, status: "SENDING" },
                 data: {
-                    status: safeToRetry ? (finalAttempt ? "FAILED" : "PENDING") : "REVIEW_REQUIRED",
+                    status,
                     lastError: error.code === "SMTP_NOT_CONFIGURED" ? "SMTP_NOT_CONFIGURED" : safeToRetry ? "SMTP_REJECTED" : "SMTP_RESULT_UNKNOWN",
                 },
             });

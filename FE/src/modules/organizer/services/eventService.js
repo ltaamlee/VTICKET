@@ -44,6 +44,13 @@ export function updateEvent(id, data) {
     });
 }
 
+export function syncTicketTiers(eventId, ticketTiers) {
+    return apiRequest(`/organizer/events/${eventId}/ticket-tiers`, {
+        method: "PUT",
+        body: JSON.stringify({ ticketTiers }),
+    });
+}
+
 export function updateEventResaleConfig(id, data) {
     return apiRequest(`/organizer/events/${id}/resale`, {
         method: "PATCH",

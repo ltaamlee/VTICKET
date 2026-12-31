@@ -90,7 +90,7 @@ const listingInclude = {
                     id: true,
                     rowLabel: true,
                     seatNumber: true,
-                    zone: { select: { id: true, name: true } },
+                    zone: { select: { id: true, name: true, code: true } },
                 },
             },
         },

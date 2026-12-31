@@ -28,6 +28,17 @@ export default function useStageViewport({
     // Đang giữ phím Space (để kéo canvas bằng chuột trái).
     const spacePressedRef = useRef(false);
 
+    // Chế độ Pan (nút Bàn tay) đang bật.
+    const panModeRef = useRef(false);
+    const [panMode, setPanMode] = useState(false);
+
+    const togglePanMode = useCallback(() => {
+        setPanMode((prev) => {
+            panModeRef.current = !prev;
+            return !prev;
+        });
+    }, []);
+
     // Thông tin phiên pan đang chạy.
     const panRef = useRef(null);
 
@@ -82,21 +93,41 @@ export default function useStageViewport({
     );
 
     /**
-     * Zoom bằng con lăn chuột.
+     * Zoom bằng con lăn chuột (Ctrl + wheel hoặc wheel).
      */
     const handleWheel = useCallback(
         (event) => {
-            event.evt.preventDefault();
-
             const stage = stageRef.current;
 
             if (!stage) return;
+
+            // Khi vùng cuộn native có thể cuộn theo hướng này,
+            // để trình duyệt tự cuộn (không chặn mặc định).
+            const container = containerRef.current;
+            const native = event.evt;
+            const canScrollY =
+                container &&
+                container.scrollHeight > container.clientHeight + 1;
+            const canScrollX =
+                container &&
+                container.scrollWidth > container.clientWidth + 1;
+
+            if (
+                !native?.ctrlKey &&
+                ((native?.deltaY > 0 && canScrollY) ||
+                    (native?.deltaY < 0 && canScrollY) ||
+                    (native?.deltaX !== 0 && canScrollX))
+            ) {
+                return;
+            }
+
+            native?.preventDefault?.();
 
             const pointer = stage.getPointerPosition();
 
             if (!pointer) return;
 
-            const direction = event.evt.deltaY > 0 ? -1 : 1;
+            const direction = native.deltaY > 0 ? -1 : 1;
             const currentScale = stage.scaleX();
 
             const nextScale =
@@ -106,7 +137,7 @@ export default function useStageViewport({
 
             zoomAt(nextScale, pointer);
         },
-        [stageRef, zoomAt]
+        [stageRef, containerRef, zoomAt]
     );
 
     /**
@@ -151,20 +182,58 @@ export default function useStageViewport({
             x: (viewport.width - canvasWidth * nextScale) / 2,
             y: (viewport.height - canvasHeight * nextScale) / 2,
         });
-    }, [viewport, canvasWidth, canvasHeight]);
+
+        if (containerRef.current) {
+            containerRef.current.scrollLeft = 0;
+            containerRef.current.scrollTop = 0;
+        }
+    }, [viewport, canvasWidth, canvasHeight, containerRef]);
+
+    /** Zoom vừa khít một khung (dùng cho Fit screen / Zoom to selection). */
+    const fitBounds = useCallback(
+        (bounds) => {
+            const boxW = Math.max(Number(bounds?.width) || 0, 40);
+            const boxH = Math.max(Number(bounds?.height) || 0, 40);
+            const x = Number(bounds?.x) || 0;
+            const y = Number(bounds?.y) || 0;
+            const padding = 40;
+
+            const nextScale = Math.min(
+                MAX_SCALE,
+                Math.max(
+                    MIN_SCALE,
+                    Math.min(
+                        (viewport.width - padding * 2) / boxW,
+                        (viewport.height - padding * 2) / boxH
+                    )
+                )
+            );
+
+            setScale(nextScale);
+            setPosition({
+                x: (viewport.width - boxW * nextScale) / 2 - x * nextScale,
+                y: (viewport.height - boxH * nextScale) / 2 - y * nextScale,
+            });
+
+            if (containerRef.current) {
+                containerRef.current.scrollLeft = 0;
+                containerRef.current.scrollTop = 0;
+            }
+        },
+        [viewport, containerRef]
+    );
+
+    const fitToScreen = useCallback(() => {
+        setScale(1);
+        resetView();
+    }, [resetView]);
 
     // ============================================================
     // PAN THỦ CÔNG
     // ============================================================
 
     /**
-     * Bắt đầu kéo canvas.
-     *
-     * Chỉ bắt đầu khi:
-     *  - bấm vào nền trống (target === stage), VÀ
-     *  - dùng chuột phải HOẶC đang giữ phím Space.
-     *
-     * Nhờ vậy, kéo khu vực / tay nắm sẽ KHÔNG làm canvas di chuyển.
+     * Bắt đầu kéo canvas bằng chuột phải / giữa / Space / Pan.
      */
     const startPan = useCallback(
         (event) => {
@@ -174,7 +243,6 @@ export default function useStageViewport({
 
             const nativeEvent = event.evt || {};
 
-            // Chỉ chuột trái hoặc chuột giữa mới kéo được.
             const button = nativeEvent.button;
 
             const isRightButton = button === 2;
@@ -184,14 +252,13 @@ export default function useStageViewport({
             if (
                 !isRightButton &&
                 !isMiddleButton &&
-                !(isLeftButton && spacePressedRef.current)
+                !(isLeftButton &&
+                    (spacePressedRef.current || panModeRef.current))
             ) {
                 return;
             }
 
-            if (nativeEvent.preventDefault) {
-                nativeEvent.preventDefault();
-            }
+            nativeEvent.preventDefault?.();
 
             const pointer = stage.getPointerPosition();
 
@@ -219,9 +286,6 @@ export default function useStageViewport({
 
             if (!stage) return;
 
-            // Tính delta so với vị trí con trỏ lúc bắt đầu.
-            // Konva chỉ cập nhật pointer khi sự kiện đi qua content
-            // của nó, nên ở đây phải tự tính từ clientX/clientY.
             const contentRect = stage
                 .container()
                 ?.getBoundingClientRect();
@@ -311,6 +375,10 @@ export default function useStageViewport({
         zoomIn,
         zoomOut,
         resetView,
+        fitBounds,
+        fitToScreen,
+        panMode,
+        togglePanMode,
         startPan,
         handleWheel,
         spacePressedRef,

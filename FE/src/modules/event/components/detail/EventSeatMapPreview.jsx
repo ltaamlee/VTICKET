@@ -6,18 +6,10 @@ import SeatMapPreview from "../../../organizer/seatmaps/components/SeatMapPrevie
  * EventSeatMapPreview - Sơ đồ chỗ ngồi do BTC thiết kế.
  */
 export default function EventSeatMapPreview({ seatMap }) {
+    // Sự kiện không gắn sơ đồ ghế (vé tự do/online): không render khối
+    // sơ đồ trống, để tab vé chỉ còn suất diễn + hạng vé.
     if (!seatMap) {
-        return (
-            <div className="rounded-xl border border-slate-200 bg-white p-8 text-center">
-                <MapIcon className="mx-auto h-10 w-10 text-slate-300" />
-                <h3 className="mt-3 text-base font-bold text-slate-900">
-                    Không áp dụng sơ đồ chỗ ngồi
-                </h3>
-                <p className="mt-1 text-xs text-slate-500">
-                    Sự kiện này phát hành vé tự do hoặc không phân chia vị trí cố định.
-                </p>
-            </div>
-        );
+        return null;
     }
 
     const zones = seatMap.zones || [];

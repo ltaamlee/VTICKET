@@ -157,9 +157,6 @@ export default function MyTicketsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <h1 className="text-2xl font-bold text-gray-900">Vé của tôi</h1>
-                    <p className="mt-1 text-sm text-gray-500">
-                        Quản lý vé đang sở hữu, tin đang bán và vé đã mua lại tại một nơi.
-                    </p>
                 </div>
             </div>
 

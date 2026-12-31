@@ -87,6 +87,7 @@ export function buildSeatCells({
     height = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
     gap = 0,
@@ -99,6 +100,8 @@ export function buildSeatCells({
 
     const removed = createKeySet(removedSeats);
     const blocked = createKeySet(blockedSeats);
+    const types =
+        seatTypes && typeof seatTypes === "object" ? seatTypes : {};
 
     const empty = {
         rows,
@@ -169,6 +172,7 @@ export function buildSeatCells({
                     : numberMap.get(key) || String(col + 1),
 
                 blocked: blocked.has(key),
+                seatType: types[key] || "STANDARD",
                 removed: isRemoved,
 
                 // Toạ độ tương đối trong Zone.
@@ -246,6 +250,7 @@ export function buildSeatLayout({
     height = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
 }) {
@@ -256,6 +261,7 @@ export function buildSeatLayout({
         height,
         removedSeats,
         blockedSeats,
+        seatTypes,
         numberingMode,
         numberingConfig,
         gap: 0,
@@ -276,6 +282,7 @@ export function buildSeatGrid({
     seatPerRow = 0,
     removedSeats = [],
     blockedSeats = [],
+    seatTypes = {},
     numberingMode = NUMBERING_MODES.SEQUENTIAL,
     numberingConfig = {},
 }) {
@@ -284,6 +291,7 @@ export function buildSeatGrid({
         seatPerRow,
         removedSeats,
         blockedSeats,
+        seatTypes,
         numberingMode,
         numberingConfig,
     });
@@ -377,4 +385,64 @@ export function restoreSeatCell(blockedSeats, removedSeats, key) {
             : [],
         removedSeats: [...nextRemoved],
     };
+}
+
+/**
+ * Tính sức chứa thực tế của một zone (đã trừ ghế bị xoá/khoá).
+ */
+export function calculateZoneCapacity(zone) {
+    if (!zone || zone.type === "STAGE") return 0;
+    if (zone.type !== "SEATED") return Math.max(0, Number(zone.capacity) || 0);
+
+    const total = (Number(zone.rowCount) || 0) * (Number(zone.seatPerRow) || 0);
+    const removedSet = createKeySet(zone.removedSeats);
+    const blockedSet = createKeySet(zone.blockedSeats);
+    const blockedOnlyCount = [...blockedSet].filter(
+        (key) => !removedSet.has(key)
+    ).length;
+
+    return Math.max(0, total - removedSet.size - blockedOnlyCount);
+}
+
+/**
+ * Áp dụng công cụ ghế (khôi phục / khoá / xoá / đổi loại) lên một ô ghế.
+ * Trả về patch để cập nhật zone, hoặc null nếu không có thay đổi.
+ */
+export function applySeatCellTool(zone, cell, seatTool) {
+    if (!zone || !cell || zone.isLocked) return null;
+
+    const blockedSeats = zone.blockedSeats || [];
+    const removedSeats = zone.removedSeats || [];
+
+    if (cell.removed) {
+        return restoreSeatCell(blockedSeats, removedSeats, cell.key);
+    }
+
+    if (!seatTool || seatTool === "none") return null;
+
+    if (seatTool === "block") {
+        return cell.blocked
+            ? unblockSeatCell(blockedSeats, removedSeats, cell.key)
+            : blockSeatCell(blockedSeats, removedSeats, cell.key);
+    }
+
+    if (seatTool.startsWith("type:")) {
+        const seatType = seatTool.slice(5);
+        const prevTypes =
+            zone.seatTypes && typeof zone.seatTypes === "object"
+                ? zone.seatTypes
+                : {};
+        if (seatType === "STANDARD") {
+            const next = { ...prevTypes };
+            delete next[cell.key];
+            return { seatTypes: next };
+        }
+        return { seatTypes: { ...prevTypes, [cell.key]: seatType } };
+    }
+
+    if (seatTool === "remove") {
+        return removeSeatCell(blockedSeats, removedSeats, cell.key);
+    }
+
+    return null;
 }

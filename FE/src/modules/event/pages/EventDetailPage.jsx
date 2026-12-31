@@ -394,8 +394,15 @@ export default function EventDetailPage({ booking = false }) {
                     )}
 
                     {activeTab === "tickets" && (
-                        <div id="tickets-section" className="grid gap-6 lg:grid-cols-2 lg:items-start">
-                            {/* Cột trái: sơ đồ chỗ ngồi */}
+                        <div
+                            id="tickets-section"
+                            className={
+                                event.seatMap
+                                    ? "grid gap-6 lg:grid-cols-2 lg:items-start"
+                                    : "grid gap-6 lg:items-start"
+                            }
+                        >
+                            {/* Cột trái: sơ đồ chỗ ngồi (chỉ khi có sơ đồ) */}
                             <EventSeatMapPreview seatMap={event.seatMap} />
 
                             {/* Cột phải: suất diễn + giá vé */}

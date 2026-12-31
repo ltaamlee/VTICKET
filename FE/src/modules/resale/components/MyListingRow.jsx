@@ -47,7 +47,7 @@ export default function MyListingRow({ listing, mode, onCancel, cancelling = fal
                 </Link>
                 <p className="mt-0.5 truncate text-xs text-gray-500">
                     {ticketType.name || "Vé điện tử"}
-                    {ticket.seat?.zone?.name ? ` · ${ticket.seat.zone.name}` : ""}
+                    {ticket.seat?.zone?.code || ticket.seat?.zone?.name ? ` · ${ticket.seat.zone.code || ticket.seat.zone.name}` : ""}
                     {eventDate ? ` · ${formatResaleDateTime(eventDate)}` : ""}
                 </p>
             </div>

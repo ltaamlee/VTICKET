@@ -106,6 +106,7 @@ function renderTicketCard({
     zoneName,
     seatLabel,
     locationName = "",
+    onlineMeetingUrl = "",
     imageUrl = "",
     qrCid,
     badge = "",
@@ -148,6 +149,21 @@ function renderTicketCard({
                   ? `<div style="margin-top:16px;">
                        <div style="font-size:14px;font-weight:600;color:#F4F4F5;">${escapeHtml(locationName)}</div>
                        <div style="margin-top:2px;font-size:12px;color:${muted};">Địa điểm tổ chức</div>
+                     </div>`
+                  : ""
+          }
+          ${
+              onlineMeetingUrl
+                  ? `<div style="margin-top:14px;border:1px solid #2563EB;border-radius:8px;padding:12px 14px;background:#1E3A8A;">
+                       <div style="font-size:11px;font-weight:700;letter-spacing:0.4px;text-transform:uppercase;color:#BFDBFE;">Tham gia sự kiện trực tuyến</div>
+                       <a href="${escapeHtml(onlineMeetingUrl)}" style="display:inline-block;margin-top:4px;font-size:13px;font-weight:700;color:#FFFFFF;word-break:break-all;">${escapeHtml(onlineMeetingUrl)}</a>
+                       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:10px;">
+                         <tr>
+                           <td style="border-radius:8px;background:#2563EB;border:1px solid #2563EB;">
+                             <a href="${escapeHtml(onlineMeetingUrl)}" style="display:inline-block;padding:9px 16px;font-size:13px;font-weight:700;color:#FFFFFF;text-decoration:none;">Tham gia sự kiện ngay</a>
+                           </td>
+                         </tr>
+                       </table>
                      </div>`
                   : ""
           }

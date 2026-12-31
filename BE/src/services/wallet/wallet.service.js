@@ -430,8 +430,11 @@ async function listWalletTransactions({
     const where = {};
 
     if (walletId && String(walletId).trim()) where.walletId = String(walletId).trim();
-    if (userId && String(userId).trim()) where.wallet = { userId: String(userId).trim() };
-    else where.wallet = { OR: [{ ownerType: "PLATFORM" }, { user: { role: { roleName: "ORGANIZER" } } }] };
+    else if (userId && String(userId).trim()) where.wallet = { userId: String(userId).trim() };
+    else {
+        const platform = await ensurePlatformWallet();
+        where.walletId = platform.id;
+    }
     if (type && type !== "all") where.type = type;
     if (status && status !== "all") where.status = status;
     if (fromDate || toDate) {
@@ -545,13 +548,29 @@ async function getAdminWalletSummary() {
     const platform = await ensurePlatformWallet();
     const activeStatuses = ["PENDING", "PROCESSING", "APPROVED"];
 
-    const scope = { user: { role: { roleName: { in: ["ORGANIZER", "ADMIN"] } } } };
-    const [pendingCount, heldAgg] = await Promise.all([
+    // Tránh join `user.role.roleName` trong cùng filter với OR của Prisma 5 + MongoDB
+    // (sinh $size trên $lookup null). Lấy roleId rồi lọc trực tiếp trên users.
+    const adminRoles = await prisma.role.findMany({
+        where: { roleName: { in: ["ORGANIZER", "ADMIN"] } },
+        select: { id: true },
+    });
+    const scope = { user: { roleId: { in: adminRoles.map((role) => role.id) } } };
+    const [pendingCount, heldAgg, systemRevenueAgg] = await Promise.all([
         prisma.withdrawRequest.count({
             where: { ...scope, status: { in: activeStatuses } },
         }),
         prisma.withdrawRequest.aggregate({
             where: { ...scope, status: { in: activeStatuses } },
+            _sum: { amount: true },
+        }),
+        // Doanh thu toàn hệ thống = tổng bút toán ghi có thực tế trên sổ cái
+        // (không tính lại theo tỷ lệ phí hiện tại, không đếm nạp ví/hoàn tiền).
+        prisma.walletTransaction.aggregate({
+            where: {
+                status: "COMPLETED",
+                amount: { gt: 0 },
+                type: { in: ["EVENT_REVENUE", "PLATFORM_FEE", "RESALE_SALE"] },
+            },
             _sum: { amount: true },
         }),
     ]);
@@ -566,6 +585,7 @@ async function getAdminWalletSummary() {
             pendingCount,
             heldAmount: heldAgg._sum.amount || 0,
         },
+        systemRevenue: roundVnd(systemRevenueAgg._sum.amount || 0),
     };
 }
 

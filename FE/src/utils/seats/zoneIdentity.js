@@ -1,17 +1,30 @@
 /**
  * ============================================================
- * TỰ SINH TÊN / MÃ HIỂN THỊ CHO KHU VỰC (ZONE CODE)
+ * TÊN HIỂN THỊ vs MÃ KHU VỰC (ZONE NAME vs ZONE CODE)
  * ============================================================
- * Quy tắc:
- *  - Mã hiển thị luôn có dạng "<prefix><số>" (VD: khuvuc1, A2, VIP-3).
- *  - Khi thêm / nhân bản / copy-paste zone, luôn lấy số nhỏ nhất còn trống
- *    (lấp vào khoảng trống do xóa zone để lại), sau đó mới tăng dần.
- *  - Không bao giờ trùng mã với các zone đang tồn tại trong sơ đồ.
- *  - Tên zone cũng được đánh số theo cùng thứ tự, tránh trùng tên khi
- *    paste sang sơ đồ khác hoặc duplicate nhiều lần.
+ * Tách rõ 2 vai trò để không phải nhồi số vào tên:
+ *  - name: Tên zone, được phép trùng tên
+ *    VD: hai zone cùng hiển thị "GALAXY".
+ *  - code: mã định danh zone và sinh nhãn ghế cho khách. Luôn có dạng "<prefix><số>".
+ *    VD: "galaxy1", "galaxy2" -> nhãn ghế "galaxy1 · A12".
+ * Khi thêm / nhân bản / copy-paste zone, code sẽ được cấp tăng dần từ số trước đó
  */
 
 import { generateSlug } from "../generateSlug";
+
+/** Mã dùng để nhận diện zone & sinh nhãn ghế*/
+export function getZoneCode(zone) {
+    return (
+        String(zone?.code || "").trim() || String(zone?.name || "").trim()
+    );
+}
+
+/** Nhãn ghế đầy đủ cho khách: "<mã zone> · <hàng><số>", VD "galaxy1 · A12". */
+export function formatSeatLabel(zone, rowLabel, seatNumber) {
+    const code = getZoneCode(zone);
+    const seat = `${rowLabel ?? ""}${seatNumber ?? ""}`.trim();
+    return [code, seat].filter(Boolean).join(" · ");
+}
 
 /** Tách "<prefix><số>" thành prefix và số; trả về null nếu không khớp. */
 export function parseZoneCode(code) {
@@ -32,7 +45,7 @@ export function parseZoneCode(code) {
  * Nếu không có chữ cái nào thì dùng "zone".
  */
 function normalizePrefix(value) {
-    return generateSlug(String(value || "")) || "zone";
+    return generateSlug(String(value || "")).replace(/-/g, "") || "zone";
 }
 
 /**
@@ -83,19 +96,10 @@ export function allocateNewZoneIdentities(
             .filter(Boolean)
     );
 
-    const usedNames = new Set(
-        existingZones
-            .map((zone) =>
-                String(zone?.name || "")
-                    .trim()
-                    .toLowerCase()
-            )
-            .filter(Boolean)
-    );
-
-    // Gom số đã dùng theo prefix của MÃ và theo phần chữ của TÊN.
+    // Gom số đã dùng theo prefix của MÃ. TÊN không còn được đánh số
+    // để tránh trùng: tên hiển thị được phép trùng nhau (VD cả hai
+    // zone đều hiển thị "GALAXY"), việc phân biệt do `code` đảm nhiệm.
     const codeNumbersByPrefix = new Map();
-    const nameNumbersByBase = new Map();
 
     for (const zone of existingZones) {
         const codeParts = parseZoneCode(zone?.code);
@@ -106,39 +110,65 @@ export function allocateNewZoneIdentities(
             }
             codeNumbersByPrefix.get(prefix).add(codeParts.number);
         }
-
-        const nameParts = parseZoneName(zone?.name);
-        if (nameParts.base && nameParts.number !== null) {
-            const baseKey = nameParts.base.toLowerCase();
-            if (!nameNumbersByBase.has(baseKey)) {
-                nameNumbersByBase.set(baseKey, new Set());
-            }
-            nameNumbersByBase.get(baseKey).add(nameParts.number);
-        }
     }
 
+    // Sinh mã slug
     const resolvePrefix = (item) => {
+        const nameParts = parseZoneName(item?.name);
+        if (nameParts.base) {
+            return normalizePrefix(nameParts.base);
+        }
+
         const parts = parseZoneCode(item?.code);
         if (parts) return normalizePrefix(parts.prefix);
 
-        const nameParts = parseZoneName(item?.name);
-        return normalizePrefix(nameParts.base) || "khuvuc";
-    };
-
-    const resolveNameBase = (item) => {
-        const parsed = parseZoneName(item?.name);
-        return parsed.base || "Khu vực";
+        return "khuvuc";
     };
 
     const assigned = [];
 
     for (const item of sourceZones) {
-        // 1) Chọn số cho MÃ hiển thị theo prefix, lấp khoảng trống do xoá.
+        // Cấp lại zone code theo stt, ưu tiên bám sát tên hiển thị:
+        //  - Tên có SỐ CUỐI ("Người ấy 3", "GALAXY 2"): dùng đúng số đó
+        //    ("nguoiay3"). Trùng mới tăng tiếp từ số đó ("nguoiay4"),
+        //    KHÔNG rơi xuống số trống nhỏ nhất ("nguoiay1") gây lệch slug.
+        //  - Tên có chữ số nhưng kết thúc bằng chữ ("GALAXY1A"): dùng
+        //    nguyên slug của tên ("galaxy1a"). Trùng mới thêm hậu tố
+        //    tăng dần ("galaxy1a2"), KHÔNG cộng thêm số đầu thành
+        //    "galaxy1a1".
+        //  - Tên không có chữ số ("GALAXY"): "<slug><số nhỏ nhất còn trống>".
+        const nameInfo = parseZoneName(item?.name);
+        const hasTrailingNumber =
+            Number.isInteger(nameInfo?.number) && nameInfo.number >= 1;
+        const nameContainsDigit = /\d/.test(String(item?.name || ""));
+
+        if (!hasTrailingNumber && nameContainsDigit) {
+            const baseSlug = normalizePrefix(item?.name);
+            let code = baseSlug;
+            let suffix = 2;
+            while (usedCodes.has(code.toLowerCase())) {
+                code = `${baseSlug}${suffix}`;
+                suffix += 1;
+            }
+            usedCodes.add(code.toLowerCase());
+
+            const finalNameForSlugBranch =
+                String(item?.name || "").trim() || "Khu vực";
+            assigned.push({ name: finalNameForSlugBranch, code });
+            continue;
+        }
+
         const codePrefix = resolvePrefix(item);
         const usedCodeNumbers =
             codeNumbersByPrefix.get(codePrefix) || new Set();
 
-        let number = getNextAvailableNumber(usedCodeNumbers);
+        let number;
+        if (hasTrailingNumber) {
+            number = nameInfo.number;
+            while (usedCodeNumbers.has(number)) number += 1;
+        } else {
+            number = getNextAvailableNumber(usedCodeNumbers);
+        }
 
         // Phòng mã tự sửa tay có dạng khác "<prefix><số>".
         let code = `${codePrefix}${number}`;
@@ -153,24 +183,8 @@ export function allocateNewZoneIdentities(
         codeNumbersByPrefix.set(codePrefix, usedCodeNumbers);
         usedCodes.add(lowerCode);
 
-        // 2) Chọn số cho TÊN theo phần chữ của tên (độc lập với mã),
-        //    để "Khu vực 3" + "Khu vực 1" -> "Khu vực 2", không thành "Khu vực 3 2".
-        const nameBase = resolveNameBase(item);
-        const nameKey = nameBase.toLowerCase();
-        const usedNameNumbers =
-            nameNumbersByBase.get(nameKey) || new Set();
-        const nameNumber = getNextAvailableNumber(usedNameNumbers);
-
-        usedNameNumbers.add(nameNumber);
-        nameNumbersByBase.set(nameKey, usedNameNumbers);
-
-        let finalName = `${nameBase} ${nameNumber}`;
-        let suffix = 2;
-        while (usedNames.has(finalName.toLowerCase())) {
-            finalName = `${nameBase} ${nameNumber} (${suffix})`;
-            suffix += 1;
-        }
-        usedNames.add(finalName.toLowerCase());
+        const finalName =
+            String(item?.name || "").trim() || "Khu vực";
 
         assigned.push({ name: finalName, code });
     }

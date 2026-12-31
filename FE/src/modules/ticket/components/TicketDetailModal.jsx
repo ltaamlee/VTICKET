@@ -7,8 +7,10 @@ import {
     Ban,
     Armchair,
     Hourglass,
+    ExternalLink,
 } from "lucide-react";
 
+import { isOnlineEvent } from "../../../utils/eventType";
 import DetailPanel from "../../../components/common/form/DetailPanel";
 import { formatVND } from "../../resale/constants/resaleConstants";
 import { formatDateTime as formatDateTimeShared } from "../../../utils/date";
@@ -83,6 +85,7 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
     const eventEnd = session?.endAt || event.endAt;
     const phase = PHASE_META[ticket?.eventPhase] || PHASE_META.UPCOMING;
 
+    const isOnline = isOnlineEvent(event);
     const displayStatus = getTicketDisplayStatus(ticket);
     const statusClass = TONE_CLASS[displayStatus.tone] || TONE_CLASS.neutral;
 
@@ -90,13 +93,13 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
     const isOnResale = Boolean(resale && resale.status === "AVAILABLE");
     const isResaleSold = Boolean(resale && resale.status === "SOLD");
     const isLocked = ticket?.status === "RESERVED";
-    // Chỉ vé đã phát hành (ISSUED) mới xuất trình QR được. Vé đang khóa trên sàn
-    // bán lại (RESERVED) hay đã bán lại thì QR phải bị vô hiệu hóa.
-    const showQr = ticket?.status === "ISSUED" && !isCheckedIn && !isResaleSold;
+    // Chỉ vé offline đã phát hành (ISSUED) mới xuất trình QR check-in.
+    // Vé sự kiện online dùng link họp, không dùng QR check-in.
+    const showQr = !isOnline && ticket?.status === "ISSUED" && !isCheckedIn && !isResaleSold;
 
     const qrValue = ticket?.qrToken || ticket?.ticketCode || ticket?.id;
     const seatLabel = seat
-        ? [seat.zone?.name, seat.rowLabel ? `Hàng ${seat.rowLabel}` : "", seat.seatNumber ? `Ghế ${seat.seatNumber}` : ""].filter(Boolean).join(" · ")
+        ? [seat.zone?.code || seat.zone?.name, seat.rowLabel ? `Hàng ${seat.rowLabel}` : "", seat.seatNumber ? `Ghế ${seat.seatNumber}` : ""].filter(Boolean).join(" · ")
         : "";
 
     const resaleBlocked =
@@ -128,7 +131,13 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                     {/* Thẻ vé: tiêu đề sự kiện + trạng thái */}
                     <div className="overflow-hidden rounded-xl border border-gray-200">
                         {event.thumbnailUrl && (
-                            <img src={event.thumbnailUrl} alt="" className="h-36 w-full object-cover" />
+                            <div className="bg-gray-50">
+                                <img
+                                    src={event.thumbnailUrl}
+                                    alt={event.name || ""}
+                                    className="mx-auto max-h-72 w-full object-contain"
+                                />
+                            </div>
                         )}
                         <div className="bg-white px-4 py-4">
                             <div className="flex flex-wrap items-center gap-2">
@@ -161,12 +170,39 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                                     {eventEnd ? ` – ${formatDateTime(eventEnd)}` : ""}
                                 </p>
                             )}
-                            {event.location && (
-                                <p className="mt-1.5 flex items-start gap-1.5 text-sm text-gray-600">
-                                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
-                                    <span>{event.location}</span>
-                                </p>
+                        <div className="">
+                            <p className="flex items-start gap-1.5 text-sm text-gray-600">
+                                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-gray-400" />
+                                <span>{event.location || (isOnline ? "Trực tuyến" : "—")}</span>
+                            </p>
+                            {isOnline && (
+                                <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
+                                    <p className="text-xs font-semibold text-indigo-800">
+                                        Tham gia sự kiện trực tuyến
+                                    </p>
+                                    {event.onlineMeetingUrl ? (
+                                        <>
+                                            <p className="mt-1 break-all text-xs text-indigo-700">
+                                                {event.onlineMeetingUrl}
+                                            </p>
+                                            <a
+                                                href={event.onlineMeetingUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                                            >
+                                                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                                                Mở link họp
+                                            </a>
+                                        </>
+                                    ) : (
+                                        <p className="mt-1 text-xs text-amber-700">
+                                            BTC chưa cập nhật đường dẫn họp trực tuyến. Vui lòng kiểm tra lại trước giờ diễn ra.
+                                        </p>
+                                    )}
+                                </div>
                             )}
+                        </div>
                             {session && (
                                 <p className="mt-1.5 text-xs text-gray-400">Vé thuộc suất diễn được chọn trong sự kiện này.</p>
                             )}
@@ -199,7 +235,7 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                             ) : (
                                 <Field label="Phát hành lúc">{formatDateTime(ticket.issuedAt)}</Field>
                             )}
-                            {ticket.checkInAt && (
+                            {!isOnline && ticket.checkInAt && (
                                 <Field label="Check-in lúc">{formatDateTime(ticket.checkInAt)}</Field>
                             )}
                         </dl>
@@ -216,7 +252,7 @@ export default function TicketDetailModal({ ticket, onClose, loading = false }) 
                         </p>
                     )}
 
-                    {/* Mã QR check-in */}
+                    {/* Mã QR check-in: chỉ dành cho sự kiện offline có bán vé */}
                     {showQr && (
                         <div className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-4">
                             <img

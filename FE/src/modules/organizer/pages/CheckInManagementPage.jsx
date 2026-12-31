@@ -2,6 +2,7 @@
 import jsQR from "jsqr";
 import { Camera, CameraOff, QrCode, User } from "lucide-react";
 
+import { isOnlineEvent } from "../../../utils/eventType";
 import { Alert } from "../../../components/common/Arlet";
 import Pagination from "../../../components/common/Pagination";
 import { getEvents } from "../services/eventService";
@@ -181,7 +182,7 @@ function CheckInManagementPage({
     const submitQrToken = useCallback(
         async (rawToken) => {
             const trimmed = String(rawToken || "").trim();
-            if (!trimmed || !eventId || scanningRef.current) return;
+            if (!trimmed || !eventId || isOnlineEvent(events.find((item) => item.id === eventId)) || scanningRef.current) return;
             if (sessions.length && !activeSessionId) {
                 setScanResult({
                     ok: false,
@@ -217,7 +218,7 @@ function CheckInManagementPage({
                 setScanning(false);
             }
         },
-        [eventId, sessions.length, activeSessionId, loadTicketDetail],
+        [eventId, events, sessions.length, activeSessionId, loadTicketDetail],
     );
 
     useEffect(() => {
@@ -323,6 +324,8 @@ function CheckInManagementPage({
         };
     }, [cameraActive, submitQrToken]);
 
+    const selectedEvent = events.find((item) => item.id === eventId) || null;
+    const isSelectedEventOnline = isOnlineEvent(selectedEvent);
     const totalCount = stats?.total ?? 0;
     const checkedInCount = stats?.checkedIn ?? 0;
     const issuedCount = stats?.issued ?? 0;
@@ -400,7 +403,17 @@ function CheckInManagementPage({
                 </div>
             )}
 
-            {eventId && (
+            {isSelectedEventOnline ? (
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/70 p-6 text-center">
+                    <QrCode className="mx-auto h-8 w-8 text-indigo-500" />
+                    <p className="mt-3 font-semibold text-indigo-900">
+                        Sự kiện trực tuyến không hỗ trợ check-in tại cổng
+                    </p>
+                    <p className="mt-1 text-sm text-indigo-700">
+                        Người mua vé truy cập bằng đường dẫn họp trực tuyến đã gửi trong vé và email.
+                    </p>
+                </div>
+            ) : eventId && (
                 <>
                     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -529,7 +542,7 @@ function CheckInManagementPage({
                                                 </dt>
                                                 <dd className="text-slate-800">
                                                     {scanResult.ticket?.seat
-                                                        ? `${scanResult.ticket.seat.zone?.name || ""} ${scanResult.ticket.seat.rowLabel || ""}${scanResult.ticket.seat.seatNumber || ""}`.trim()
+                                                        ? `${scanResult.ticket.seat.zone?.code || scanResult.ticket.seat.zone?.name || ""} ${scanResult.ticket.seat.rowLabel || ""}${scanResult.ticket.seat.seatNumber || ""}`.trim()
                                                         : "_"}
                                                 </dd>
                                             </div>
